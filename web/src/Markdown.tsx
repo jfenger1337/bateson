@@ -29,6 +29,9 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 });
 DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
   if (data.attrName === 'transform' && node.nodeName.toLowerCase() === 'svg') data.keepAttr = false;
+  // MathML can be a link too (href on any of its elements), and one followed in place takes bateson away from under
+  // you: no <a> to open in a window of its own, so its address is dropped.
+  if ((data.attrName === 'href' || data.attrName === 'xlink:href') && node.namespaceURI === 'http://www.w3.org/1998/Math/MathML') data.keepAttr = false;
   if (data.attrName === 'class' && !(node.nodeName === 'CODE' && /^language-[\w+#.-]+$/.test(data.attrValue))) data.keepAttr = false;
 });
 
