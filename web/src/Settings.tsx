@@ -201,7 +201,7 @@ const REVEAL = MAC ? 'Show in Finder' : /Win/.test(navigator.platform || navigat
 /** The file in Finder: bateson's server runs on this computer, so it opens it there (server.ts showFile). */
 async function reveal() {
   try {
-    const res = await fetch('/api/reveal', { method: 'POST', headers: { 'content-type': 'application/json' } });
+    const res = await api('/api/reveal', { method: 'POST', headers: { 'content-type': 'application/json' } });
     if (!res.ok) throw new Error(String(res.status));
   } catch {
     toast('bateson could not show the file. It is ~/.bateson/config.json.');
