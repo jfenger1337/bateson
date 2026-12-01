@@ -17,6 +17,7 @@ const SECTIONS: { where: Where | 'anywhere'; title: string; rows: Row[] }[] = [
       ['Next question, or send on the last', '⏎'],
       ['Send the answers so far', '⇧⏎'],
       ['Previous or next question', '←', '→'],
+      ['Later', 'L'],
     ],
   },
   {
