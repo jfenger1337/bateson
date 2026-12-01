@@ -27,7 +27,7 @@ const ADVANCE_MS = 340;
 // How long the pointer rests on an option before its sound plays: crossing the list on the way somewhere stays silent.
 const REST_MS = 150;
 
-export function Interview({ item, panel, onDecide }: { item: Item; panel: boolean; onDecide: (i: Item, d: Decision) => void }) {
+export function Interview({ item, panel, onDecide, onLater }: { item: Item; panel: boolean; onDecide: (i: Item, d: Decision) => void; onLater: (i: Item) => void }) {
   const round = item.version.body as Round;
   const qs = round.questions ?? [];
   // The rounds you already answered in this interview, for the dots.
@@ -428,7 +428,7 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
       if (e.repeat && e.key === 'Enter') { if (!isTyping(e) || e.metaKey || e.ctrlKey) e.preventDefault(); return; }
       // A letter held down picks once, as in Review and Findings: its repeats would land on the next question and
       // answer it unread. The arrows may repeat, to walk the questions.
-      if (e.repeat && !isTyping(e) && !['ArrowRight', 'ArrowLeft', 'j', 'k'].includes(e.key)) { e.preventDefault(); return; }
+      if (e.repeat && !isTyping(e) && !['ArrowRight', 'ArrowLeft'].includes(e.key)) { e.preventDefault(); return; }
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); if (isTyping(e)) { (e.target as HTMLElement).blur(); next(); } else next(); return; }
       if (isTyping(e)) {
         if (e.key === 'Escape') (e.target as HTMLElement).blur();
@@ -441,8 +441,11 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
       const key = keyOf(e);
       if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); if (early) sendNow(); }
       else if (e.key === 'Enter') { e.preventDefault(); next(); }
-      else if (e.key === 'ArrowRight' || key === 'j') { e.preventDefault(); go(at + 1); }
-      else if (e.key === 'ArrowLeft' || key === 'k') { e.preventDefault(); go(at - 1); }
+      // The arrows only, as in findings: a letter there is a mark (K keeps), so here it is never a way to move.
+      else if (e.key === 'ArrowRight') { e.preventDefault(); go(at + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); go(at - 1); }
+      // L is Later on every kind of item. Your answers so far are kept for when the interview comes round again.
+      else if (key === 'l' || key === 'L') { e.preventDefault(); clearTimeout(advanceTimer.current); onLater(item); }
       else if (LETTERS.includes(key) && q?.options[LETTERS.indexOf(key)]) { e.preventDefault(); choose(LETTERS.indexOf(key)); hear(LETTERS.indexOf(key)); }
       else if (key === 'w') { e.preventDefault(); write(); }
       // Any other character starts your own answer with it, so ending the interview has no key: a capital D
@@ -726,6 +729,7 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
           </p>
           <div className="decide-actions">
             <button className="btn-quiet" onClick={() => onDecide(item, { decision: 'drop' })} title="Stop this interview and send nothing">End interview</button>
+            <button className="btn-ghost" onClick={() => { clearTimeout(advanceTimer.current); onLater(item); }}>Later <span className="key">L</span></button>
             {early && (
               <button className="btn-pill lg" onClick={sendNow} title="Send the answers you gave so far. The interview goes on: the agent asks again what is still open, in light of them.">
                 Send {givenCount} now <span className="key">⇧⏎</span>

@@ -384,7 +384,7 @@ export function App() {
       onTheme={theme}
       onSettings={() => setSettings(true)}
       onKeys={() => setKeysOpen(true)}
-      later={item && !settings && item.kind !== 'interview' ? () => later(item) : undefined}
+      later={item && !settings ? () => later(item) : undefined}
       undo={said?.undo ? { label: said.label, run: said.undo } : undefined}
     >
     <div className="frame">
@@ -424,7 +424,7 @@ export function App() {
           <Settings update={state?.update} theme={state?.config.theme} onClose={() => setSettings(false)} onChange={(c) => { undoMs.current = c.undoSeconds * 1000; setState((s) => s && { ...s, config: c }); }} />
         ) : !state ? <Loading /> : item ? (
           item.kind === 'interview'
-            ? <Interview key={viewKey} item={item} panel={state.config.preview} onDecide={decide} />
+            ? <Interview key={viewKey} item={item} panel={state.config.preview} onDecide={decide} onLater={later} />
             : item.kind === 'findings'
               ? <Findings key={viewKey} item={item} onDecide={decide} onLater={later} />
               : <Review key={viewKey} item={item} onDecide={decide} onLater={later} />
