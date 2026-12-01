@@ -146,10 +146,6 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
       <Row title="Motion" hint="System follows your computer’s reduce motion.">
         <Seg value={c.motion} onChange={(v) => save({ motion: v })} options={[['system', 'System'], ['full', 'Full'], ['reduced', 'Reduced']]} />
       </Row>
-      <Row title="Preview beside questions" hint="Not available yet.">
-        {/* Shown but not offered yet: the side-by-side layout is parked, and `preview` in config.json still turns it on. */}
-        <Switch disabled on={c.preview} onChange={(v) => save({ preview: v })} />
-      </Row>
       {/* The sound, the hotkey and notifications come from the Mac app. Elsewhere bateson is this page in a browser. */}
       {MAC && <Row title="Notification sound">
         <Switch on={c.sound} onChange={(v) => save({ sound: v })} />
@@ -174,14 +170,16 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
           <span>Calls an agent is stuck on</span>
           <Switch label="Calls an agent is stuck on" on={c.bring.decisions} onChange={(v) => save({ bring: { ...c.bring, decisions: v } })} />
         </div>
+        {/* Rides on the switch above: with stuck calls off, the hook leaves every question in its terminal (hooks/ask.ts). */}
+        <div className="set-sub">
+          <span>Questions asked in the terminal<span className="set-sub-hint">Two or more at once. A single one stays there.</span></span>
+          <Switch label="Questions asked in the terminal" disabled={!c.bring.decisions} on={c.terminalQuestions} onChange={(v) => save({ terminalQuestions: v })} />
+        </div>
         <div className="set-sub">
           <span>Also</span>
           <Seg value={also} onChange={(v) => save({ bring: { ...c.bring, ...ALSO[v] } })} options={[['none', 'Nothing more'], ['plans', 'Plans'], ['all', 'Plans and code review']]} />
         </div>
       </div>
-      <Row title="Questions asked in the terminal" hint="Two or more questions from Claude Code’s own form come here. A single one stays in the terminal.">
-        <Switch disabled={!c.bring.decisions} on={c.terminalQuestions} onChange={(v) => save({ terminalQuestions: v })} />
-      </Row>
       <Row title="Remind agents to ask you" hint="On turns you did not start, an agent that edits files is quietly reminded to send you your calls.">
         <Switch on={c.stopCheck} onChange={(v) => save({ stopCheck: v })} />
       </Row>
