@@ -190,9 +190,21 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
         <Switch on={c.updates} onChange={(v) => save({ updates: v })} />
       </Row>
 
-      <p className="set-file rec">~/.bateson/config.json</p>
+      <button type="button" className="set-file rec" title={REVEAL} onClick={reveal}>~/.bateson/config.json</button>
     </article>
   );
+}
+
+const REVEAL = MAC ? 'Show in Finder' : /Win/.test(navigator.platform || navigator.userAgent) ? 'Show in Explorer' : 'Open its folder';
+
+/** The file in Finder: bateson's server runs on this computer, so it opens it there (server.ts showFile). */
+async function reveal() {
+  try {
+    const res = await fetch('/api/reveal', { method: 'POST', headers: { 'content-type': 'application/json' } });
+    if (!res.ok) throw new Error(String(res.status));
+  } catch {
+    toast('bateson could not show the file. It is ~/.bateson/config.json.');
+  }
 }
 
 /** The usual choices, plus whatever config.json says if it is something else (it allows 0 to 10). */

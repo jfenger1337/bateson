@@ -11,6 +11,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { streamSSE } from 'hono/streaming';
 import { getCookie, setCookie } from 'hono/cookie';
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 import store, { PORT } from '../lib/store.ts';
 import { kindOf, checkDecision } from '../lib/kinds.ts';
 import { missingHooks, writeHooks } from '../lib/claude-settings.ts';
@@ -30,7 +31,7 @@ const TICKET_MS = 30_000;
 const YEAR_S = 365 * 24 * 3600;
 
 /** The app without a socket. `changed` and `rebuilt` are how pages hear about the queue and a new build. */
-export function createApp({ dist = DIST, updater: given, key = accessKey() }: { dist?: string | null; updater?: ReturnType<typeof openUpdater>; key?: string } = {}) {
+export function createApp({ dist = DIST, updater: given, key = accessKey(), reveal = showFile }: { dist?: string | null; updater?: ReturnType<typeof openUpdater>; key?: string; reveal?: (file: string) => boolean } = {}) {
   store.ensureDirs();
   // Tickets not yet used, and when each stops being good (lib/key.ts).
   const tickets = new Map<string, number>();
@@ -117,6 +118,14 @@ export function createApp({ dist = DIST, updater: given, key = accessKey() }: { 
   app.post('/api/hooks', (c) => {
     try { writeHooks(); } catch (e) { const { message, code } = e as NodeJS.ErrnoException; return c.json({ error: message, code }, 409); }
     return c.json({ missing: missingHooks(), errors: store.hookErrors() });
+  });
+
+  // Settings' footer: config.json shown in Finder (Explorer on Windows, its folder elsewhere). Written first when it
+  // is not there yet, so there is a file to show.
+  app.post('/api/reveal', (c) => {
+    const file = path.join(store.ROOT, 'config.json');
+    if (!fs.existsSync(file)) store.writeConfig({});
+    return reveal(file) ? c.json({ ok: true }) : c.json({ error: 'Nothing on this computer can show a folder.' }, 501);
   });
 
   app.get('/api/summary', (c) => c.json(summaryView()));
@@ -303,6 +312,21 @@ export function watchQueue(root: string, changed: () => void, { settle = 250 } =
   // A watch the system ends (the folder gone, too many changes at once): start over from the files.
   watcher.on('error', () => { store.forget(null); soon(); });
   return { close: () => { clearTimeout(timer); watcher.close(); } };
+}
+
+/** A file selected in Finder or Explorer; where there is neither, its folder opened, if anything can open one. */
+function showFile(file: string): boolean {
+  const onPath = (exe: string) => (process.env.PATH || '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, exe)));
+  const how = process.platform === 'darwin' ? { exe: 'open', args: ['-R', file] }
+    : process.platform === 'win32' ? { exe: 'explorer.exe', args: [`/select,${file}`] }
+    : onPath('xdg-open') ? { exe: 'xdg-open', args: [path.dirname(file)] } : null;
+  if (!how) return false;
+  try {
+    const child = spawn(how.exe, how.args, { detached: true, stdio: 'ignore', windowsHide: true });
+    child.on('error', () => {});
+    child.unref();
+    return true;
+  } catch { return false; }
 }
 
 /** Waits, up to 20 seconds, for the server this one replaces (lib/update.ts relaunch) to quit and free the port. */

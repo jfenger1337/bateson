@@ -23,6 +23,18 @@ test('a page that just loaded the queue counts as open, even without live update
   assert.equal(await pages(app), 1);
 });
 
+test('Settings shows config.json in Finder, writing it first when there is none yet', async () => {
+  const shown: string[] = [];
+  const { app } = createApp({ dist: null, reveal: (file) => { shown.push(file); return true; } });
+  const file = path.join(store.ROOT, 'config.json');
+  fs.rmSync(file, { force: true });
+  assert.equal((await app.request('/api/reveal', { method: 'POST', headers: { ...HOST.headers, 'content-type': 'application/json' } })).status, 200);
+  assert.deepEqual(shown, [file]);
+  assert.ok(fs.existsSync(file), 'there is a file to show');
+  const { app: none } = createApp({ dist: null, reveal: () => false });
+  assert.equal((await none.request('/api/reveal', { method: 'POST', headers: { ...HOST.headers, 'content-type': 'application/json' } })).status, 501, 'and says so when nothing can show it');
+});
+
 // ---- What a decision may be: decision.json is written once, so one the agent cannot be told would be stuck for good.
 
 const decide = (app: ReturnType<typeof createApp>['app'], id: string, body: unknown) =>
@@ -290,7 +302,7 @@ test('the queue is answered only to who has the key: the command, the Mac app, a
   assert.equal((await app.request('/', bare)).status, 200);
   assert.equal((await app.request('/api/health', bare)).status, 200);
   for (const url of ['/api/state', '/api/summary', '/api/config', '/api/events', '/api/update', '/api/items/q_x/files/1/a.png']) assert.equal((await app.request(url, bare)).status, 401, url);
-  for (const url of ['/api/update', '/api/restart', '/api/ticket', '/api/hooks']) assert.equal((await app.request(url, { method: 'POST', headers: { ...bare.headers, ...json } })).status, 401, url);
+  for (const url of ['/api/update', '/api/restart', '/api/ticket', '/api/hooks', '/api/reveal']) assert.equal((await app.request(url, { method: 'POST', headers: { ...bare.headers, ...json } })).status, 401, url);
   assert.equal((await app.request('/api/config', { method: 'PUT', headers: { ...bare.headers, ...json }, body: '{"name":"x"}' })).status, 401);
   assert.equal((await app.request('/api/state', { headers: { ...bare.headers, authorization: 'Bearer nope' } })).status, 401);
   assert.equal((await app.request('/api/state', { headers: { ...bare.headers, cookie: 'bateson-4848=nope' } })).status, 401);
