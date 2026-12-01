@@ -222,7 +222,9 @@ function mayTakeLost(it: StoredItem, { sessionId, cwd }: Who, deliveredTo: strin
   const owner = deliveredTo || store.readSession(it)?.sessionId;
   if (sessionId && owner === sessionId) return true;
   if (!here || !cwd) return false;
-  return (it.source?.top || checkoutOf(it.source?.cwd)) === here && (!owner || !live || !live.has(owner));
+  // Only when that session is known to have ended: without Claude Code's list there is no telling, and the
+  // decision already went to it once, so it is not handed to a second session that may be another piece of work.
+  return (it.source?.top || checkoutOf(it.source?.cwd)) === here && (!owner || (!!live && !live.has(owner)));
 }
 
 const AGAIN = 'bateson: this response was handed to a session earlier but may not have reached it. If you already have it, ignore this.';

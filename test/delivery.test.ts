@@ -1,7 +1,7 @@
 // Who gets a response: the session that asked; `bateson inbox` in its repository (a Who with a cwd) only once
 // that session has ended; nobody in another repository; and never twice. The hooks ask only for their own
 // session (test/hooks.test.ts).
-import { REPO, OTHER, sessionOpen, sessionClosed, reset } from './setup.ts';
+import { REPO, OTHER, CLAUDE, sessionOpen, sessionClosed, reset } from './setup.ts';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -175,6 +175,14 @@ test('a lost wake-up whose session has ended goes to bateson inbox in the repo',
   const item = answered('A');
   wokeUp(item, 'A', path.join(REPO, '..', 'gone.jsonl'));
   assert.equal(collect({ sessionId: 'B', cwd: REPO }, 'test').length, 1);
+});
+
+test('without Claude Code\'s list of sessions, a lost wake-up is not handed to another session in the repo', () => {
+  const item = answered('A');
+  wokeUp(item, 'A', path.join(REPO, '..', 'gone.jsonl'));
+  fs.rmSync(CLAUDE, { recursive: true, force: true }); // no telling whether A has ended
+  assert.equal(collect({ sessionId: 'B', cwd: REPO }, 'test').length, 0);
+  assert.equal(collect({ sessionId: 'A', cwd: REPO }, 'test').length, 1, 'the session it went to still gets it');
 });
 
 // ---- A version replaced in place while the reviewer decides it.
