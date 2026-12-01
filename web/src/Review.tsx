@@ -668,7 +668,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
                 : null}
           </p>
           <div className="decide-actions">
-            <button className="btn-quiet" onClick={() => onDecide(item, { decision: 'drop' })} title="The agent stops and leaves its changes (shift D)">Drop</button>
+            <button className="btn-quiet" onClick={() => onDecide(item, { decision: 'drop' })} title="The agent stops and leaves its changes">Drop <span className="key">⇧D</span></button>
             <button className="btn-ghost" onClick={() => onLater(item)}>Later <span className="key">L</span></button>
             {noted ? (
               <button className="btn-primary" onClick={sendBack}>

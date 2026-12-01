@@ -15,7 +15,8 @@ import { isTyping, onTabbedButton, Reach } from './App';
 
 interface Draft { mark: 'keep' | 'dismiss'; reason: string; comment: string; touched: boolean; field: 'reason' | 'comment' | null }
 
-const ADVANCE_MS = 220;
+// As in an interview: once the dot of your mark has settled (--dur-spring, 320ms).
+const ADVANCE_MS = 340;
 const SEVERITY: Record<Finding['severity'], string> = { high: 'High', medium: 'Medium', low: 'Low' };
 
 export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i: Item, d: Decision) => void; onLater: (i: Item) => void }) {
@@ -110,7 +111,10 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
 
   return (
     <article ref={pageRef} className={`page interview findings arrive hue-${item.hue}`}>
-        {/* The dots sit just above the finding, where you are reading: how far through the list you are, at a glance. */}
+      {/* The dots sit just above the finding, where you are reading: how far through the list you are, at a glance.
+          The set's name beside them and its note under them, as an interview's name sits beside its dots: both are
+          about the whole set, so they stay put from one finding to the next and never read as part of one. */}
+      <div className="iv-head">
         <nav className="iv-steps iv-round" aria-label="Findings">
           {list.map((x, i) => (
             <button
@@ -125,7 +129,9 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
           ))}
           {list.length > 1 && !reviewing && <span className="iv-count">{at + 1} of {list.length}</span>}
         </nav>
-      {at === 0 && item.version.note && <p className="note">{item.version.note}</p>}
+        <span className="iv-name" title={item.title}>{item.title}</span>
+      </div>
+      {item.version.note && <p className="fd-note">{item.version.note}</p>}
 
       {reviewing ? (
         <section key="summary" className={`iv-q iv-${dir}`}>
@@ -184,14 +190,13 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
           )}
           <div className="options fd-marks" role="radiogroup" aria-label={`What to do with ${f.id}`}>
             <button role="radio" aria-checked={plainKeep} className={`opt${plainKeep ? ' chosen' : ''}${plainKeep && !d.touched ? ' assumed' : ''}`} onClick={keep}>
-              <span className="opt-ring"><Ring kind={plainKeep ? (d.touched ? 'dot' : 'dashed') : 'open'} size={18} /></span>
+              <span className="opt-ring"><Ring kind={plainKeep ? (d.touched ? 'dot' : 'dashed') : 'open'} size={20} letter="K" /></span>
               <span className="opt-text"><span className="opt-label">Keep</span><span className="opt-desc">The agent fixes it.</span></span>
-              <span className="key opt-key">K</span>
             </button>
             <div ref={easeHeight} className={`opt own${commenting ? ' chosen' : ''}`}>
               {commenting || d.comment ? (
                 <>
-                  <span className="opt-ring"><Ring kind={commenting ? 'dot' : 'open'} size={18} /></span>
+                  <span className="opt-ring"><Ring kind={commenting ? 'dot' : 'open'} size={20} /></span>
                   <textarea
                     ref={(el) => { if (d.field === 'comment') fieldRef.current = el; }}
                     className="own-field"
@@ -207,16 +212,15 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
                 </>
               ) : (
                 <button className="own-open" onClick={comment}>
-                  <span className="opt-ring"><Ring kind="open" size={18} /></span>
+                  <span className="opt-ring"><Ring kind="open" size={20} letter="C" /></span>
                   <span className="opt-text"><span className="opt-label">Comment</span><span className="opt-desc">Keep it, and say how to fix it.</span></span>
-                  <span className="key opt-key">C</span>
                 </button>
               )}
             </div>
             <div ref={easeHeight} className={`opt own${d.mark === 'dismiss' ? ' chosen' : ''}`}>
               {d.mark === 'dismiss' ? (
                 <>
-                  <span className="opt-ring"><Ring kind="dot" size={18} /></span>
+                  <span className="opt-ring"><Ring kind="dot" size={20} /></span>
                   <span className="opt-text fd-dismissed">
                     <span className="opt-label">Dismissed</span>
                     <input
@@ -233,9 +237,8 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
                 </>
               ) : (
                 <button className="own-open" onClick={dismiss}>
-                  <span className="opt-ring"><Ring kind="open" size={18} /></span>
+                  <span className="opt-ring"><Ring kind="open" size={20} letter="X" /></span>
                   <span className="opt-text"><span className="opt-label">Dismiss</span><span className="opt-desc">The agent leaves it and does not raise it again.</span></span>
-                  <span className="key opt-key">X</span>
                 </button>
               )}
             </div>
@@ -256,7 +259,7 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
             {list.length - kept ? `${kept} kept, ${list.length - kept} dismissed.` : `All ${list.length} kept so far.`} Unmarked findings count as kept.
           </p>
           <div className="decide-actions">
-            <button className="btn-quiet" onClick={() => onDecide(item, { decision: 'drop' })} title="The agent stops (shift D)">Drop</button>
+            <button className="btn-quiet" onClick={() => onDecide(item, { decision: 'drop' })} title="The agent stops">Drop <span className="key">⇧D</span></button>
             <button className="btn-ghost" onClick={() => onLater(item)}>Later <span className="key">L</span></button>
             {at > 0 && <button className="btn-pill lg" onClick={() => go(at - 1)}>Back <span className="key">←</span></button>}
             {reviewing ? (

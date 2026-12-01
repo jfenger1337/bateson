@@ -30,7 +30,7 @@
   display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-8); height: calc(1.5em + 4px); line-height: 1.5; overflow: hidden;
   min-width: 0; margin: 0 calc(-1 * var(--space-6)); padding: 2px var(--space-6);
   border-radius: var(--radius-sm); font-size: var(--text-meta); color: var(--text-2);
-  animation: bt-rise var(--dur-swap) var(--ease-out), bt-tint 1.4s var(--ease-out);
+  animation: bt-rise var(--dur-swap) var(--ease-out), bt-tint 700ms var(--ease-out);
 }
 /* One line high and wrapping: what does not fit beside the name drops out of sight whole, never cut in half. */
 .bar-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -47,6 +47,8 @@
    floats over the next item. The shortcut reads as a key and is always there. */
 .bar-sentence.said { color: var(--text-2); gap: var(--space-8); animation: bt-rise var(--dur-settle) var(--ease-out); }
 .bar-sentence .bar-undo { font-weight: 600; color: var(--ink); }
+/* How many more are waiting: there when you look for it, landing with a rise when it changes. */
+.bar-count { font-variant-numeric: tabular-nums; animation: bt-rise var(--dur-settle) var(--ease-out); }
 .bar-key { margin-left: calc(-1 * var(--space-2)); padding: 1px var(--space-4); border-radius: var(--radius-sm); background: var(--hover); font-size: var(--text-micro); color: var(--muted); }
 
 /* Room under the work for the decision bar and a gap, no more: extra room makes a page that fits scroll anyway. */
@@ -398,7 +400,10 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-step-a.none { font-weight: 400; color: var(--late); }
 .iv-step-n { font-size: var(--text-label); color: var(--muted); }
 /* The dots sit above the question or finding, the first ring level with the title's first letter. */
-.findings > .iv-steps, .iv-main > .iv-head { margin: 0 0 var(--space-16) -6px; }
+.findings > .iv-head, .iv-main > .iv-head { margin: 0 0 var(--space-16) -6px; }
+/* A set of findings' note: under its name, a line apart from the first finding's header, so it reads as the set's. */
+.findings > .iv-head:has(+ .fd-note) { margin-bottom: var(--space-4); }
+.fd-note { max-width: 68ch; margin: 0 0 var(--space-24); font-size: var(--text-meta); line-height: 1.45; color: var(--muted); }
 /* The interview's name on the dots' line: small and muted, there when you look for it. With no dots it lines up
    with the question. While it shows, the bar leaves the name out (App.tsx). */
 .iv-head { flex: none; display: flex; align-items: center; gap: var(--space-12); min-width: 0; min-height: 22px; }
@@ -425,11 +430,22 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .corner-gear { position: fixed; left: var(--space-4); bottom: var(--space-8); z-index: 21; visibility: hidden; opacity: 0; }
 :root.keys .decide-sentence { opacity: 0; }
 :root.keys .corner-gear { visibility: visible; opacity: 1; transition: opacity var(--dur-fast) var(--ease-out); }
-:where(.btn-primary, .btn-pill, .btn-ghost, .pick-btn, .toast-undo) { position: relative; }
-button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, button.pick-btn > .key, button.toast-undo > .key {
+:where(.btn-primary, .btn-pill, .btn-ghost, .btn-quiet, .pick-btn, .toast-undo) { position: relative; }
+button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, button.btn-quiet > .key, button.pick-btn > .key, button.toast-undo > .key {
   position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
   border-color: var(--border-strong); background: var(--surface); color: var(--text-2); box-shadow: var(--shadow-card);
 }
+
+/* A button's key also shows when the pointer rests on it a moment, as a tooltip would: for a hand on the mouse that
+   has not found ⌘ yet. It waits, so passing over the buttons shows nothing. */
+@media (hover: hover) {
+  button:hover > .key { visibility: visible; opacity: 1; transition: opacity var(--dur-fast) var(--ease-out) 500ms, visibility 0s linear 500ms; }
+}
+/* In the decision bar a key floats clear of the bar's top edge, not across it, and every key on one line whatever
+   its button's height: counted from the buttons' shared middle, half a page button and the bar's padding up, and a gap. */
+.decide button > .key { bottom: calc(50% + var(--control-page) / 2 + var(--space-12) + var(--space-8)); }
+/* Beside the gear while ⌘ is held: the list of every key (Keys.tsx). */
+.corner-keys { left: calc(var(--space-4) + var(--control-lg)); }
 
 /* ---- The decision bar: always in reach, at the foot of the window. */
 .decide {
@@ -757,14 +773,14 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .set-changes li + li { margin-top: var(--space-4); }
 .set-changes .more { list-style: none; margin-left: calc(-1 * var(--space-16)); color: var(--muted); }
 @media (max-width: 760px) { .set-row { flex-direction: column; align-items: flex-start; gap: var(--space-10); } .set-head-row { flex-direction: column; align-items: flex-start; gap: var(--space-10); } }
-/* An agent at work: Bateson's dashed ring for something automatic, turning slowly (as a running check does). */
-.agents .ring-dashed { color: var(--ink); animation: check-spin 3.2s linear infinite, qr-arrive-ring var(--dur-arrive) var(--ease-out); }
+/* An agent at work: Bateson's dashed ring for something automatic. It turns once as the agent arrives and then holds
+   still: the dashes already say it is at work, and a page with nothing waiting on you stays quiet until something changes. */
+.agents .ring-dashed { color: var(--ink); animation: check-spin 1.2s var(--ease-out), qr-arrive-ring var(--dur-arrive) var(--ease-out); }
 @keyframes qr-arrive-ring { from { opacity: 0; scale: 0.6; } }
 :root[data-motion="reduced"] .agents .ring-dashed { animation: none; }
-/* Back on this page after the first time (Empty.tsx): nothing arrives again, it is simply there. The ring keeps turning. */
+/* Back on this page after the first time (Empty.tsx): nothing arrives again, it is simply there. */
 .calm.again :is(.calm-mark, .agents li) { animation: none; }
-.calm.again .agents .ring-dashed { animation: check-spin 3.2s linear infinite; }
-:root[data-motion="reduced"] .calm.again .agents .ring-dashed { animation: none; }
+.calm.again .agents .ring-dashed { animation: none; }
 
 /* The launch splash (Splash.tsx): Bateson's mark drawn with a drying felt-tip, alone, then the app. */
 .splash {
@@ -869,6 +885,38 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 ::view-transition-old(zoomed):only-child { animation: zoom-out var(--dur-fast) ease-in both; }
 @keyframes zoom-in { from { opacity: 0; scale: 0.98; } }
 @keyframes zoom-out { to { opacity: 0; scale: 0.98; } }
+
+/* ---- Every key (Keys.tsx, ?): a card over the page, the screen you are on first. It opens as a menu does. */
+.keys-sheet {
+  position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-start; justify-content: center;
+  padding: clamp(var(--space-24), 12vh, 140px) var(--space-16) var(--space-24);
+  background: color-mix(in srgb, var(--work) 70%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  animation: qr-fade var(--dur-fast) var(--ease-out);
+}
+.keys-card {
+  width: 100%; max-width: 520px; max-height: 100%; overflow-y: auto; padding: var(--space-16) var(--space-20) var(--space-20);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-menu);
+  animation: cm-in var(--dur-fast) var(--ease-out);
+}
+.keys-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-8); }
+.keys-title { font-family: var(--serif); font-size: var(--work-md); font-weight: 400; color: var(--ink); }
+.keys-section + .keys-section { margin-top: var(--space-16); padding-top: var(--space-12); border-top: 1px solid var(--border-soft); }
+.keys-group { display: flex; align-items: center; gap: var(--space-8); margin: 0 0 var(--space-6); font-size: var(--text-label); font-weight: 500; color: var(--muted); }
+.keys-here { padding: 0 var(--space-6); border-radius: var(--radius-full); background: var(--hover); font-weight: 400; }
+.keys-rows { margin: 0; }
+.keys-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); min-height: var(--control); }
+.keys-row dt { min-width: 0; font-size: var(--text-meta); color: var(--text-2); }
+.keys-section.here .keys-row dt { color: var(--ink); }
+.keys-row dd { flex: none; display: flex; align-items: center; gap: var(--space-4); margin: 0; }
+.keys-row dd > span { display: inline-flex; align-items: center; gap: var(--space-4); }
+.keys-or { font-size: var(--text-label); color: var(--muted); }
+/* A key cap that is always shown (.key hides until ⌘ is held). */
+.key-inline {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 var(--space-6);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--work);
+  font-family: var(--mono); font-size: var(--text-micro); line-height: 1; color: var(--text-2); white-space: nowrap;
+}
+.keys-head .key-inline { margin-left: var(--space-4); height: 18px; }
 
 /* A page the server does not answer yet (App.tsx Locked): what to run, and why. */
 .locked { max-width: 34rem; margin: 0 auto; }

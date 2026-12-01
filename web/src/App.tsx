@@ -11,13 +11,14 @@ import { Splash } from './Splash';
 import { Loading } from './Loading';
 import { Spinner } from '@/components/ui/spinner';
 import { Toaster, toast } from 'sonner';
-import { Settings as Gear } from 'lucide-react';
+import { Settings as Gear, Keyboard } from 'lucide-react';
 import { MOD, MOD_KEY, modHeld } from './lib/keys';
 import { setTheme } from '@/lib/theme';
 import { setMotion, swap } from '@/lib/motion';
 import { forgetKept } from '@/lib/kept';
 import { Logo } from './Logo';
 import { AppMenu } from './Menu';
+import { KeysSheet, type Where } from './Keys';
 
 
 // `at` is the version's createdAt as you saw it: if the agent replaced that version since, the server refuses
@@ -51,6 +52,9 @@ export function App() {
   const [why, setWhy] = useState<string | null>(null);
   const [held, setHeld] = useState<Held[]>([]);
   const [settings, setSettingsNow] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const keysRef = useRef(false);
+  keysRef.current = keysOpen;
   const settingsRef = useRef(false);
   settingsRef.current = settings;
   // Settings and back is a swap of the whole work, as the next item is.
@@ -290,6 +294,24 @@ export function App() {
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('qr-settings', open); };
   }, []);
 
+  // ? opens the list of every key, and ? or Esc closes it. While it is open every key is its own: none reaches the item
+  // behind it (A approving, a letter starting your own answer). Caught on the way down, before the pages' own handlers.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (keysRef.current) {
+        if (e.metaKey || e.ctrlKey) return; // ⌘R, ⌘, and the like still work
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (e.key === 'Escape' || e.key === '?') setKeysOpen(false);
+        return;
+      }
+      if (e.key !== '?' || e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      setKeysOpen(true);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+
   // ⌘Z undoes the newest decision still on hold: the one the bar offers to take back.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -315,7 +337,7 @@ export function App() {
   // only once that has scrolled under it.
   const [titleOnPage, setTitleOnPage] = useState(false);
   useLayoutEffect(() => {
-    const title = settings ? null : document.querySelector<HTMLElement>('.work-title, .iv-name');
+    const title = document.querySelector<HTMLElement>(settings ? '.set-head .iv-title' : '.work-title, .iv-name');
     if (!title) { setTitleOnPage(false); return; }
     const barH = Math.round(document.querySelector('.bar')?.getBoundingClientRect().height ?? 0);
     setTitleOnPage(title.getBoundingClientRect().bottom > barH);
@@ -323,7 +345,12 @@ export function App() {
     io.observe(title);
     return () => io.disconnect();
   }, [viewKey, settings]);
-  const project = projects > 1 ? item?.source?.repo : undefined;
+  const project = projects > 1 && !settings ? item?.source?.repo : undefined;
+  // What the bar names: the item in front, or Settings while they are open (never the item hidden behind them).
+  const named = settings ? { id: 'settings', title: 'Settings' } : item;
+  // How much is waiting besides what is on screen: a quiet count, so one thing at a time never hides how many.
+  const others = state ? state.queue.filter((r) => r.id !== item?.id).length : 0;
+  const where: Where = settings || !item ? 'none' : item.kind === 'interview' ? 'interview' : item.kind === 'findings' ? 'findings' : 'review';
 
   // Toasts sit just above the decision bar, which grows to two rows in a narrow window and is gone when the
   // queue is empty. So its height is measured, not assumed.
@@ -356,6 +383,7 @@ export function App() {
       theme={state?.config.theme ?? 'system'}
       onTheme={theme}
       onSettings={() => setSettings(true)}
+      onKeys={() => setKeysOpen(true)}
       later={item && !settings && item.kind !== 'interview' ? () => later(item) : undefined}
       undo={said?.undo ? { label: said.label, run: said.undo } : undefined}
     >
@@ -369,10 +397,10 @@ export function App() {
               <button type="button" className="btn-link inline bar-undo" onClick={said.undo}>Undo</button>
               <span className="bar-key" aria-hidden>{MOD}Z</span>
             </span>
-          ) : item && (!titleOnPage || project) && (
+          ) : named && (!titleOnPage || project) && (
             // Keyed by the item, so the name arrives (a rise, a tint in its colour) only when the item changes.
-            <span key={item.id} className="bar-name" title={item.title}>
-              {!titleOnPage && <span className="bar-title">{item.title}</span>}
+            <span key={named.id} className="bar-name" title={named.title}>
+              {!titleOnPage && <span className="bar-title">{named.title}</span>}
               {project && <span className="bar-project">{project}</span>}
             </span>
           )}
@@ -382,6 +410,12 @@ export function App() {
             // Reloading shows the page that says why in full, with what to do; it is a link, so nothing half written is lost unasked.
             ? <span className="bar-sentence late" title={why}>The bateson server cannot start. <a className="bar-undo" href="/">See why</a></span>
             : <span className="bar-sentence late"><Spinner variant="ellipsis" size={14} aria-hidden />Not connected. Is <span className="rec">bateson serve</span> running?</span>)}
+          {!failed && !locked && (settings ? (state?.queue.length ?? 0) > 0 : others > 0) && (
+            // Keyed by the count, so a new arrival is seen to land.
+            <span key={settings ? state!.queue.length : others} className="bar-sentence bar-count">
+              {settings ? `${state!.queue.length} waiting` : `${others} more after this`}
+            </span>
+          )}
         </div>
       </header>
 
@@ -414,6 +448,10 @@ export function App() {
       <button type="button" className="btn-icon lg corner-gear" aria-label="Settings" title={`Settings  ${MOD},`} aria-pressed={settings} onClick={() => setSettings((v) => !v)}>
         <Gear size={20} strokeWidth={1.75} aria-hidden />
       </button>
+      <button type="button" className="btn-icon lg corner-gear corner-keys" aria-label="Keys" title="Keys  ?" aria-pressed={keysOpen} onClick={() => setKeysOpen((v) => !v)}>
+        <Keyboard size={20} strokeWidth={1.75} aria-hidden />
+      </button>
+      {keysOpen && <KeysSheet where={where} onClose={() => setKeysOpen(false)} />}
 
       <Splash waiting={failed || (state ? !!state.current : undefined)} />
     </div>
