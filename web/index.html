@@ -23,11 +23,34 @@
         if (t === 'dark') document.querySelector('meta[name="theme-color"]').content = '#141414';
       })();
     </script>
+    <!-- Signed in (src/lib/api.ts): the token is kept in this page's own storage. It comes from the Mac app, which the
+         server answers with it in the page itself, or from a ticket in the address (`bateson open`), traded for it
+         here, once, and taken out of the address. -->
+    <script>
+      window.__batesonReady = (function () {
+        var KEY = 'bateson:token';
+        var put = function (t) { try { localStorage.setItem(KEY, t); } catch (e) {} };
+        var given = document.querySelector('meta[name="bateson-token"]');
+        if (given && given.content) put(given.content);
+        var url = new URL(location.href);
+        var ticket = url.searchParams.get('ticket');
+        if (!ticket) return Promise.resolve();
+        url.searchParams.delete('ticket');
+        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+        return fetch('/api/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket: ticket }) })
+          .then(function (res) { return res.ok ? res.json() : {}; })
+          .then(function (b) { if (b && typeof b.token === 'string') put(b.token); }, function () {});
+      })();
+    </script>
     <!-- The queue is asked for now, while the app's script is still on its way and starting, not once it has
          started: the question in front of you is on screen that much sooner (src/App.tsx takes it from here). -->
     <script>
       try {
-        window.__batesonState = fetch('/api/state').then(function (res) {
+        window.__batesonState = window.__batesonReady.then(function () {
+          var t = '';
+          try { t = localStorage.getItem('bateson:token') || ''; } catch (e) {}
+          return fetch('/api/state', { headers: t ? { authorization: 'Bearer ' + t } : {} });
+        }).then(function (res) {
           return res.text().then(function (text) { return { ok: res.ok, status: res.status, text: text, told: Number(res.headers.get('x-bateson-told') || NaN) }; });
         });
         window.__batesonState.catch(function () {});

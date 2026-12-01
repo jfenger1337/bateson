@@ -1,0 +1,62 @@
+// What the installer leaves of yours in ~/.claude: a skill of your own linked under a name bateson uses, and a hook
+// of yours added to one of bateson's entries in settings.json. Run against a home of its own.
+import { TMP, childEnv } from './setup.ts';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const skip = process.platform === 'win32' && 'a symlink needs Developer Mode on Windows';
+
+function home() {
+  const dir = fs.mkdtempSync(path.join(TMP, 'home-'));
+  fs.mkdirSync(path.join(dir, '.claude', 'skills'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.claude', 'settings.json'), '{}\n');
+  const env = childEnv({ HOME: dir, USERPROFILE: dir, BATESON_HOME: path.join(dir, '.bateson') });
+  const install = (...args: string[]) => spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'install.ts'), ...args], { env, encoding: 'utf8' });
+  return { dir, install, settings: path.join(dir, '.claude', 'settings.json'), ama: path.join(dir, '.claude', 'skills', 'ama') };
+}
+
+function ownSkill(dir: string) {
+  const mine = path.join(dir, 'dotfiles', 'ama');
+  fs.mkdirSync(mine, { recursive: true });
+  fs.writeFileSync(path.join(mine, 'SKILL.md'), '# mine\n');
+  return mine;
+}
+
+test('a skill of yours linked under a name bateson uses is never replaced, nor removed on uninstall', { skip }, () => {
+  const { dir, install, ama } = home();
+  const mine = ownSkill(dir);
+  fs.symlinkSync(mine, ama);
+  const r = install();
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /skills\/ama exists and is not bateson's link/);
+  assert.equal(fs.readlinkSync(ama), mine, 'nothing was changed');
+  // Installed without it, then yours put back in its place: uninstall leaves it.
+  fs.rmSync(ama);
+  assert.equal(install().status, 0);
+  assert.equal(fs.readlinkSync(ama), path.join(ROOT, 'skill', 'ama'));
+  fs.rmSync(ama);
+  fs.symlinkSync(mine, ama);
+  const u = install('--uninstall');
+  assert.equal(u.status, 0, u.stderr);
+  assert.match(u.stdout, /left ~\/\.claude\/skills\/ama: it is not bateson's/);
+  assert.equal(fs.readlinkSync(ama), mine);
+  assert.equal(fs.lstatSync(path.join(dir, '.claude', 'skills', 'bateson'), { throwIfNoEntry: false }), undefined, 'bateson\'s own links go');
+});
+
+test('a hook of yours in one of bateson\'s entries stays through a reinstall and an uninstall', { skip }, () => {
+  const { install, settings } = home();
+  assert.equal(install().status, 0);
+  const s = JSON.parse(fs.readFileSync(settings, 'utf8'));
+  s.hooks.PostToolUse.find((e: { _bateson?: boolean }) => e._bateson).hooks.push({ type: 'command', command: 'echo my-own-hook' });
+  fs.writeFileSync(settings, JSON.stringify(s, null, 2));
+  assert.equal(install().status, 0);
+  assert.equal(fs.readFileSync(settings, 'utf8').match(/my-own-hook/g)?.length, 1, 'kept, once');
+  assert.equal(install('--uninstall').status, 0);
+  const after = JSON.parse(fs.readFileSync(settings, 'utf8'));
+  assert.deepEqual(after.hooks.PostToolUse, [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo my-own-hook' }] }]);
+});

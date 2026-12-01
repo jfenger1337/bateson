@@ -70,11 +70,12 @@ const links = [
   [SETUP, path.join(REPO, 'skill', 'setup-bateson')],
   [AMA, path.join(REPO, 'skill', 'ama')],
 ];
-// Checked before anything is touched, so a folder in the way never leaves half an install behind.
+// Checked before anything is touched, so a folder in the way never leaves half an install behind. A link is in the
+// way too unless it is bateson's: a skill of your own of the same name, linked from your dotfiles, is never replaced.
 if (!uninstall) for (const [link] of links) {
   const st = fs.lstatSync(link, { throwIfNoEntry: false });
-  if (st && !st.isSymbolicLink()) {
-    console.error(`bateson: ${link.replace(HOME, '~')} exists and is not a link. Move it away, then run this again; nothing was changed.`);
+  if (st && (!st.isSymbolicLink() || !ourLink(link))) {
+    console.error(`bateson: ${link.replace(HOME, '~')} exists and is not ${st.isSymbolicLink() ? 'bateson\'s link' : 'a link'}. Move it away, then run this again; nothing was changed.`);
     process.exit(1);
   }
 }
@@ -111,12 +112,14 @@ const GRILLING = path.join(HOME, '.claude', 'skills', 'grilling');
 const BACKUP = path.join(HOME, '.claude', 'skills-backup', 'grilling');
 // Links an earlier install made at paths this one no longer uses.
 if (uninstall) for (const link of installed?.links || []) {
-  if (link !== GRILLING && !links.some(([l]) => l === link) && fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) { fs.unlinkSync(link); log(`removed ${link.replace(HOME, '~')}`); }
+  if (link !== GRILLING && !links.some(([l]) => l === link) && fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink() && ourLink(link)) { fs.unlinkSync(link); log(`removed ${link.replace(HOME, '~')}`); }
 }
 for (const [link, target] of links) {
   const st = fs.lstatSync(link, { throwIfNoEntry: false });
-  if (st?.isSymbolicLink()) fs.unlinkSync(link);
-  if (uninstall) { if (st?.isSymbolicLink()) log(`removed ${link.replace(HOME, '~')}`); }
+  // Only bateson's own: uninstall leaves a link of yours where it is (install stopped above at one).
+  const ours = !!st?.isSymbolicLink() && ourLink(link);
+  if (ours) fs.unlinkSync(link);
+  if (uninstall) { if (ours) log(`removed ${link.replace(HOME, '~')}`); else if (st) log(`left ${link.replace(HOME, '~')}: it is not bateson's`); }
   else {
     fs.mkdirSync(path.dirname(link), { recursive: true });
     linkFolder(target, link);
@@ -323,9 +326,25 @@ function linkFolder(target: string, link: string) {
   fs.symlinkSync(target, link, WIN ? 'junction' : undefined);
 }
 
+/**
+ * Whether a link is one bateson made: it points at a skill or the command in this checkout, or in the one the last
+ * install ran from, or in another bateson checkout (one moved since), or it is one the last install made and its
+ * checkout is gone.
+ */
+function ourLink(link: string) {
+  let to: string;
+  try { to = linkTarget(link); } catch { return false; }
+  const names = [path.join('skill', 'bateson'), path.join('skill', 'setup-bateson'), path.join('skill', 'ama'), path.join('cli', 'bateson.mjs')];
+  const repo = names.filter((n) => to.endsWith(path.sep + n)).map((n) => to.slice(0, -n.length - 1))[0];
+  if (!repo) return false;
+  if ([REPO, installed?.repo].filter(Boolean).some((r) => path.resolve(r as string) === repo)) return true;
+  try { if ((JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')) as { name?: unknown }).name === 'bateson') return true; } catch { /* no checkout there */ }
+  return !fs.existsSync(to) && (installed?.links || []).includes(link);
+}
+
 /** Where a link points, comparable with a path from path.join (Windows hands junctions back as \\?\C:\...). */
 function linkTarget(link: string) {
-  return path.resolve(fs.readlinkSync(link).replace(/^\\\\\?\\/, ''));
+  return path.resolve(path.dirname(link), fs.readlinkSync(link).replace(/^\\\\\?\\/, ''));
 }
 
 /**
