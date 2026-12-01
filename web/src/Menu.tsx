@@ -40,13 +40,17 @@ export function AppMenu({ children, theme, onTheme, onSettings, onKeys, later, u
     const typing = !!t.closest('textarea, input, select, [contenteditable=""], [contenteditable="true"]');
     // Stopped here, the event never reaches Radix's trigger, and nothing prevents the browser's own menu.
     if (typing || e.shiftKey) { e.stopPropagation(); return; }
-    const a = t.closest<HTMLAnchorElement>('a[href]');
+    // An SVG link too, whose href is no string but an SVGAnimatedString, and may be xlink:href.
+    const a = t.closest('a[href], a[*|href]');
+    const raw = a && (a.getAttribute('href') ?? a.getAttributeNS('http://www.w3.org/1999/xlink', 'href'));
+    let href: string | undefined;
+    try { href = raw ? new URL(raw, location.href).href : undefined; } catch { /* not an address */ }
     const sel = window.getSelection();
     const text = sel?.toString().trim() ?? '';
     const range = text && sel!.rangeCount ? sel!.getRangeAt(0).cloneRange() : undefined;
     const start = range?.startContainer;
     const inWork = !!(start && (start.nodeType === 1 ? start as Element : start.parentElement)?.closest('[data-comments]'));
-    const next = { text, href: a?.href, range: inWork ? range : undefined };
+    const next = { text, href, range: inWork ? range : undefined };
     spotRef.current = next;
     setSpot(next);
   };

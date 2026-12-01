@@ -67,7 +67,7 @@ function keepLocal(html: string, files?: string, used?: Set<string>) {
   for (const el of [...box.content.querySelectorAll('*')]) {
     const src = el.getAttribute('src');
     // Each address is judged by itself: a picture here with a larger one elsewhere (srcset) keeps the one here.
-    for (const k of ['src', 'poster', 'background', ...(el.nodeName === 'A' ? [] : ['href', 'xlink:href'])]) {
+    for (const k of ['src', 'poster', 'background', ...(el.nodeName.toUpperCase() === 'A' ? [] : ['href', 'xlink:href'])]) {
       if (el.hasAttribute(k) && !local(el.getAttribute(k)!)) el.removeAttribute(k);
     }
     if (el.hasAttribute('srcset') && !localSet(el.getAttribute('srcset')!)) el.removeAttribute('srcset');
