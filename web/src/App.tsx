@@ -446,9 +446,13 @@ let tabbed = false;
 window.addEventListener('keydown', (e) => { if (e.key === 'Tab') tabbed = true; }, true);
 window.addEventListener('pointerdown', () => { tabbed = false; }, true);
 
-/** A key pressed on a button or a link that Tab brought the focus to: the key is that button's. */
+/**
+ * A key pressed on a button, a link, or anything else Tab brought the focus to: the key is that element's. An
+ * agent's markdown can hold a <details> whose <summary> ⏎ opens, a player, or anything with a tabindex: ⏎ there
+ * is never taken as "go on", which on a round's last question would send it.
+ */
 export function onTabbedButton(e: KeyboardEvent) {
-  return tabbed && !!(e.target as HTMLElement | null)?.closest?.('button, a[href]');
+  return tabbed && !!(e.target as HTMLElement | null)?.closest?.('button, a[href], summary, [tabindex], video[controls], audio[controls], .prose *');
 }
 
 export function isTyping(e: KeyboardEvent) {
