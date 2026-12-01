@@ -9,7 +9,7 @@ import type { Context } from 'hono';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { streamSSE } from 'hono/streaming';
-import { getCookie, setCookie } from 'hono/cookie';
+import { getCookie, deleteCookie } from 'hono/cookie';
 import crypto from 'node:crypto';
 import store, { PORT } from '../lib/store.ts';
 import { kindOf, checkDecision } from '../lib/kinds.ts';
@@ -17,7 +17,7 @@ import { missingHooks, writeHooks } from '../lib/claude-settings.ts';
 import { stateView, summaryView } from '../lib/view.ts';
 import { reachOf } from '../lib/delivery.ts';
 import { openUpdater, due } from '../lib/update.ts';
-import { accessKey, sameKey } from '../lib/key.ts';
+import { accessKey, sameKey, pageToken, fileToken, serverProof, NONCE } from '../lib/key.ts';
 
 /** What the app posts to decide: the version it saw (its number and createdAt) and the decision on it. */
 type DecideBody = { n?: unknown; at?: unknown };
@@ -27,7 +27,6 @@ const DIST = path.join(HERE, '..', 'web', 'dist');
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 const PAGE_SEEN_MS = 20_000;
 const TICKET_MS = 30_000;
-const YEAR_S = 365 * 24 * 3600;
 
 /** The app without a socket. `changed` and `rebuilt` are how pages hear about the queue and a new build. */
 export function createApp({ dist = DIST, updater: given, key = accessKey() }: { dist?: string | null; updater?: ReturnType<typeof openUpdater>; key?: string } = {}) {
@@ -62,25 +61,22 @@ export function createApp({ dist = DIST, updater: given, key = accessKey() }: { 
       if (!type.startsWith('application/json')) return c.json({ error: 'JSON only' }, 415);
     }
     // And whose page it is (lib/key.ts): another account on this machine reaches this port too. The key comes from
-    // the command and the Mac app as a header, from a page as the cookie it was given. A ticket is traded for that
-    // cookie, once. Without either, only the page itself and whether the server is up are answered: neither says
-    // anything of yours, and the page says how to get in.
-    const name = `bateson-${host.split(':').pop()}`; // by port: a browser keeps one jar of cookies for all of localhost
-    const sign = () => setCookie(c, name, key, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: YEAR_S });
-    const ticket = c.req.method === 'GET' ? c.req.query('ticket') : undefined;
-    if (ticket !== undefined) {
-      const until = tickets.get(ticket);
-      tickets.delete(ticket);
-      if (until && until > Date.now()) sign();
-      const to = new URL(c.req.url);
-      to.searchParams.delete('ticket');
-      // Back to this server's own page: a path starting "//" would send the browser to another site.
-      return c.redirect('/' + to.pathname.replace(/^[/\\]+/, '') + to.search, 302);
-    }
+    // the command and the Mac app as a header, and a page sends the token it traded a ticket for, as a header too.
+    // A picture or a video carries no header: an item's files are opened by the token in their address, which opens
+    // that item's files only, and the live updates (which say only that something changed) by the page's token in
+    // theirs. Without any of these, only the page itself, whether the server is up, and the server's proof that it
+    // holds the key are answered: none says anything of yours, and the page says how to get in.
+    const page = pageToken(key);
     const bearer = /^Bearer (.+)$/.exec(c.req.header('authorization') || '')?.[1];
-    const cookie = getCookie(c, name);
-    if (sameKey(bearer, key)) { if (c.req.method === 'GET' && cookie !== key) sign(); } // the Mac app's window keeps it for its page
-    else if (!sameKey(cookie, key) && c.req.path.startsWith('/api/') && c.req.path !== '/api/health') return c.json({ error: 'Not signed in', code: 'key' }, 401);
+    const signed = sameKey(bearer, key) || sameKey(bearer, page);
+    const files = /^\/api\/items\/(q_[a-z0-9]+)\/t\/([0-9a-f]+)\/(files|pasted)\//.exec(c.req.path);
+    const open = ['/api/health', '/api/hello', '/api/session'].includes(c.req.path)
+      || (files !== null && c.req.method === 'GET' && sameKey(files[2], fileToken(key, files[1])))
+      || (c.req.path === '/api/events' && sameKey(c.req.query('t'), page));
+    // The cookie pages were signed in with before: every page on localhost was sent it, so it is ended where seen.
+    const old = `bateson-${host.split(':').pop()}`;
+    if (getCookie(c, old) !== undefined) deleteCookie(c, old, { path: '/' });
+    if (!signed && !open && c.req.path.startsWith('/api/')) return c.json({ error: 'Not signed in', code: 'key' }, 401);
     await next();
     // No other website may frame bateson: a page that put it in a hidden frame could steer your clicks and keys into
     // answering a question or starting an update, with every request coming from bateson's own origin.
@@ -99,6 +95,14 @@ export function createApp({ dist = DIST, updater: given, key = accessKey() }: { 
   // One that asked in the last 20 seconds counts too, even without a live connection.
   app.get('/api/health', (c) => c.json({ ok: true, pages: Math.max(listeners.size, Date.now() - pageSeen < PAGE_SEEN_MS ? 1 : 0) }));
 
+  // That this is bateson's own server: what only who holds the key can work out from the nonce asked with (lib/key.ts
+  // isOurServer). The command and the Mac app ask before they send the key.
+  app.get('/api/hello', (c) => {
+    const nonce = c.req.query('nonce') || '';
+    if (!NONCE.test(nonce)) return c.json({ error: 'Bad nonce' }, 400);
+    return c.json({ proof: serverProof(key, nonce) });
+  });
+
   // A ticket: an address that signs a page in, for whoever already has the key (`bateson open`, a send that opens the window).
   app.post('/api/ticket', (c) => {
     const now = Date.now();
@@ -106,6 +110,14 @@ export function createApp({ dist = DIST, updater: given, key = accessKey() }: { 
     const ticket = crypto.randomBytes(24).toString('hex');
     tickets.set(ticket, now + TICKET_MS);
     return c.json({ ticket });
+  });
+  // The page opened with a ticket trades it for its token (index.html), once.
+  app.post('/api/session', async (c) => {
+    const { ticket } = ((await json(c)) || {}) as { ticket?: unknown };
+    const until = typeof ticket === 'string' ? tickets.get(ticket) : undefined;
+    if (typeof ticket === 'string') tickets.delete(ticket);
+    if (!until || until <= Date.now()) return c.json({ error: 'That address has been used, or is too old. Run bateson open again.', code: 'key' }, 401);
+    return c.json({ token: pageToken(key) });
   });
 
   app.get('/api/config', (c) => c.json(store.readConfig()));
@@ -132,10 +144,13 @@ export function createApp({ dist = DIST, updater: given, key = accessKey() }: { 
   app.get('/api/state', (c) => {
     pageSeen = Date.now();
     c.header('x-bateson-told', String(told));
-    return c.json(stateView({
+    const state = stateView({
       skip: (c.req.query('skip') || '').split(',').filter(Boolean),
       prefer: c.req.query('prefer') || undefined,
-    }));
+    });
+    // How the page names the item's files: by an address of their own, which a picture or a video can load.
+    if (state.current) state.current.fileToken = fileToken(key, state.current.id);
+    return c.json(state);
   });
 
   app.post('/api/items/:id/decide', async (c) => {
@@ -167,22 +182,24 @@ export function createApp({ dist = DIST, updater: given, key = accessKey() }: { 
     try { return c.json({ name: store.savePasted(c.req.param('id'), typeof n === 'number' ? n : NaN, type, Buffer.from(data, 'base64')) }); }
     catch (e) { return c.json({ error: (e as Error).message }, 409); }
   });
-  app.get('/api/items/:id/pasted/:n/:name', (c) => {
+  const pasted = (c: Context) => {
     const item = store.getItem(c.req.param('id'));
-    const name = c.req.param('name');
+    const name = c.req.param('name') || '';
     const file = item && store.pastedPath(item, Number(c.req.param('n')), name);
     if (!file) return c.notFound();
     return c.body(fs.readFileSync(file), 200, {
       'content-type': TYPES[name.split('.').pop()!], 'x-content-type-options': 'nosniff',
       'content-security-policy': "default-src 'none'; sandbox",
     });
-  });
+  };
+  app.get('/api/items/:id/pasted/:n/:name', pasted);
+  app.get('/api/items/:id/t/:t/pasted/:n/:name', pasted);
 
   app.post('/api/items/:id/later', (c) => { store.later(c.req.param('id')); return c.json({ ok: true }); });
 
-  app.get('/api/items/:id/files/:n/:name', (c) => {
+  const attachment = (c: Context) => {
     const item = store.getItem(c.req.param('id'));
-    const name = c.req.param('name');
+    const name = c.req.param('name') || '';
     const at = item && store.attachmentFile(item, Number(c.req.param('n')), name);
     if (!at) return c.notFound();
     // Read as it is sent, and only the part asked for: a long recording is asked for in many ranges.
@@ -209,7 +226,9 @@ export function createApp({ dist = DIST, updater: given, key = accessKey() }: { 
       // A PDF is left out of the sandbox, which can stop a browser's own viewer from showing it, but loads nothing either.
       'content-security-policy': `default-src 'none'; img-src 'self'; style-src 'unsafe-inline'${type === 'application/pdf' ? '' : '; sandbox'}`,
     });
-  });
+  };
+  app.get('/api/items/:id/files/:n/:name', attachment);
+  app.get('/api/items/:id/t/:t/files/:n/:name', attachment);
 
   app.get('/api/events', (c) => streamSSE(c, async (stream) => {
     pageSeen = Date.now();
@@ -246,7 +265,11 @@ export function createApp({ dist = DIST, updater: given, key = accessKey() }: { 
     app.get('/waiting.html', serveStatic({ root }));
     app.get('*', (c) => {
       c.header('cache-control', 'no-store');
-      return c.html(fs.readFileSync(path.join(dist, 'index.html'), 'utf8'));
+      const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+      // Asked with the key (the Mac app's window, once it has seen this is bateson's server): the page is given its
+      // token in itself, and keeps it (index.html). A browser never sends a header like that by itself.
+      const bearer = /^Bearer (.+)$/.exec(c.req.header('authorization') || '')?.[1];
+      return c.html(sameKey(bearer, key) ? html.replace('<head>', `<head><meta name="bateson-token" content="${pageToken(key)}">`) : html);
     });
   }
 
@@ -351,8 +374,13 @@ export async function start() {
   }
   // On ::1 as well, where there is one. The page is opened as http://localhost, which Windows looks up as ::1
   // first: with nothing listening there, each new connection waited for that to fail before it tried 127.0.0.1.
-  // A machine without IPv6 has no ::1 to listen on, and goes without.
-  serve({ fetch: app.fetch, port: PORT, hostname: '::1' }).on('error', () => {});
+  // A machine without IPv6 has no ::1 to listen on, and goes without. But ::1 taken by something else is no
+  // reason to go on: the page and the Mac app may reach that instead, and be shown its pages under bateson's address.
+  serve({ fetch: app.fetch, port: PORT, hostname: '::1' }).on('error', (e: NodeJS.ErrnoException) => {
+    if (e.code !== 'EADDRINUSE') return;
+    console.error(`bateson: something else is listening on [::1]:${PORT}, where bateson's page is reached too. Stop it, then start bateson again.`);
+    process.exit(1);
+  });
   serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, () => {
     console.log(`bateson on http://localhost:${PORT}${fs.existsSync(DIST) ? '' : ' (API only: run npm run build for the UI)'}`);
   });

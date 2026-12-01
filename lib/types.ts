@@ -85,6 +85,8 @@ export interface Item {
    * ended, and gets it only if it is resumed (or an agent in its repository runs `bateson inbox`).
    */
   reach: 'waiting' | 'its-session' | 'ended';
+  /** What opens this item's files by their address (lib/key.ts fileToken): the server adds it to the item in front. */
+  fileToken?: string;
 }
 
 export interface QueueRow { id: string; n: number; title: string; kind: KindName; repo?: string; waiting: boolean }

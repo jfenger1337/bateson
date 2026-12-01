@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { filesBase as filesOf } from './lib/api';
 import { keptKey, useKept } from './lib/kept';
 import type { Anchor, Comment, Decision, Item } from '@lib/types';
 import { locate, newLines, proseChanges } from './changes';
@@ -71,7 +72,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   const passageOf = (key: string): Range[] => { const r = links.current.get(key); return r?.length ? r : homes.current.get(key) ?? []; };
 
   // The version's attachments, and those its markdown already shows in place: they are not listed again under it.
-  const filesBase = `/api/items/${item.id}/files/${v.n}/`;
+  const filesBase = filesOf(item, v.n);
   const inline = useMemo(() => { const used = new Set<string>(); if (v.bodyType === 'markdown') markdownHtml(v.body as string, filesBase, used); return used; }, [v, filesBase]);
   const listed = v.files.filter((f) => !inline.has(f));
   const freshLines = useMemo(() => (prev && v.bodyType === 'diff' && prev.bodyType === 'diff' ? newLines(prev.body, v.body as string) : undefined), [prev, v]);
@@ -92,7 +93,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     }
     if (prev.bodyType === 'diff' || prev.bodyType === 'findings' || prev.bodyType === 'questions' || !reg || !H) return;
     const before = document.createElement('div');
-    if (prev.bodyType === 'markdown') before.innerHTML = markdownHtml(prev.body, `/api/items/${item.id}/files/${prev.n}/`);
+    if (prev.bodyType === 'markdown') before.innerHTML = markdownHtml(prev.body, filesOf(item, prev.n));
     else before.textContent = prev.body;
     const old = before.textContent ?? '';
     const changes = proseChanges(old, root.textContent ?? '');

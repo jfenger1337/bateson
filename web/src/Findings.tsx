@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { filesBase as filesOf } from './lib/api';
 import { flushSync } from 'react-dom';
 import { easeHeight, swap } from './lib/motion';
 import { keptKey, useKept } from './lib/kept';
@@ -28,7 +29,7 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
   // A finding's picture, full size, over the page until a click or Esc.
   const [zoom, setZoomNow] = useState<string | null>(null);
   const setZoom = (src: string | null) => swap('zoom', () => flushSync(() => setZoomNow(src)));
-  const filesBase = `/api/items/${item.id}/files/${item.version.n}/`;
+  const filesBase = filesOf(item, item.version.n);
   const fieldRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const timer = useRef<number | undefined>(undefined);
 

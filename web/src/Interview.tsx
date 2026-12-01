@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { api, filesBase as filesOf, pastedBase as pastedOf } from './lib/api';
 import { flushSync } from 'react-dom';
 import { easeHeight, easeNote, press, swap } from './lib/motion';
 import type { Anchor, Answer, Asked, Comment, Decision, Item, Question, Round, Show } from '@lib/types';
@@ -80,8 +81,8 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
   const q = qs[at] as (typeof qs)[number] | undefined;
   const d = q ? drafts[q.id] : null;
 
-  const filesBase = `/api/items/${item.id}/files/${item.version.n}/`;
-  const pastedBase = `/api/items/${item.id}/pasted/${item.version.n}/`;
+  const filesBase = filesOf(item, item.version.n);
+  const pastedBase = pastedOf(item, item.version.n);
 
   // Screenshots on their way to the server: until they arrive, the answer cannot be sent without them.
   const [adding, setAdding] = useState(0);
@@ -132,7 +133,7 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
     if (reported.current[x.id] === key) return;
     reported.current[x.id] = key;
     saveReported();
-    fetch(`/api/items/${item.id}/early`, {
+    api(`/api/items/${item.id}/early`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ n: item.version.n, answer: a }),
     }).catch(() => {});
@@ -200,7 +201,7 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
     for (const f of images) {
       setAdding((k) => k + 1);
       base64(f)
-        .then((data) => fetch(`/api/items/${item.id}/pasted`, {
+        .then((data) => api(`/api/items/${item.id}/pasted`, {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ n: item.version.n, type: f.type, data }),
         }))

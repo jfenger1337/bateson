@@ -4,6 +4,7 @@
 // none, the window says so, and why when the server could not start (a Node too old for it).
 import AppKit
 import Carbon
+import CryptoKit
 import UserNotifications
 import WebKit
 
@@ -14,6 +15,7 @@ let savedPort = UserDefaults.standard.integer(forKey: "port")
 let port = ProcessInfo.processInfo.environment["BATESON_PORT"].flatMap { Int($0) } ?? (savedPort > 0 ? savedPort : 4848)
 let serverURL = URL(string: "http://localhost:\(port)/")!
 let summaryURL = URL(string: "http://localhost:\(port)/api/summary")!
+let helloURL = URL(string: "http://localhost:\(port)/api/hello")!
 // The queue's folder, found as the port is: BATESON_HOME from a shell, else the one saved at install, else ~/.bateson.
 // With no server to ask, the app reads server.error there: why the server cannot start (server/server.mjs).
 let home = URL(fileURLWithPath: ProcessInfo.processInfo.environment["BATESON_HOME"].flatMap { $0.isEmpty ? nil : $0 }
@@ -27,14 +29,31 @@ let paper = NSColor(name: nil) { look in
 }
 
 /// The server answers only who has its key (lib/key.ts): another account on this Mac reaches its port too. The key is
-/// in the queue's folder, read each time since the server may make it after the app starts. The window's first request
-/// carries it, and is answered with a cookie the page keeps for the rest.
-func keyed(_ url: URL, cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy, timeout: TimeInterval = 60) -> URLRequest {
-  var request = URLRequest(url: url, cachePolicy: cachePolicy, timeoutInterval: timeout)
-  if let key = try? String(contentsOf: home.appendingPathComponent("key"), encoding: .utf8) {
-    request.setValue("Bearer \(key.trimmingCharacters(in: .whitespacesAndNewlines))", forHTTPHeaderField: "Authorization")
+/// in the queue's folder, read each time since the server may make it after the app starts. It is sent only once what
+/// answers on the port has shown it holds the key too (it works out the proof for a fresh nonce, /api/hello), so
+/// another account's program that took the port while the server was down is never sent it. The window's first
+/// request carries it, and is answered with the page's own token, which the page keeps for the rest. `done` gets the
+/// request on the main queue, with the key when that was shown and without when not.
+func keyed(_ url: URL, cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy, timeout: TimeInterval = 60, _ done: @escaping (URLRequest) -> Void) {
+  let plain = URLRequest(url: url, cachePolicy: cachePolicy, timeoutInterval: timeout)
+  guard let raw = try? String(contentsOf: home.appendingPathComponent("key"), encoding: .utf8) else {
+    DispatchQueue.main.async { done(plain) }
+    return
   }
-  return request
+  let key = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+  let nonce = UUID().uuidString + UUID().uuidString
+  var ask = URLComponents(url: helloURL, resolvingAgainstBaseURL: false)!
+  ask.queryItems = [URLQueryItem(name: "nonce", value: nonce)]
+  URLSession.shared.dataTask(with: URLRequest(url: ask.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: min(timeout, 4))) { data, _, _ in
+    struct Hello: Decodable { let proof: String }
+    let want = HMAC<SHA256>.authenticationCode(for: Data("bateson-server \(nonce)".utf8), using: SymmetricKey(data: Data(key.utf8)))
+      .map { String(format: "%02x", $0) }.joined()
+    var request = URLRequest(url: url, cachePolicy: cachePolicy, timeoutInterval: timeout)
+    if let data, let hello = try? JSONDecoder().decode(Hello.self, from: data), hello.proof == want {
+      request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+    }
+    DispatchQueue.main.async { done(request) }
+  }.resume()
 }
 
 @main
@@ -69,6 +88,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   var misses = 0
   var hotKey: EventHotKeyRef?
   var hotKeyName = ""
+  // Whether the window's page was last loaded with the key, and so given its token. One loaded without it (the server
+  // was down, or was the version from before /api/hello) is loaded again once the server shows it holds the key.
+  var keyedLoad = false
   // The page loaded while there is no server, so it is loaded again only when what it says changes, and its load.
   var downPage: String?
   var downLoad: WKNavigation?
@@ -122,7 +144,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     window.contentView = web
     window.center()
     window.setFrameAutosaveName("bateson.main")
-    web.load(keyed(serverURL))
+    load()
+  }
+
+  func load(cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy) {
+    keyed(serverURL, cachePolicy: cachePolicy) { [weak self] request in
+      self?.keyedLoad = request.value(forHTTPHeaderField: "Authorization") != nil
+      self?.web.load(request)
+    }
   }
 
   @objc func show() {
@@ -139,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     web.evaluateJavaScript("window.dispatchEvent(new Event('qr-settings'))")
   }
 
-  @objc func reload() { web.load(keyed(serverURL, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData)) }
+  @objc func reload() { load(cachePolicy: .reloadIgnoringLocalAndRemoteCacheData) }
 
   // The server is a login item; if it is not up yet, say so and try again. If it cannot start (a Node too old for
   // it), say why instead. The page is loaded again only when that changes, so its text (the command that fixes it)
@@ -292,13 +321,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
   func poll() {
     // Asked every two seconds, so an answer that takes longer is not waited for: the requests would pile up.
-    URLSession.shared.dataTask(with: keyed(summaryURL, cachePolicy: .reloadIgnoringLocalCacheData, timeout: 4)) { [weak self] data, _, _ in
-      guard let data, let s = try? JSONDecoder().decode(Summary.self, from: data) else {
-        DispatchQueue.main.async { self?.missed() }
-        return
-      }
-      DispatchQueue.main.async { self?.misses = 0; self?.apply(s) }
-    }.resume()
+    keyed(summaryURL, cachePolicy: .reloadIgnoringLocalCacheData, timeout: 4) { [weak self] request in
+      let signed = request.value(forHTTPHeaderField: "Authorization") != nil
+      URLSession.shared.dataTask(with: request) { [weak self] data, _, _ in
+        guard let data, let s = try? JSONDecoder().decode(Summary.self, from: data) else {
+          DispatchQueue.main.async { self?.missed() }
+          return
+        }
+        DispatchQueue.main.async {
+          guard let self else { return }
+          self.misses = 0
+          self.apply(s)
+          // The server has shown it holds the key: a page loaded without it is loaded again, signed in.
+          if signed && !self.keyedLoad && self.downPage == nil { self.reload() }
+        }
+      }.resume()
+    }
   }
 
   // The server has not answered for ten seconds (longer than a restart takes): the last count may no longer be true,

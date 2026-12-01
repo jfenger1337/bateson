@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { api, token } from './lib/api';
 import { flushSync } from 'react-dom';
 import type { Config, Decision, Item, State } from '@lib/types';
 import { Interview } from './Interview';
@@ -24,7 +25,7 @@ import { AppMenu } from './Menu';
 /** The server's answer to a look at the queue: its text, and how many changes the server had told of by then. */
 interface Answer { ok: boolean; status: number; text: string; told: number }
 const ask = async (url: string): Promise<Answer> => {
-  const res = await fetch(url);
+  const res = await api(url);
   return { ok: res.ok, status: res.status, text: await res.text(), told: Number(res.headers.get('x-bateson-told') || NaN) };
 };
 /** The first look, asked for by the page itself before this script had started (index.html); taken once. */
@@ -122,7 +123,7 @@ export function App() {
     let reloading: number | undefined;
     let first = true;
     const connect = () => {
-      es = new EventSource('/api/events');
+      es = new EventSource(`/api/events?t=${encodeURIComponent(token())}`);
       es.onmessage = (e) => {
         // The updates connecting, the first time: the page has just looked, or is looking. Only if the server has
         // told of a change since that look is there anything new. When they connect again, anything may have changed.
@@ -172,7 +173,7 @@ export function App() {
     for (; tries < 6 && !res; tries++) {
       if (tries) await new Promise((r) => setTimeout(r, 1000));
       try {
-        res = await fetch(`/api/items/${h.id}/decide`, {
+        res = await api(`/api/items/${h.id}/decide`, {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ n: h.n, at: h.at, ...h.decision }),
         });
@@ -220,7 +221,7 @@ export function App() {
 
   const later = useCallback(async (item: Item) => {
     try {
-      const res = await fetch(`/api/items/${item.id}/later`, { method: 'POST', headers: { 'content-type': 'application/json' } });
+      const res = await api(`/api/items/${item.id}/later`, { method: 'POST', headers: { 'content-type': 'application/json' } });
       if (!res.ok) throw new Error(String(res.status));
     } catch {
       toast('Later did not go through: bateson’s server did not take it. Try again in a moment.');
@@ -241,7 +242,8 @@ export function App() {
         h.done = true;
         h.sent = true;
         clearTimeout(h.timer);
-        navigator.sendBeacon(`/api/items/${h.id}/decide`, new Blob([JSON.stringify({ n: h.n, at: h.at, ...h.decision })], { type: 'application/json' }));
+        // keepalive: sent even as the page goes, like a beacon, which could not carry the token.
+        api(`/api/items/${h.id}/decide`, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n: h.n, at: h.at, ...h.decision }) }).catch(() => {});
         forgetKept(h.id);
       }
     };
@@ -341,7 +343,7 @@ export function App() {
     const show = (x: Config['theme']) => { setTheme(x); setState((s) => { if (s && x === t) was ??= s.config.theme; return s && { ...s, config: { ...s.config, theme: x } }; }); };
     show(t);
     try {
-      const res = await fetch('/api/config', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ theme: t }) });
+      const res = await api('/api/config', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ theme: t }) });
       if (!res.ok) throw new Error(String(res.status));
     } catch {
       if (was) show(was);
