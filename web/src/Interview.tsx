@@ -21,7 +21,8 @@ interface Draft { choice: number | null; other: string; images?: string[]; writi
 const pics = (d: Draft) => d.images ?? [];
 const said = (d: Draft) => d.other.trim().length > 0 || pics(d).length > 0;
 
-const ADVANCE_MS = 260;
+// The next question comes once your pick has landed: after the dot's settle (--dur-spring, 320ms), not across it.
+const ADVANCE_MS = 340;
 // How long the pointer rests on an option before its sound plays: crossing the list on the way somewhere stays silent.
 const REST_MS = 150;
 

@@ -227,8 +227,8 @@ p, li { text-wrap: pretty; }
 
 /* Press: a button gives a little under the pointer, an icon a little more. Quiet links do not. */
 .btn-primary, .btn-pill, .btn-ghost, .btn-icon { transition: scale var(--dur-instant) var(--ease-out); }
-:is(.btn-primary, .btn-pill, .btn-ghost):active:not(:disabled) { scale: 0.96; }
-.btn-icon:active:not(:disabled) { scale: 0.92; }
+:is(.btn-primary, .btn-pill, .btn-ghost):active:not(:disabled) { scale: 0.98; }
+.btn-icon:active:not(:disabled) { scale: 0.95; }
 
 /* On a phone a quiet control keeps its look and reaches 44px under a thumb: the target grows, the text does not. */
 @media (max-width: 760px) {
