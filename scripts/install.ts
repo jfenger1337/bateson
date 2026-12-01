@@ -192,7 +192,7 @@ if (!uninstall) {
     let gitName = '';
     try { gitName = execFileSync('git', ['config', '--global', 'user.name'], { encoding: 'utf8' }).trim().split(/\s+/)[0] || ''; } catch { /* no git name */ }
     if (gitName) {
-      fs.mkdirSync(path.dirname(CONFIG), { recursive: true });
+      closeRoot();
       fs.writeFileSync(CONFIG, JSON.stringify({ ...config, name: gitName.slice(0, 40) }, null, 2));
       log(`agents will call you ${gitName} (change it in Settings)`);
     }
@@ -307,7 +307,7 @@ if (WIN) {
 
 if (uninstall) fs.rmSync(MANIFEST, { force: true });
 else {
-  fs.mkdirSync(path.dirname(MANIFEST), { recursive: true });
+  closeRoot();
   const manifest: Manifest = {
     at: new Date().toISOString(), repo: REPO, node: NODE, agents: only ? [only] : Object.keys(AGENTS),
     settings: [SETTINGS], madeSettings, links: links.map(([link]) => link), shims: SHIMS.map(([file]) => file),
@@ -322,6 +322,16 @@ function isShim(file: string) {
 }
 
 /** A link to a folder. On Windows a junction, which needs neither admin rights nor Developer Mode. */
+/**
+ * The queue's folder, made if it is not there, and yours alone (lib/store.ts ensureRoot): the hooks put your working
+ * folders and changed files in it from the first session on, before anything else would have closed it.
+ */
+function closeRoot() {
+  fs.mkdirSync(ROOT, { recursive: true, mode: 0o700 });
+  if (WIN) return;
+  try { if (fs.statSync(ROOT).mode & 0o077) fs.chmodSync(ROOT, 0o700); } catch { /* not ours to change */ }
+}
+
 function linkFolder(target: string, link: string) {
   fs.symlinkSync(target, link, WIN ? 'junction' : undefined);
 }

@@ -693,7 +693,7 @@ export function openStore(
   const DAY_MS = 24 * 3600 * 1000;
   /** Note that an item's decision was handed over at `at`. Never in the way of the delivery itself. */
   function noteDelivered(id: string, at = now()) {
-    try { fs.mkdirSync(RECENT, { recursive: true }); writeJsonFile(path.join(RECENT, `${id}.json`), { at }); } catch { /* the next full look finds it */ }
+    try { ensureRoot(); fs.mkdirSync(RECENT, { recursive: true }); writeJsonFile(path.join(RECENT, `${id}.json`), { at }); } catch { /* the next full look finds it */ }
     recentIds = null;
   }
   /**
@@ -716,7 +716,7 @@ export function openStore(
         const d = readDelivered(item, currentVersion(item).n);
         if (d && Date.parse(d.at) >= since) found.push([item, d.at]);
       }
-      try { fs.mkdirSync(RECENT, { recursive: true }); } catch { /* nowhere to note them: looked for again next time */ }
+      try { ensureRoot(); fs.mkdirSync(RECENT, { recursive: true }); } catch { /* nowhere to note them: looked for again next time */ }
       for (const [item, at] of found) noteDelivered(item.id, at);
       return found.map(([item]) => item.id);
     }
@@ -976,6 +976,7 @@ export function openStore(
   function touchSession(sessionId: string | undefined, cwd: string | undefined, state: SessionRecord['state'],
     { transcript, turn, heard }: { transcript?: string; turn?: SessionRecord['turn']; heard?: Config['bring'] } = {}) {
     if (!validSession(sessionId)) return;
+    ensureRoot(); // a session can start before anything else made the folder, which is yours alone
     fs.mkdirSync(SESSIONS, { recursive: true });
     const file = path.join(SESSIONS, `${sessionId}.json`);
     const prev = readJson(file, {}) as Partial<SessionRecord>;
@@ -1075,7 +1076,7 @@ export function openStore(
   const readCache = (name: string) => readJson(path.join(CACHE, `${name}.json`));
   /** Keep something in cache/<name>.json. Never in the way of what it was worked out for. */
   function writeCache(name: string, data: unknown) {
-    try { fs.mkdirSync(CACHE, { recursive: true }); writeJsonFile(path.join(CACHE, `${name}.json`), data); } catch { /* worked out again next time */ }
+    try { ensureRoot(); fs.mkdirSync(CACHE, { recursive: true }); writeJsonFile(path.join(CACHE, `${name}.json`), data); } catch { /* worked out again next time */ }
   }
 
   // ---- What went wrong in hooks. A hook never stops a session to say so, so it is written down here instead,
@@ -1083,7 +1084,7 @@ export function openStore(
 
   function logHookError(hook: string, e: unknown) {
     try {
-      fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+      ensureRoot();
       const st = fs.statSync(HOOK_LOG, { throwIfNoEntry: false });
       if (st && st.size > 256 * 1024) fs.renameSync(HOOK_LOG, `${HOOK_LOG}.old`);
       const msg = (e instanceof Error ? e.stack || e.message : String(e)).split('\n').slice(0, 4).join(' | ');
@@ -1102,7 +1103,7 @@ export function openStore(
   const sessionsDir = () => SESSIONS;
 
   return {
-    ROOT: root, readConfig, writeConfig, ensureDirs,
+    ROOT: root, readConfig, writeConfig, ensureRoot, ensureDirs,
     getItem, allQueued, allDone, doneKept, lately, recordSig, readCache, writeCache, isQueued, replacing, currentVersion, versionOf, readDecision, isDelivered, readBody,
     readQuestions, readFindings, attachments, attachmentFile, readAttachment, readReplies, savePasted, pastedPath, send, decide, later,
     readWithdrawn, withdraw, withdrawnSince,
@@ -1129,7 +1130,7 @@ export function Reviewer() {
   return r[0].toUpperCase() + r.slice(1);
 }
 export const {
-  ROOT, readConfig, writeConfig, ensureDirs,
+  ROOT, readConfig, writeConfig, ensureRoot, ensureDirs,
   getItem, allQueued, allDone, doneKept, lately, recordSig, readCache, writeCache, isQueued, replacing, currentVersion, versionOf, readDecision, isDelivered, readBody,
   readQuestions, readFindings, attachments, attachmentFile, readAttachment, readReplies, savePasted, pastedPath, send, decide, later,
   readWithdrawn, withdraw, withdrawnSince,

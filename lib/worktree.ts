@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { sessionsDir } from './store.ts';
+import { sessionsDir, ensureRoot } from './store.ts';
 
 /** sessions/<id>.tree: the checkout, its HEAD, and each changed or untracked file's "<status>|<mtime>|<size>" (or "<status>|gone"). */
 export interface Snapshot { top: string; head: string | null; files: Record<string, string> }
@@ -77,6 +77,7 @@ const valid = (sessionId: string | undefined): sessionId is string => !!sessionI
 
 export function saveSnapshot(sessionId: string | undefined, snap: Snapshot | null) {
   if (!valid(sessionId) || !snap) return;
+  ensureRoot();
   fs.mkdirSync(DIR, { recursive: true });
   const tmp = `${file(sessionId)}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(snap));

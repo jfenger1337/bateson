@@ -60,3 +60,17 @@ test('a hook of yours in one of bateson\'s entries stays through a reinstall and
   const after = JSON.parse(fs.readFileSync(settings, 'utf8'));
   assert.deepEqual(after.hooks.PostToolUse, [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo my-own-hook' }] }]);
 });
+
+test('the queue\'s folder is yours alone from the install on, and from a session\'s first hook', { skip: process.platform === 'win32' && 'Windows keeps a profile\'s folders to their owner' }, async () => {
+  const { dir, install } = home();
+  assert.equal(install().status, 0);
+  assert.equal(fs.statSync(path.join(dir, '.bateson')).mode & 0o077, 0, 'after an install');
+  // A session's hook before anything else: the folder it makes is closed, and one made open before is closed too.
+  const { openStore } = await import('../lib/store.ts');
+  for (const made of [false, true]) {
+    const root = fs.mkdtempSync(path.join(TMP, 'queue-'));
+    if (made) fs.chmodSync(root, 0o755); else fs.rmSync(root, { recursive: true });
+    openStore(root, { claudeDir: null }).touchSession('S', TMP, 'working');
+    assert.equal(fs.statSync(root).mode & 0o077, 0, made ? 'one made open before' : 'one the hook made');
+  }
+});

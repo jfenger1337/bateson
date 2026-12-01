@@ -114,7 +114,7 @@ const version = (v: number[]) => (v[2] ? v.join('.') : v[1] ? `${v[0]}.${v[1]}` 
  * waits for this one to quit and free the port (server/server.ts reads BATESON_REPLACES).
  */
 export function relaunch(repo = REPO) {
-  fs.mkdirSync(store.ROOT, { recursive: true, mode: 0o700 });
+  store.ensureRoot();
   const log = fs.openSync(path.join(store.ROOT, 'server.log'), 'a');
   spawn(process.execPath, [path.join(repo, 'server', 'server.mjs')], {
     cwd: repo, detached: true, windowsHide: true, stdio: ['ignore', log, log],
@@ -137,7 +137,7 @@ export function openUpdater({
   let busy = false;
   const read = () => readUpdate(file);
   function save(v: UpdateView) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
+    if (path.dirname(file) === store.ROOT) store.ensureRoot(); else fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
     // The running version is read live (readUpdate), not kept: after an update the kept one would be the old one.
     fs.writeFileSync(tmp, JSON.stringify({ ...v, version: undefined }, null, 2));
