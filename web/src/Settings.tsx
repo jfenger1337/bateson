@@ -26,11 +26,11 @@ const EXTRA_NAMES: Record<Extra, string> = { plans: 'plans', findings: 'review f
 const alsoOf = (b: Bring) => (Object.keys(ALSO) as Also[]).find((k) => (Object.keys(EXTRA_NAMES) as Extra[]).every((x) => ALSO[k][x] === b[x])) ?? null;
 
 function sendHint(b: Bring, also: Also | null) {
-  const asked = b.decisions ? '' : 'Agents ask you the calls they are stuck on in chat. ';
-  if (also) return `${asked}Anything ${b.decisions ? '' : 'else '}you leave out, they handle themselves and tell you what they did.`;
+  const asked = b.decisions ? '' : 'Stuck calls are asked in chat. ';
+  if (also) return `${asked}The rest, agents handle and report.`;
   const set = (Object.keys(EXTRA_NAMES) as Extra[]).filter((x) => b[x]).map((x) => EXTRA_NAMES[x]);
   const list = set.length > 1 ? `${set.slice(0, -1).join(', ')} and ${set.at(-1)}` : set[0];
-  return `${asked}Right now agents send you ${list}${b.decisions ? ' as well' : ''}. Pick one to change that.`;
+  return `${asked}Now set to ${list}. Pick one to change it.`;
 }
 
 /** bateson's hooks in Claude Code's settings: without them no answer reaches an agent. */
@@ -137,16 +137,16 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
       )}
 
       <h2 className="set-group">You</h2>
-      <Row title="Your name" hint="What agents call you, as in “Sam reviews it first”. Left empty, they say “the user”.">
+      <Row title="Your name" hint="What agents call you. Empty: “the user”.">
         <NameField value={c.name} onSave={(name) => save({ name })} />
       </Row>
       <Row title="Appearance">
         <Seg value={c.theme} onChange={(v) => save({ theme: v })} options={[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]} />
       </Row>
-      <Row title="Motion" hint="System follows your computer’s reduce motion setting. Full animates bateson even when that is on.">
+      <Row title="Motion" hint="System follows your computer’s reduce motion.">
         <Seg value={c.motion} onChange={(v) => save({ motion: v })} options={[['system', 'System'], ['full', 'Full'], ['reduced', 'Reduced']]} />
       </Row>
-      <Row title="Preview beside questions" hint="Not available for now. Every question is centred, and agents ask in words only.">
+      <Row title="Preview beside questions" hint="Not available yet.">
         {/* Shown but not offered yet: the side-by-side layout is parked, and `preview` in config.json still turns it on. */}
         <Switch disabled on={c.preview} onChange={(v) => save({ preview: v })} />
       </Row>
@@ -154,10 +154,10 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
       {MAC && <Row title="Notification sound">
         <Switch on={c.sound} onChange={(v) => save({ sound: v })} />
       </Row>}
-      {MAC && <Row title="Hotkey" hint="Shows and hides the bateson window.">
+      {MAC && <Row title="Hotkey" hint="Shows and hides bateson.">
         <Seg value={c.hotkey} onChange={(v) => save({ hotkey: v })} options={[['ctrl+option+space', '⌃⌥Space'], ['option+q', '⌥Q'], ['cmd+shift+space', '⌘⇧Space'], ['off', 'Off']]} />
       </Row>}
-      <Row title="Time to undo" hint="The agent hears nothing until this has passed.">
+      <Row title="Time to undo" hint="Before the agent hears your answer.">
         <Seg value={String(c.undoSeconds)} onChange={(v) => save({ undoSeconds: Number(v) })} options={undoOptions(c.undoSeconds)} />
       </Row>
 
@@ -179,16 +179,16 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
           <Seg value={also} onChange={(v) => save({ bring: { ...c.bring, ...ALSO[v] } })} options={[['none', 'Nothing more'], ['plans', 'Plans'], ['all', 'Plans and code review']]} />
         </div>
       </div>
-      <Row title="Questions asked in the terminal" hint="When an agent asks two or more questions with Claude Code's own question form, they come here instead, and the agent waits for your answers. A single question stays in its terminal. Off, they all do. It needs the switch above, Calls an agent is stuck on.">
-        <Switch on={c.terminalQuestions} onChange={(v) => save({ terminalQuestions: v })} />
+      <Row title="Questions asked in the terminal" hint="Two or more questions from Claude Code’s own form come here. A single one stays in the terminal.">
+        <Switch disabled={!c.bring.decisions} on={c.terminalQuestions} onChange={(v) => save({ terminalQuestions: v })} />
       </Row>
-      <Row title="Remind agents to ask you" hint="When an agent starts changing files on a turn you did not start, it is quietly reminded to send you any call that is yours. You never see the reminder.">
+      <Row title="Remind agents to ask you" hint="On turns you did not start, an agent that edits files is quietly reminded to send you your calls.">
         <Switch on={c.stopCheck} onChange={(v) => save({ stopCheck: v })} />
       </Row>
 
       <h2 className="set-group">Updates</h2>
       {update && <UpdatePanel update={update} />}
-      <Row title="Check for new versions" hint="Once a day bateson asks GitHub whether there is a newer version. Nothing of yours is sent, and nothing is installed until you press Update.">
+      <Row title="Check for new versions" hint="Asks GitHub once a day. Nothing of yours is sent, and nothing installs until you press Update.">
         <Switch on={c.updates} onChange={(v) => save({ updates: v })} />
       </Row>
 
