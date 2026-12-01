@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import store from './store.ts';
 import type { UpdateView } from './types.ts';
@@ -33,7 +33,23 @@ const NONE: UpdateView = { state: 'current', changes: [], more: 0 };
 const home = (p: string) => p.replace(os.homedir(), '~');
 
 export function readUpdate(file = path.join(store.ROOT, 'update.json')): UpdateView {
-  try { return { ...NONE, ...JSON.parse(fs.readFileSync(file, 'utf8')) as UpdateView }; } catch { return NONE; }
+  let v: UpdateView;
+  try { v = { ...NONE, ...JSON.parse(fs.readFileSync(file, 'utf8')) as UpdateView }; } catch { v = NONE; }
+  return { ...v, version: running() };
+}
+
+/**
+ * The commit this server runs, read once: an update restarts the server, so it cannot change underneath. Undefined
+ * where the folder is not a git checkout.
+ */
+let ran: UpdateView['version'] | null = null;
+function running() {
+  if (ran !== null) return ran;
+  try {
+    const [hash, date] = execFileSync('git', ['log', '-1', '--format=%h%x09%cI'], { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim().split('\t');
+    ran = hash && date ? { hash, date } : undefined;
+  } catch { ran = undefined; }
+  return ran;
 }
 
 /** Whether a check is due: on, and none in the last day. */
@@ -123,7 +139,8 @@ export function openUpdater({
   function save(v: UpdateView) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(v, null, 2));
+    // The running version is read live (readUpdate), not kept: after an update the kept one would be the old one.
+    fs.writeFileSync(tmp, JSON.stringify({ ...v, version: undefined }, null, 2));
     fs.renameSync(tmp, file);
     onChange();
     return v;

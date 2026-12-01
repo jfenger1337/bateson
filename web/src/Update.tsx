@@ -50,6 +50,7 @@ export function UpdatePanel({ update }: { update: UpdateView }) {
     </ul>
   );
   const checked = u.checkedAt ? `Checked ${ago(u.checkedAt)}.` : 'Not checked yet.';
+  const version = u.version ? `Version ${u.version.hash}, from ${day(u.version.date)}.` : '';
   const recently = u.updatedAt && Date.now() - Date.parse(u.updatedAt) < 24 * 3600 * 1000 ? `Updated ${ago(u.updatedAt)}.` : '';
 
   let title: string, hint: string, action: React.ReactNode = null;
@@ -81,7 +82,7 @@ export function UpdatePanel({ update }: { update: UpdateView }) {
       break;
     default:
       title = 'bateson is up to date';
-      hint = [recently, u.note, checked, u.error].filter(Boolean).join(' ');
+      hint = [version, recently, u.note, checked, u.error].filter(Boolean).join(' ');
       action = <button type="button" className="btn-pill" disabled={!!asking} onClick={check}>{asking === 'check' ? 'Checking…' : 'Check now'}</button>;
   }
   if (lost) hint = `${hint} bateson’s server did not answer. Try again in a moment.`.trim();
@@ -98,6 +99,12 @@ export function UpdatePanel({ update }: { update: UpdateView }) {
       {u.state !== 'current' && u.state !== 'restart' && changes}
     </div>
   );
+}
+
+/** "1 Dec", or "1 Dec 2025" when it is not this year. */
+function day(iso: string) {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
 }
 
 /** "3 min ago", "2 h ago", "yesterday", or a date. */

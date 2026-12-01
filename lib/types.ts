@@ -125,6 +125,8 @@ export interface UpdateView {
   updatedAt?: string;
   /** Said after an update: what did not work, such as rebuilding the Mac app. */
   note?: string;
+  /** The commit this server runs and when it was made: none where bateson is not a git checkout. */
+  version?: { hash: string; date: string };
 }
 
 export interface State {
