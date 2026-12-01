@@ -737,7 +737,8 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .set-title { font-size: var(--text-title); color: var(--ink); }
 .set-hint { margin-top: var(--space-2); font-size: var(--text-meta); line-height: 1.45; color: var(--muted); max-width: 44ch; }
 .set-control { flex: none; }
-.set-file { margin-top: var(--space-32); font-size: var(--text-label); color: var(--muted); }
+.set-file { display: block; margin-top: var(--space-32); padding: 0; border: 0; background: none; font-size: var(--text-label); color: var(--muted); cursor: pointer; }
+.set-file:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 .set-input { width: 200px; height: 32px; padding: 0 var(--space-10); border: 0; border-radius: var(--radius); background: var(--hover); color: var(--ink); font: inherit; font-size: var(--text-meta); outline: none; }
 .set-input::placeholder { color: var(--placeholder); }
 .set-input:focus { box-shadow: 0 0 0 2px var(--border-soft); background: var(--surface); }
@@ -749,7 +750,6 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .switch span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); transition: transform var(--dur-spring) var(--ease-spring); }
 .switch.on { background: var(--ink); }
 .switch:disabled { opacity: 0.4; cursor: default; }
-.set-row:has(.switch:disabled) .set-title { color: var(--muted); }
 .switch.on span { transform: translateX(14px); }
 /* Quiet headings over each group of rows: a label, not a title. */
 .set-group { margin: var(--space-40) 0 var(--space-8); font-size: var(--text-meta); font-weight: 500; letter-spacing: 0.02em; color: var(--text-2); }
@@ -757,6 +757,8 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 /* One row, two controls: the title and hint above, then each control on its own line with its label. */
 .set-row.set-send { flex-direction: column; align-items: stretch; gap: var(--space-12); }
 .set-sub { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8) var(--space-16); font-size: var(--text-meta); color: var(--text-2); }
+.set-sub-hint { display: block; margin-top: var(--space-2); color: var(--muted); }
+.set-sub:has(.switch:disabled) { color: var(--muted); }
 /* There only when Claude Code's settings have lost bateson's hooks, above everything else. */
 .set-warn { display: flex; align-items: center; justify-content: space-between; gap: var(--space-24); margin-bottom: var(--space-32); padding: var(--space-14) var(--space-16); border: 1px solid var(--border-soft); border-radius: var(--radius); background: var(--tint); }
 .set-warn:not(.fixed) .set-title { color: var(--late); }

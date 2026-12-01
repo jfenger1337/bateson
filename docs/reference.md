@@ -21,14 +21,12 @@ Open them with `⌘,` (`Ctrl+,` on Windows). They live in `~/.bateson/config.jso
 |---|---|
 | Your name | What agents call you. It starts as the first name in your git config. |
 | Appearance | Light, dark or the system's. |
-| Preview beside questions | A panel that shows what a question is about (a screenshot, a component, a live page). Not available for now, so agents ask in words only. A sound on an option still plays. |
 | Notification sound | On or off. |
 | Hotkey | Brings the window forward (Mac app). |
 | Time to undo | How long a decision can be taken back before the agent hears it. |
 | When a session is waiting on you | Notify, notify and bring the window forward, or nothing. |
-| What agents bring you | Questions and decisions, plans, findings, code. |
+| What agents bring you | Questions and decisions, plans, findings, code. Under it, **Questions asked in the terminal**: two or more questions an agent asks with Claude Code's own form (`AskUserQuestion`) come to bateson instead, and the agent waits for your answer. On by default. Off, or with stuck calls off, the form shows in the terminal. |
 | Check for new versions | Once a day, ask GitHub whether there is a newer bateson. On by default. Nothing is installed until you press **Update** under Updates. |
-| Questions asked in the terminal | Two or more questions an agent asks with Claude Code's own form (`AskUserQuestion`) come to bateson instead, and the agent waits for your answer. On by default. Off, or with questions and decisions turned off, the form shows in the terminal. |
 | Remind agents to ask you | A quiet reminder on turns you did not start. |
 
 ## The parts
