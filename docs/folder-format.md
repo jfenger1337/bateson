@@ -101,7 +101,7 @@ An answer's `images` name screenshots in `pasted/<id>/v<N>/`; the agent is told 
 
 ## replies.json
 
-A version sent after a send-back answers every comment on the version before it, numbered in the order the agent was told them (1-based):
+A version sent after a send-back answers every comment on the version before it, numbered in the order the agent was told them (1-based). So does whatever an agent sends after an interview round that came with comments (the next round, or the summary): `--done` there means the comment changed the round, `--not` that it changed nothing.
 
 ```json
 [ { "comment": 1, "addressed": true, "text": "Moved to Tuesday." },
@@ -109,7 +109,7 @@ A version sent after a send-back answers every comment on the version before it,
   { "comment": 3, "addressed": false, "answered": true, "text": "Yes, the FAQ says so in section 3.8." } ]
 ```
 
-The CLI writes it from `--done "1: ..."`, `--not "2: ..."` and `--answered "3: ..."` (a comment that asked a question: answered, nothing changed), and refuses a revision that leaves a comment unanswered. The app shows the revision with what is new since the version before tinted, and each comment with its answer in the margin.
+The CLI writes it from `--done "1: ..."`, `--not "2: ..."` and `--answered "3: ..."` (a comment that asked a question: answered, nothing changed), and refuses a revision that leaves a comment unanswered. The app shows the revision with what is new since the version before tinted, and each comment with its answer in the margin. After a round, each comment shows with the question it was in, its answer one line above every question of the next round, or under the summary.
 
 ## config.json
 

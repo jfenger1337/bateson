@@ -235,6 +235,9 @@ button.opt:active, .own-open:active { scale: 0.985; }
    review's note cards (Review.tsx), here in the flow of the page rather than laid over it. */
 .iv-notes { display: flex; flex-direction: column; gap: var(--space-8); max-width: 68ch; margin-top: var(--space-16); }
 .iv-notes .note-card { position: relative; }
+/* Your comments on the round before, above each question of this one: a line each, the agent's reply first. */
+.iv-replies { display: flex; flex-direction: column; gap: var(--space-6); max-width: 68ch; margin-bottom: var(--space-24); }
+.iv-replies-head { font-size: var(--text-label); color: var(--muted); }
 /* A long question keeps every word, so the page does the work: paragraphs and bullets get room so the detail
    does not run together.
    The words keep a reading measure while the choices use the full column. */

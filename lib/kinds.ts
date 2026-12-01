@@ -101,11 +101,22 @@ const REVIEW = {
   },
 } satisfies Kind;
 
+// Comments on a round's words: each is answered by the version after it, as a review comment is, and carries the
+// question it is in as its title.
+const roundAsks = ({ item, v, d }: Decided): Ask[] => {
+  if (d.decision !== 'answer' || !d.comments?.length) return [];
+  const qs = store.readQuestions(item, v);
+  return d.comments.map((c, k) => {
+    const q = qs.find((x) => x.id === c.anchor.question);
+    return { key: String(k + 1), id: c.id, text: c.text, anchor: c.anchor, ...(q ? { title: `${q.id} ${q.title}` } : {}) };
+  });
+};
+
 const INTERVIEW = {
   name: 'interview',
   decisions: { answer: 'Answered', drop: 'Ended' },
-  noun: null,
-  asks: () => [],
+  noun: 'comment',
+  asks: roundAsks,
   tell({ item, v, d, resend, who, Who }) {
     if (d.decision === 'drop') return DROPPED;
     const qs = store.readQuestions(item, v);
@@ -122,7 +133,7 @@ const INTERVIEW = {
       ? `\n\n${Who} commented on ${notes.length === 1 ? 'a passage' : `${notes.length} passages`} of this round, most likely because what it says is wrong, out of date or missing something:\n${notes.map((c, k) => {
         const q = qs.find((x) => x.id === c.anchor.question);
         return `${k + 1}. ${q ? `In ${q.id} "${q.title}", o` : 'O'}${describeAnchor(c.anchor).slice(1)}\n   ${c.text.replace(/\n/g, '\n   ')}`;
-      }).join('\n')}\n\nDeal with these before you act on any answer. First correct your own understanding: look up what you need to, and take ${who}'s word over what you had. Then go through every question of this round, not only the one commented on. An answer to a question whose facts, framing or options rested on what was wrong was given on a wrong premise: do not act on it. Ask that question again in the next round, reworded or with new options, its body saying in one sentence what you corrected. Answers the comments do not touch stand. If a comment asks you something, answer it in the body of the question it is about, or of the next question it touches.`
+      }).join('\n')}\n\nDeal with these before you act on any answer. First correct your own understanding: look up what you need to, and take ${who}'s word over what you had. Then go through every question of this round, not only the one commented on. An answer to a question whose facts, framing or options rested on what was wrong was given on a wrong premise: do not act on it. Ask that question again in the next round, reworded or with new options, its body saying in one sentence what you corrected. Answers the comments do not touch stand. If a comment asks you something, answer it in the body of the question it is about, or of the next question it touches.\n\nWhatever you send next on this interview answers each comment by its number, in one line ${who} sees next to it: \`--done "1: what you changed"\` when it changed the round (say which question you ask again, and as what), \`--not "1: why it changes nothing"\` when no question rested on it, \`--answered "1: the answer"\` when it asked something and nothing needed to change.`
       : '';
     const reread = notes.length ? ' and comments' : '';
     // Send now: the round went with only the answers given so far. The rest are open, not accepted.
@@ -249,12 +260,14 @@ export function toAnswer(item: StoredItem) {
 export function previousOf(item: StoredItem, v: StoredVersion): Item['previous'] {
   const i = item.versions.findIndex((x) => x.n === v.n);
   const pv = i > 0 ? item.versions[i - 1] : null;
-  if (!pv || pv.bodyType === 'questions' || v.bodyType === 'questions') return null;
+  if (!pv || (v.bodyType === 'questions' && pv.bodyType !== 'questions')) return null;
   const replies = store.readReplies(item, v.n);
   const comments: Asked[] = asks(item, pv).map((a) => ({
     id: a.id, text: a.text, anchor: a.anchor, ...(a.title ? { title: a.title } : {}),
     reply: replies.find((r) => String(r.comment) === a.key) || null,
   }));
+  // After a round, only its comments come along, each with the question it is in: the round itself is in the history.
+  if (pv.bodyType === 'questions') return comments.length ? { n: pv.n, bodyType: pv.bodyType, body: '', comments } : null;
   // Neither is a round, so the body is text: a findings body is not shown again.
   return { n: pv.n, bodyType: pv.bodyType, body: pv.bodyType === 'findings' ? '' : store.readBody(item, pv) as string, comments };
 }

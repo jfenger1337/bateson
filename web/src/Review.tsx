@@ -7,6 +7,7 @@ import { Diff } from './Diff';
 import { isTyping, Reach } from './App';
 import { keyOf } from './lib/keys';
 import { anchorFrom, clip, rangeAt } from './lib/anchors';
+import { stateLabel, stateOf } from './lib/asked';
 import { easeNote, reduced } from '@/lib/motion';
 
 // Comment on the work. Select any passage and comment on it; on code the comment also records the file and line.
@@ -89,7 +90,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
       });
       return;
     }
-    if (prev.bodyType === 'diff' || prev.bodyType === 'findings' || !reg || !H) return;
+    if (prev.bodyType === 'diff' || prev.bodyType === 'findings' || prev.bodyType === 'questions' || !reg || !H) return;
     const before = document.createElement('div');
     if (prev.bodyType === 'markdown') before.innerHTML = markdownHtml(prev.body, `/api/items/${item.id}/files/${prev.n}/`);
     else before.textContent = prev.body;
@@ -432,7 +433,6 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     flash(key);
   };
   // What the agent did with each comment on the version before, counted, each count a way to step through them.
-  const stateOf = (c: (typeof asked)[number]) => (!c.reply ? 'none' : c.reply.addressed ? 'done' : c.reply.answered ? 'answered' : 'kept');
   const tally = (['done', 'answered', 'kept', 'none'] as const).map((st) => ({ st, keys: asked.flatMap((c, k) => (stateOf(c) === st ? [`a${k}`] : [])) })).filter((x) => x.keys.length);
   const stepped = useRef<Record<string, number>>({});
   const step = (st: string, keys: string[]) => {
@@ -488,6 +488,9 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
 
   const hasNotes = comments.length > 0 || !!draft || asked.length > 0;
   const fromFindings = prev?.bodyType === 'findings';
+  // The summary after an interview round you commented on: each comment is on a question's words, which are not here.
+  const fromRound = prev?.bodyType === 'questions';
+  const after = fromFindings ? 'findings' : fromRound ? 'round' : 'work';
 
   return (
     <article className="page review arrive">
@@ -518,7 +521,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
           {asked.map((c, k) => {
             const key = `a${k}`;
             const st = stateOf(c);
-            const label = st === 'none' ? 'No reply' : st === 'done' ? (fromFindings ? 'Fixed' : 'Changed') : st === 'answered' ? 'Answered' : (fromFindings ? 'Not fixed' : 'Kept');
+            const label = stateLabel(st, after);
             const num = fromFindings ? c.id : String(k + 1);
             // The passage first, as one muted line, then what you said, then the agent's answer.
             const about = fromFindings ? c.title ?? c.anchor.quote : c.anchor.kind === 'text' ? c.anchor.quote : null;
@@ -540,12 +543,13 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
                   else if (narrow && (e.target as Element).closest('.asked-head')) unfold(key, false);
                   else toPassage(key);
                 }}
-                title={folded ? 'Open the reply' : fromFindings ? undefined : 'Show the passage'}
+                title={folded ? 'Open the reply' : fromFindings || fromRound ? undefined : 'Show the passage'}
               >
                 <p className="asked-head">
                   <span className="asked-n">{num}</span>
                   <span className="asked-state">{label}</span>
                   {fromFindings && c.anchor.file && <span className="rec asked-file">{c.anchor.file}{c.anchor.line ? `:${c.anchor.line}` : ''}</span>}
+                  {fromRound && c.title && <span className="asked-file">{c.title}</span>}
                   {/* Folded: the reply's first words, else what you said, on the one line there is. */}
                   {folded && <span className="asked-gist">{c.reply?.text ?? mine}</span>}
                   {narrow && <span className="asked-fold" aria-hidden="true" />}
@@ -558,7 +562,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
               </div>
             );
           })}
-          {!fromFindings && v.bodyType !== 'diff' && asked.map((c, k) => (
+          {!fromFindings && !fromRound && v.bodyType !== 'diff' && asked.map((c, k) => (
             <button
               key={`m${k}`}
               data-mark={`a${k}`}
@@ -644,12 +648,12 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
             <Reach item={item} />
             {tally.length > 0 && (
               <span className="asked-tally">
-                {asked.length === 1 ? 'Your comment' : `Your ${asked.length} ${fromFindings ? 'findings' : 'comments'}`} on v{prev!.n}:{' '}
+                {asked.length === 1 ? 'Your comment' : `Your ${asked.length} ${fromFindings ? 'findings' : 'comments'}`} on {fromRound ? `round ${prev!.n}` : `v${prev!.n}`}:{' '}
                 {tally.map((x, i) => (
                   <span key={x.st}>
                     {i > 0 && ', '}
                     <button className={`tally-btn is-${x.st}`} onClick={() => step(x.st, x.keys)} title="Go to the next one">
-                      {x.keys.length} {x.st === 'done' ? (fromFindings ? 'fixed' : 'changed') : x.st === 'answered' ? 'answered' : x.st === 'kept' ? (fromFindings ? 'not fixed' : 'kept') : 'without a reply'}
+                      {x.keys.length} {x.st === 'none' ? 'without a reply' : stateLabel(x.st, after).toLowerCase()}
                     </button>
                   </span>
                 ))}

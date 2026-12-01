@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { easeHeight, easeNote, press, swap } from './lib/motion';
-import type { Anchor, Answer, Comment, Decision, Item, Question, Round, Show } from '@lib/types';
+import type { Anchor, Answer, Asked, Comment, Decision, Item, Question, Round, Show } from '@lib/types';
 import { Markdown } from './Markdown';
 import { Ring } from './Ring';
 import { isTyping, onTabbedButton, Reach } from './App';
@@ -11,6 +11,7 @@ import { keptKey, useKept, useKeptRef } from './lib/kept';
 import { usePageHeight } from './lib/fit';
 import { keyOf } from './lib/keys';
 import { anchorFrom, clip, rangeAt } from './lib/anchors';
+import { stateLabel, stateOf } from './lib/asked';
 
 // One question at a time. Choosing moves you on; the recommendation is preselected (dashed) until you touch it.
 
@@ -60,6 +61,10 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
   // The comment under the pointer: its passage lights up.
   const [hotNote, setHotNote] = useState<string | null>(null);
   const saidRef = useRef<HTMLDivElement | null>(null);
+  // Your comments on the round before, each with the agent's reply in this one: one line each above every question
+  // of the round, opened with a click.
+  const replied = item.previous?.bodyType === 'questions' ? item.previous : null;
+  const [opened, setOpened] = useState<Set<number>>(() => new Set());
 
   const answered = (id: string) => {
     const d = drafts[id];
@@ -526,6 +531,7 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
       {(
       <section key={q.id} ref={qRef} className={`iv-q iv-${dir}`}>
         <div className="iv-text">
+        {replied && <Replies asked={replied.comments} round={replied.n} opened={opened} onToggle={(k) => setOpened((o) => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n; })} />}
         {/* The question's words: select any of them to comment (data-comments lets the right-click menu offer it). */}
         <div ref={saidRef} className="iv-said" data-comments>
         <h1 className="iv-title">{q.title}</h1>
@@ -675,7 +681,7 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
           round then starts on the same line. Only where the drop applies: a question on its own, in a round of more. */}
       {!preview && qs.length > 1 && (
         <div className="iv-measure" aria-hidden inert>
-          {qs.map((x) => <Unanswered key={x.id} q={x} />)}
+          {qs.map((x) => <Unanswered key={x.id} q={x} replied={replied && <Replies asked={replied.comments} round={replied.n} opened={opened} />} />)}
         </div>
       )}
       </div>
@@ -745,10 +751,11 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
 // Your answer as the dots show it: the letter and label you picked, or what you wrote.
 /** A question as it first shows, before it is answered, drawn only to be measured (.iv-measure): the same parts and
  *  classes as the question on screen, without what reacts to you. */
-function Unanswered({ q }: { q: Question }) {
+function Unanswered({ q, replied }: { q: Question; replied: React.ReactNode }) {
   return (
     <section className="iv-q">
       <div className="iv-text">
+        {replied}
         <h1 className="iv-title">{q.title}</h1>
         {q.body && <Markdown className="prose q-body" text={q.body} />}
         {q.show?.some(isSound) && <span className="btn-pill iv-sound"><Play size={14} /> Play</span>}
@@ -782,6 +789,43 @@ function Unanswered({ q }: { q: Question }) {
         </div>
       </div>
     </section>
+  );
+}
+
+/** Your comments on the round before, one line each with what the agent did: open one for the passage, what you
+ *  said and its reply. Without `onToggle` it is only drawn to be measured. */
+function Replies({ asked, round, opened, onToggle }: { asked: Asked[]; round: number; opened: Set<number>; onToggle?: (k: number) => void }) {
+  return (
+    <div className="iv-replies" aria-label={`Your comments on round ${round}, and the replies`}>
+      <p className="iv-replies-head">{asked.length === 1 ? 'Your comment' : `Your ${asked.length} comments`} on round {round}</p>
+      {asked.map((c, k) => {
+        const st = stateOf(c);
+        const open = opened.has(k);
+        return (
+          <div
+            key={c.id ?? k}
+            className={`note-card asked-card is-${st}${open ? '' : ' folded'}`}
+            aria-expanded={open}
+            title={open ? undefined : 'Open the reply'}
+            onClick={(e) => { if (!window.getSelection()?.toString() && !(e.target as Element).closest('a')) onToggle?.(k); }}
+          >
+            <p className="asked-head">
+              <span className="asked-n">{k + 1}</span>
+              <span className="asked-state">{stateLabel(st, 'round')}</span>
+              {!open && <span className="asked-gist">{c.reply?.text ?? c.text}</span>}
+              <span className="asked-fold" aria-hidden="true" />
+            </p>
+            {open && (
+              <>
+                <p className="asked-was">{c.title && <>{c.title}: </>}<q>{clip(c.anchor.quote ?? '')}</q></p>
+                <p className="asked-mine">{c.text}</p>
+                {c.reply && <p className="asked-reply">{c.reply.text}</p>}
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
