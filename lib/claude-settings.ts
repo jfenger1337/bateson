@@ -120,11 +120,18 @@ export function writeHooks({ file = SETTINGS, uninstall = false } = {}): { chang
   for (const event of Object.keys(hooks)) {
     const listed = hooks[event];
     if (!Array.isArray(listed)) continue; // not ours to fix
-    // Ours by the mark, or by pointing at this repository's hooks: editing settings elsewhere can drop the mark.
-    hooks[event] = listed.filter((x) => {
+    // Ours by the mark, or by pointing at this repository's hooks: editing settings elsewhere can drop the mark. A
+    // hook of yours added to one of our entries (Claude Code's /hooks adds to the entry with the same matcher) stays,
+    // in that entry without ours and without the mark.
+    const isOurs = (h: unknown) => String((h as Loose | null | undefined)?.command || '').includes(quoted(HOOKS + '/').slice(1, -1));
+    hooks[event] = listed.flatMap((x) => {
       const e = x as Loose | null | undefined;
       const its = e?.hooks;
-      return !e?.[MARK] && !(Array.isArray(its) && its.length && its.every((h) => String((h as Loose | null | undefined)?.command || '').includes(quoted(HOOKS + '/').slice(1, -1))));
+      const theirs = Array.isArray(its) ? its.filter((h) => !isOurs(h)) : [];
+      if (!e?.[MARK] && !(Array.isArray(its) && its.length && !theirs.length)) return [x];
+      if (!theirs.length) return [];
+      const { [MARK]: _, ...rest } = e as Loose;
+      return [{ ...rest, hooks: theirs }];
     });
     if (!(hooks[event] as unknown[]).length) delete hooks[event];
   }
