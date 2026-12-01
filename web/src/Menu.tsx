@@ -19,11 +19,13 @@ interface Spot { text: string; href?: string; /** The selection, when it is in w
 
 const COARSE = window.matchMedia('(pointer: coarse) and (not (any-pointer: fine))');
 
-export function AppMenu({ children, theme, onTheme, onSettings, later, undo }: {
+export function AppMenu({ children, theme, onTheme, onSettings, onKeys, later, undo }: {
   children: ReactElement;
   theme: Theme;
   onTheme: (t: Theme) => void;
   onSettings: () => void;
+  /** The list of every key. */
+  onKeys: () => void;
   /** Put the item in front of you to the back of the queue, when it can be. */
   later?: () => void;
   /** Take back the newest decision still on hold, with what it was. */
@@ -102,6 +104,7 @@ export function AppMenu({ children, theme, onTheme, onSettings, later, undo }: {
           </ContextMenuSubContent>
         </ContextMenuSub>
         <ContextMenuItem shortcut={`${MOD},`} onSelect={onSettings}>Settings</ContextMenuItem>
+        <ContextMenuItem shortcut="?" onSelect={onKeys}>Keys</ContextMenuItem>
         <ContextMenuItem shortcut={`${MOD}R`} onSelect={() => location.reload()}>Reload</ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
