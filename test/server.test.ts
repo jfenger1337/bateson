@@ -6,7 +6,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp, watchQueue } from '../server/server.ts';
 import store, { openStore } from '../lib/store.ts';
-import { accessKey } from '../lib/key.ts';
+import { accessKey, serverProof } from '../lib/key.ts';
 
 beforeEach(reset);
 
@@ -294,7 +294,7 @@ test('the server keeps done items as read, finds the cancelled and the next roun
 
 test('the queue is answered only to who has the key: the command, the Mac app, a page opened with a ticket', async () => {
   const dist = fs.mkdtempSync(path.join(TMP, 'dist-'));
-  fs.writeFileSync(path.join(dist, 'index.html'), '<!doctype html><title>bateson</title>');
+  fs.writeFileSync(path.join(dist, 'index.html'), '<!doctype html><html><head><title>bateson</title></head></html>');
   const { app } = createApp({ dist });
   const bare = { headers: { host: 'localhost:4848' } };
   const json = { 'content-type': 'application/json' };
@@ -305,33 +305,66 @@ test('the queue is answered only to who has the key: the command, the Mac app, a
   for (const url of ['/api/update', '/api/restart', '/api/ticket', '/api/hooks', '/api/reveal']) assert.equal((await app.request(url, { method: 'POST', headers: { ...bare.headers, ...json } })).status, 401, url);
   assert.equal((await app.request('/api/config', { method: 'PUT', headers: { ...bare.headers, ...json }, body: '{"name":"x"}' })).status, 401);
   assert.equal((await app.request('/api/state', { headers: { ...bare.headers, authorization: 'Bearer nope' } })).status, 401);
-  assert.equal((await app.request('/api/state', { headers: { ...bare.headers, cookie: 'bateson-4848=nope' } })).status, 401);
-  // A ticket, from who has the key, signs a page in: once.
+  // A cookie is not how a page signs in: a browser sends one for localhost to every port on it. Not even with the
+  // key in it, and the one pages had before is ended.
+  const cookied = await app.request('/api/state', { headers: { ...bare.headers, cookie: `bateson-4848=${accessKey()}` } });
+  assert.equal(cookied.status, 401);
+  assert.match(cookied.headers.get('set-cookie') || '', /^bateson-4848=;.*Max-Age=0/);
+  // A ticket, from who has the key, is traded by the page for its token: once.
   const { ticket } = await (await app.request('/api/ticket', { method: 'POST', headers: { ...HOST.headers, ...json } })).json() as { ticket: string };
   const opened = await app.request(`/?ticket=${ticket}`, bare);
-  assert.equal(opened.status, 302);
-  assert.equal(opened.headers.get('location'), '/');
-  const cookie = (opened.headers.get('set-cookie') || '').split(';')[0];
-  assert.match(opened.headers.get('set-cookie') || '', /^bateson-4848=\w+;.*HttpOnly/);
-  assert.equal((await app.request('/api/state', { headers: { ...bare.headers, cookie } })).status, 200);
-  const again = await app.request(`/?ticket=${ticket}`, bare);
-  assert.equal(again.status, 302);
-  assert.equal(again.headers.get('set-cookie'), null, 'a ticket works once');
-  assert.equal((await app.request('/?ticket=made-up', bare)).headers.get('set-cookie'), null);
-  // The Mac app's window asks with the key, and its page keeps the cookie.
-  assert.match((await app.request('/', HOST)).headers.get('set-cookie') || '', /^bateson-4848=/);
+  assert.equal(opened.status, 200, 'the page itself trades it');
+  assert.equal(opened.headers.get('set-cookie'), null);
+  const trade = (t: string) => app.request('/api/session', { method: 'POST', headers: { ...bare.headers, ...json }, body: JSON.stringify({ ticket: t }) });
+  const traded = await trade(ticket);
+  assert.equal(traded.status, 200);
+  const { token } = await traded.json() as { token: string };
+  assert.notEqual(token, accessKey(), 'the page is never given the key itself');
+  const page = { headers: { ...bare.headers, authorization: `Bearer ${token}` } };
+  assert.equal((await app.request('/api/state', page)).status, 200);
+  assert.equal((await app.request('/api/config', { method: 'PUT', headers: { ...page.headers, ...json }, body: '{}' })).status, 200);
+  assert.equal((await trade(ticket)).status, 401, 'a ticket works once');
+  assert.equal((await trade('made-up')).status, 401);
+  // Live updates carry no header: the page's token in their address opens them, and nothing else.
+  const events = await app.request(`/api/events?t=${token}`, bare);
+  assert.equal(events.status, 200);
+  await events.body?.cancel();
+  assert.equal((await app.request(`/api/state?t=${token}`, bare)).status, 401);
+  // The Mac app's window asks with the key, and its page is given its token in itself. A browser never is.
+  assert.match(await (await app.request('/', HOST)).text(), new RegExp(`<meta name="bateson-token" content="${token}">`));
+  assert.doesNotMatch(await (await app.request('/', bare)).text(), /bateson-token/);
+  assert.doesNotMatch(await (await app.request('/', page)).text(), /bateson-token/, 'nor to who has only the token');
   // The key is the user's alone to read.
   if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(HOME, 'key')).mode & 0o077, 0);
   fs.rmSync(dist, { recursive: true, force: true });
 });
 
-test('a ticket sends the browser back to this server only, never to a path that names another site', async () => {
+test('an item\'s files open by the token in their address, for that item only', async () => {
+  const { app } = createApp({ dist: null });
+  const pic = path.join(TMP, 'shot.png');
+  fs.writeFileSync(pic, 'png');
+  const mine = store.send({ kind: 'review', bodyType: 'markdown', title: 'A', note: 'n', body: 'x', attachments: [pic], source: {} });
+  const other = store.send({ kind: 'review', bodyType: 'markdown', title: 'B', note: 'n', body: 'x', attachments: [pic], source: {} });
+  const state = await (await app.request(`/api/state?prefer=${mine.id}`, HOST)).json() as { current: { id: string; fileToken: string } };
+  assert.equal(state.current.id, mine.id);
+  const t = state.current.fileToken;
+  const bare = { headers: { host: 'localhost:4848' } };
+  assert.equal((await app.request(`/api/items/${mine.id}/t/${t}/files/1/shot.png`, bare)).status, 200);
+  assert.equal((await app.request(`/api/items/${other.id}/t/${t}/files/1/shot.png`, bare)).status, 401, 'not another item\'s');
+  assert.equal((await app.request(`/api/items/${mine.id}/t/0/files/1/shot.png`, bare)).status, 401);
+  assert.equal((await app.request(`/api/items/${mine.id}/t/${t}/pasted/1/x.png`, bare)).status, 404, 'its pasted pictures too (none here)');
+  assert.equal((await app.request('/api/state', { headers: { ...bare.headers, authorization: `Bearer ${t}` } })).status, 401, 'and nothing else');
+});
+
+test('the server shows it holds the key, for a nonce, without saying it', async () => {
   const { app } = createApp({ dist: null });
   const bare = { headers: { host: 'localhost:4848' } };
-  for (const url of ['//evil.example/?ticket=x', '/\\evil.example/?ticket=x', '///evil.example?ticket=x']) {
-    const to = (await app.request(url, bare)).headers.get('location') || '';
-    assert.ok(to.startsWith('/') && !to.startsWith('//') && !to.startsWith('/\\'), `${url} -> ${to}`);
-  }
+  const nonce = 'n'.repeat(32);
+  const { proof } = await (await app.request(`/api/hello?nonce=${nonce}`, bare)).json() as { proof: string };
+  assert.equal(proof, serverProof(accessKey(), nonce));
+  assert.ok(!proof.includes(accessKey()));
+  assert.equal((await app.request('/api/hello?nonce=short', bare)).status, 400);
+  assert.equal((await app.request('/api/hello', bare)).status, 400);
 });
 
 test('an item.json without versions is left out of the queue, and the queue still reads', async () => {
@@ -403,4 +436,22 @@ test('a key file left empty (a crash while it was written) is replaced, not a lo
     assert.match(key, /^[0-9a-f]{64}$/);
     assert.equal(accessKey(), key, 'the same key the next time');
   } finally { fs.writeFileSync(file, before); }
+});
+
+test('the command sends the key only to a server that shows it holds it', async () => {
+  const http = await import('node:http');
+  const { isOurServer } = await import('../lib/key.ts');
+  const { app } = createApp({ dist: null });
+  // Something else on the port: it answers, but cannot work the proof out. And bateson's own server, which can.
+  const impostor = http.createServer((_req, res) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ proof: serverProof('another key', 'x'.repeat(48)) })); });
+  const ours = http.createServer(async (req, res) => {
+    const r = await app.request(req.url!, { headers: { host: 'localhost:4848' } });
+    res.statusCode = r.status; res.end(await r.text());
+  });
+  const listen = (s: import('node:http').Server) => new Promise<number>((resolve) => s.listen(0, '127.0.0.1', () => resolve((s.address() as { port: number }).port)));
+  try {
+    assert.equal(await isOurServer(accessKey(), `http://127.0.0.1:${await listen(impostor)}`), false);
+    assert.equal(await isOurServer(accessKey(), `http://127.0.0.1:${await listen(ours)}`), true);
+    assert.equal(await isOurServer(accessKey(), 'http://127.0.0.1:1'), false, 'nothing there');
+  } finally { impostor.close(); ours.close(); }
 });

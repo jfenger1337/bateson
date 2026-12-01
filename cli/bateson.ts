@@ -7,7 +7,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import store, { PORT, reviewer, Reviewer, BODY_TYPES } from '../lib/store.ts';
 import { KINDS, toAnswer, attachImages } from '../lib/kinds.ts';
-import { peek, awaitDecision, collect, own, claim, pendingFor } from '../lib/delivery.ts';
+import { peek, awaitDecision, collect, own, claim, pendingFor, mayWaitOn } from '../lib/delivery.ts';
 import { agent, canWake, currentSession } from '../lib/agent.ts';
 import { recall, formatRecalled } from '../lib/recall.ts';
 import { RESTART, WSL } from '../lib/update.ts';
@@ -412,6 +412,10 @@ const WAIT_FOR = 10 * 60 * 1000;
 async function cmdWait(o: Args) {
   const item = findOrDie(o._[1]);
   const id = item.id;
+  if (!mayWaitOn(item, { sessionId: currentSession(), cwd: process.cwd() })) {
+    console.log(`bateson: ${id} was sent by another session that is still open, so its response goes there, not here. Do not wait for it.`);
+    return;
+  }
   const sentAt = Date.parse(store.currentVersion(item).createdAt);
   // Claude Code lets a command run for minutes; other agents cut one off within the minute.
   const seconds = o.timeout == null ? (agent() === 'claude-code' ? 540 : 25) : Number(o.timeout);

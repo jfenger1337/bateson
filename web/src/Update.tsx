@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { api } from './lib/api';
 import { Spinner } from './components/ui/spinner';
 import type { UpdateView } from '@lib/types';
 
@@ -15,7 +16,7 @@ export function RestartButton({ className = 'btn-pill', state }: { className?: s
   const restart = async () => {
     setPhase('asking');
     try {
-      const res = await fetch('/api/restart', { method: 'POST', headers: { 'content-type': 'application/json' } });
+      const res = await api('/api/restart', { method: 'POST', headers: { 'content-type': 'application/json' } });
       if (!res.ok) setPhase('lost');
     } catch { setPhase('lost'); }
   };
@@ -32,12 +33,12 @@ export function UpdatePanel({ update }: { update: UpdateView }) {
 
   const check = async () => {
     setAsking('check');
-    try { await fetch('/api/update/check', { method: 'POST', headers: { 'content-type': 'application/json' } }); setLost(false); } catch { setLost(true); }
+    try { await api('/api/update/check', { method: 'POST', headers: { 'content-type': 'application/json' } }); setLost(false); } catch { setLost(true); }
     setAsking(null);
   };
   const install = async () => {
     setAsking('install');
-    try { await fetch('/api/update', { method: 'POST', headers: { 'content-type': 'application/json' } }); setLost(false); } catch { setLost(true); }
+    try { await api('/api/update', { method: 'POST', headers: { 'content-type': 'application/json' } }); setLost(false); } catch { setLost(true); }
     setAsking(null);
   };
 

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import store from '../lib/store.ts';
-import { formatDecision } from '../lib/kinds.ts';
+import { formatDecision, previousOf, toAnswer } from '../lib/kinds.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 beforeEach(reset);
@@ -52,4 +52,48 @@ test('a missing answer names --answered, and a finding cannot be answered', () =
   const r2 = cli(['send', '--item', f, '--note', 'n', '--file', 'v2.md', '--answered', 'F1: it is fine']);
   assert.notEqual(r2.status, 0);
   assert.match(r2.stderr, /fixed or not: answer it with --done or --not/);
+});
+
+// A comment on an interview round's words is answered by whatever comes next on the interview, as a review comment
+// is: the next round or the summary. The app shows each with the question it was in.
+function commentedRound() {
+  const opt = (label: string) => ({ label });
+  const res = store.send({ kind: 'decision', bodyType: 'questions', title: 'Skills', source: { cwd: REPO }, body: { questions: [
+    { id: 'Q1', title: 'What is it for?', options: [opt('A POC'), opt('A demo')], recommended: 0 },
+    { id: 'Q2', title: 'Where should the skill live?', body: 'In the PO Kit (branch feature/po-plugin).', options: [opt('PO Kit'), opt('rest')], recommended: 0 },
+  ] } });
+  store.decide(res.id, 1, { decision: 'answer', answers: [{ id: 'Q1', choice: 0 }, { id: 'Q2', choice: 0 }],
+    comments: [{ id: 'k', anchor: { kind: 'text', quote: 'branch feature/po-plugin', question: 'Q2' }, text: 'It is on main now.' }] });
+  return res.id;
+}
+
+test('a comment on a round is answered by the next round, and comes along with it for the app', () => {
+  const id = commentedRound();
+  assert.match(formatDecision(store.getItem(id)!, 1)!, /answers each comment by its number[\s\S]*--done "1: what you changed"/);
+  const next = JSON.stringify({ questions: [
+    { id: 'Q3', title: 'Should the PO Kit on main hold it?', options: [{ label: 'Yes' }], recommended: 0 },
+    { id: 'Q4', title: 'Should it work in Codex too?', options: [{ label: 'Yes' }], recommended: 0 },
+  ] });
+  const bare = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bateson.ts'), 'send', '--item', id, '--questions', '-'], { env: childEnv({ BATESON_NO_OPEN: '1' }), cwd: REPO, encoding: 'utf8', input: next });
+  assert.notEqual(bare.status, 0);
+  assert.match(bare.stderr, /answer every comment/);
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bateson.ts'), 'send', '--item', id, '--questions', '-', '--done', '1: Q2 asked again as Q3, on main.'], { env: childEnv({ BATESON_NO_OPEN: '1' }), cwd: REPO, encoding: 'utf8', input: next });
+  assert.equal(r.status, 0, r.stderr);
+  const item = store.getItem(id)!;
+  const prev = previousOf(item, store.currentVersion(item))!;
+  assert.equal(prev.bodyType, 'questions');
+  assert.equal(prev.comments.length, 1);
+  assert.equal(prev.comments[0].title, 'Q2 Where should the skill live?');
+  assert.deepEqual(prev.comments[0].reply, { comment: 1, addressed: true, text: 'Q2 asked again as Q3, on main.' });
+});
+
+test('a round without comments asks nothing of the next one', () => {
+  const opt = (label: string) => ({ label });
+  const res = store.send({ kind: 'decision', bodyType: 'questions', title: 'T', source: { cwd: REPO }, body: { questions: [
+    { id: 'Q1', title: 'One?', options: [opt('a'), opt('b')] }, { id: 'Q2', title: 'Two?', options: [opt('a'), opt('b')] },
+  ] } });
+  store.decide(res.id, 1, { decision: 'answer', answers: [{ id: 'Q1', choice: 0 }, { id: 'Q2', choice: 1 }] });
+  const item = store.getItem(res.id)!;
+  assert.deepEqual(toAnswer(item).keys, []);
+  assert.doesNotMatch(formatDecision(item, 1)!, /answers each comment/);
 });

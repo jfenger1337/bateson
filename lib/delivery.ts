@@ -173,6 +173,18 @@ function mayTake(it: StoredItem, { sessionId, cwd }: Who, live: ReturnType<typeo
   return (it.source?.top || checkoutOf(it.source?.cwd)) === here && store.ownerGone(it, live);
 }
 
+/**
+ * Whether `who` may wait for an item's decision, and so take it: no session sent it, theirs did, or it comes from
+ * their checkout and the session that sent it has ended. Naming an item (`bateson rearm <id>`, `bateson draft <id>`,
+ * `bateson wait <id>`) is not enough: another session's answer would go to whoever named it.
+ */
+export function mayWaitOn(it: StoredItem, { sessionId, cwd }: Who, live = store.liveSessions()) {
+  const owner = store.readSession(it)?.sessionId;
+  if (!owner || (sessionId && owner === sessionId)) return true;
+  const here = cwd ? checkoutOf(cwd) : null;
+  return !!here && (it.source?.top || checkoutOf(it.source?.cwd)) === here && store.ownerGone(it, live);
+}
+
 /** Decided items nobody has received that `who` may take (see mayTake). */
 export function pendingFor(who: Who) {
   const live = store.liveSessions();

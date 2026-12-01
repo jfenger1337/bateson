@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { filesBase as filesOf } from './lib/api';
 import { keptKey, useKept } from './lib/kept';
 import type { Anchor, Comment, Decision, Item } from '@lib/types';
 import { locate, newLines, proseChanges } from './changes';
@@ -6,6 +7,8 @@ import { Markdown, markdownHtml } from './Markdown';
 import { Diff } from './Diff';
 import { isTyping, Reach } from './App';
 import { keyOf } from './lib/keys';
+import { anchorFrom, clip, rangeAt } from './lib/anchors';
+import { stateLabel, stateOf } from './lib/asked';
 import { easeNote, reduced } from '@/lib/motion';
 
 // Comment on the work. Select any passage and comment on it; on code the comment also records the file and line.
@@ -69,7 +72,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   const passageOf = (key: string): Range[] => { const r = links.current.get(key); return r?.length ? r : homes.current.get(key) ?? []; };
 
   // The version's attachments, and those its markdown already shows in place: they are not listed again under it.
-  const filesBase = `/api/items/${item.id}/files/${v.n}/`;
+  const filesBase = filesOf(item, v.n);
   const inline = useMemo(() => { const used = new Set<string>(); if (v.bodyType === 'markdown') markdownHtml(v.body as string, filesBase, used); return used; }, [v, filesBase]);
   const listed = v.files.filter((f) => !inline.has(f));
   const freshLines = useMemo(() => (prev && v.bodyType === 'diff' && prev.bodyType === 'diff' ? newLines(prev.body, v.body as string) : undefined), [prev, v]);
@@ -88,9 +91,9 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
       });
       return;
     }
-    if (prev.bodyType === 'diff' || prev.bodyType === 'findings' || !reg || !H) return;
+    if (prev.bodyType === 'diff' || prev.bodyType === 'findings' || prev.bodyType === 'questions' || !reg || !H) return;
     const before = document.createElement('div');
-    if (prev.bodyType === 'markdown') before.innerHTML = markdownHtml(prev.body, `/api/items/${item.id}/files/${prev.n}/`);
+    if (prev.bodyType === 'markdown') before.innerHTML = markdownHtml(prev.body, filesOf(item, prev.n));
     else before.textContent = prev.body;
     const old = before.textContent ?? '';
     const changes = proseChanges(old, root.textContent ?? '');
@@ -431,7 +434,6 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     flash(key);
   };
   // What the agent did with each comment on the version before, counted, each count a way to step through them.
-  const stateOf = (c: (typeof asked)[number]) => (!c.reply ? 'none' : c.reply.addressed ? 'done' : c.reply.answered ? 'answered' : 'kept');
   const tally = (['done', 'answered', 'kept', 'none'] as const).map((st) => ({ st, keys: asked.flatMap((c, k) => (stateOf(c) === st ? [`a${k}`] : [])) })).filter((x) => x.keys.length);
   const stepped = useRef<Record<string, number>>({});
   const step = (st: string, keys: string[]) => {
@@ -487,6 +489,9 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
 
   const hasNotes = comments.length > 0 || !!draft || asked.length > 0;
   const fromFindings = prev?.bodyType === 'findings';
+  // The summary after an interview round you commented on: each comment is on a question's words, which are not here.
+  const fromRound = prev?.bodyType === 'questions';
+  const after = fromFindings ? 'findings' : fromRound ? 'round' : 'work';
 
   return (
     <article className="page review arrive">
@@ -517,7 +522,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
           {asked.map((c, k) => {
             const key = `a${k}`;
             const st = stateOf(c);
-            const label = st === 'none' ? 'No reply' : st === 'done' ? (fromFindings ? 'Fixed' : 'Changed') : st === 'answered' ? 'Answered' : (fromFindings ? 'Not fixed' : 'Kept');
+            const label = stateLabel(st, after);
             const num = fromFindings ? c.id : String(k + 1);
             // The passage first, as one muted line, then what you said, then the agent's answer.
             const about = fromFindings ? c.title ?? c.anchor.quote : c.anchor.kind === 'text' ? c.anchor.quote : null;
@@ -539,12 +544,13 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
                   else if (narrow && (e.target as Element).closest('.asked-head')) unfold(key, false);
                   else toPassage(key);
                 }}
-                title={folded ? 'Open the reply' : fromFindings ? undefined : 'Show the passage'}
+                title={folded ? 'Open the reply' : fromFindings || fromRound ? undefined : 'Show the passage'}
               >
                 <p className="asked-head">
                   <span className="asked-n">{num}</span>
                   <span className="asked-state">{label}</span>
                   {fromFindings && c.anchor.file && <span className="rec asked-file">{c.anchor.file}{c.anchor.line ? `:${c.anchor.line}` : ''}</span>}
+                  {fromRound && c.title && <span className="asked-file">{c.title}</span>}
                   {/* Folded: the reply's first words, else what you said, on the one line there is. */}
                   {folded && <span className="asked-gist">{c.reply?.text ?? mine}</span>}
                   {narrow && <span className="asked-fold" aria-hidden="true" />}
@@ -557,7 +563,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
               </div>
             );
           })}
-          {!fromFindings && v.bodyType !== 'diff' && asked.map((c, k) => (
+          {!fromFindings && !fromRound && v.bodyType !== 'diff' && asked.map((c, k) => (
             <button
               key={`m${k}`}
               data-mark={`a${k}`}
@@ -643,12 +649,12 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
             <Reach item={item} />
             {tally.length > 0 && (
               <span className="asked-tally">
-                {asked.length === 1 ? 'Your comment' : `Your ${asked.length} ${fromFindings ? 'findings' : 'comments'}`} on v{prev!.n}:{' '}
+                {asked.length === 1 ? 'Your comment' : `Your ${asked.length} ${fromFindings ? 'findings' : 'comments'}`} on {fromRound ? `round ${prev!.n}` : `v${prev!.n}`}:{' '}
                 {tally.map((x, i) => (
                   <span key={x.st}>
                     {i > 0 && ', '}
                     <button className={`tally-btn is-${x.st}`} onClick={() => step(x.st, x.keys)} title="Go to the next one">
-                      {x.keys.length} {x.st === 'done' ? (fromFindings ? 'fixed' : 'changed') : x.st === 'answered' ? 'answered' : x.st === 'kept' ? (fromFindings ? 'not fixed' : 'kept') : 'without a reply'}
+                      {x.keys.length} {x.st === 'none' ? 'without a reply' : stateLabel(x.st, after).toLowerCase()}
                     </button>
                   </span>
                 ))}
@@ -713,13 +719,6 @@ function reveal() {
   window.scrollBy({ top: by, behavior: reduced() ? 'auto' : 'smooth' });
 }
 
-/** A long quote, cut at a word near 90 characters. */
-function clip(q: string) {
-  if (q.length <= 90) return q;
-  const cut = q.slice(0, 90);
-  return cut.slice(0, Math.max(cut.lastIndexOf(' '), 60)) + '…';
-}
-
 /** The lines of a file that a reply changed: in a revision of a diff, the run of new lines nearest the line the
  *  comment was on; after findings, the run of changed lines nearest the finding. */
 function changedRows(root: HTMLElement, file: string, line: number | undefined, freshOnly: boolean): Range[] {
@@ -745,47 +744,4 @@ function blockRange(el: HTMLElement): Range {
 
 function byPosition(a: Comment, b: Comment) {
   return (a.anchor.start ?? -1) - (b.anchor.start ?? -1);
-}
-
-// ---- Anchors: character offsets into the work's text, plus the quote and its surroundings, and for a diff the
-// file and line the selection starts on.
-
-function offsetOf(root: Node, node: Node, offset: number) {
-  const r = document.createRange();
-  r.setStart(root, 0);
-  r.setEnd(node, offset);
-  return r.toString().length;
-}
-
-function anchorFrom(root: HTMLElement, range: Range, quote: string): Anchor {
-  const start = offsetOf(root, range.startContainer, range.startOffset);
-  const end = offsetOf(root, range.endContainer, range.endOffset);
-  const all = root.textContent ?? '';
-  const el = (range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer as Element)?.closest('[data-line]') as HTMLElement | null;
-  return {
-    kind: 'text',
-    quote: quote.trim(),
-    prefix: all.slice(Math.max(0, start - 40), start),
-    suffix: all.slice(end, end + 40),
-    start, end,
-    ...(el ? { file: el.dataset.file, line: Number(el.dataset.line), side: el.dataset.side as 'old' | 'new' } : {}),
-  };
-}
-
-function rangeAt(root: HTMLElement, a: Anchor): Range | null {
-  if (a.kind !== 'text' || a.start == null || a.end == null) return null;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  let pos = 0;
-  let startNode: Node | null = null, startOff = 0, endNode: Node | null = null, endOff = 0;
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const len = n.textContent?.length ?? 0;
-    if (!startNode && a.start <= pos + len) { startNode = n; startOff = a.start - pos; }
-    if (a.end <= pos + len) { endNode = n; endOff = a.end - pos; break; }
-    pos += len;
-  }
-  if (!startNode || !endNode) return null;
-  const r = document.createRange();
-  r.setStart(startNode, startOff);
-  r.setEnd(endNode, endOff);
-  return r;
 }

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { api, filesBase as filesOf, pastedBase as pastedOf } from './lib/api';
 import { flushSync } from 'react-dom';
-import { easeHeight, press, swap } from './lib/motion';
-import type { Answer, Decision, Item, Question, Round, Show } from '@lib/types';
+import { easeHeight, easeNote, press, swap } from './lib/motion';
+import type { Anchor, Answer, Asked, Comment, Decision, Item, Question, Round, Show } from '@lib/types';
 import { Markdown } from './Markdown';
 import { Ring } from './Ring';
 import { isTyping, onTabbedButton, Reach } from './App';
@@ -10,6 +11,8 @@ import { toast } from 'sonner';
 import { keptKey, useKept, useKeptRef } from './lib/kept';
 import { usePageHeight } from './lib/fit';
 import { keyOf } from './lib/keys';
+import { anchorFrom, clip, rangeAt } from './lib/anchors';
+import { stateLabel, stateOf } from './lib/asked';
 
 // One question at a time. Choosing moves you on; the recommendation is preselected (dashed) until you touch it.
 
@@ -49,6 +52,21 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
   const otherRef = useRef<HTMLTextAreaElement | null>(null);
   const advanceTimer = useRef<number | undefined>(undefined);
 
+  // Comments on a question's own words: select a passage that is wrong, out of date or missing something, and say
+  // so. They never hold up an answer. They go with the round, and the agent asks again any question they undermine.
+  // `noting` is the comment being written (`id`: one reopened to edit), kept like the answers.
+  const [notes, setNotes] = useKept<Comment[]>(`${kk}:notes`, () => []);
+  const [noting, setNoting] = useKept<{ anchor: Anchor; text: string; id?: string } | null>(`${kk}:noting`, () => null);
+  // A selection in the question's words: the Comment button over it.
+  const [picked, setPicked] = useState<{ anchor: Anchor; x: number; y: number } | null>(null);
+  // The comment under the pointer: its passage lights up.
+  const [hotNote, setHotNote] = useState<string | null>(null);
+  const saidRef = useRef<HTMLDivElement | null>(null);
+  // Your comments on the round before, each with the agent's reply in this one: one line each above every question
+  // of the round, opened with a click.
+  const replied = item.previous?.bodyType === 'questions' ? item.previous : null;
+  const [opened, setOpened] = useState<Set<number>>(() => new Set());
+
   const answered = (id: string) => {
     const d = drafts[id];
     return d.writing ? said(d) : d.choice != null;
@@ -63,8 +81,8 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
   const q = qs[at] as (typeof qs)[number] | undefined;
   const d = q ? drafts[q.id] : null;
 
-  const filesBase = `/api/items/${item.id}/files/${item.version.n}/`;
-  const pastedBase = `/api/items/${item.id}/pasted/${item.version.n}/`;
+  const filesBase = filesOf(item, item.version.n);
+  const pastedBase = pastedOf(item, item.version.n);
 
   // Screenshots on their way to the server: until they arrive, the answer cannot be sent without them.
   const [adding, setAdding] = useState(0);
@@ -115,7 +133,7 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
     if (reported.current[x.id] === key) return;
     reported.current[x.id] = key;
     saveReported();
-    fetch(`/api/items/${item.id}/early`, {
+    api(`/api/items/${item.id}/early`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ n: item.version.n, answer: a }),
     }).catch(() => {});
@@ -130,6 +148,8 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
     root.setProperty('--q-dir', n > at ? '1' : '-1');
     root.setProperty('--q-from', `${from}px`);
     swap('question', () => flushSync(() => {
+      settleNote();
+      setPicked(null);
       if (n > at) {
         reportEarly(at);
         const id = qs[at]?.id;
@@ -181,7 +201,7 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
     for (const f of images) {
       setAdding((k) => k + 1);
       base64(f)
-        .then((data) => fetch(`/api/items/${item.id}/pasted`, {
+        .then((data) => api(`/api/items/${item.id}/pasted`, {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ n: item.version.n, type: f.type, data }),
         }))
@@ -236,7 +256,7 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
     if (addingRef.current) return;
     if (!ready) { go(qs.findIndex((x) => !answered(x.id))); return; }
     const answers: Answer[] = qs.map((x) => answerOf(x, drafts[x.id]));
-    onDecide(item, { decision: 'answer', answers });
+    onDecide(item, { decision: 'answer', answers, ...withComments() });
   };
 
   // Send the answers given so far, not the round: the rest go back to the agent as unanswered, and the next round
@@ -246,8 +266,54 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
     clearTimeout(advanceTimer.current);
     const answers: Answer[] = qs.filter((x) => given(x.id)).map((x) => answerOf(x, drafts[x.id]));
     if (!answers.length) return;
-    onDecide(item, { decision: 'answer', answers });
+    onDecide(item, { decision: 'answer', answers, ...withComments() });
   };
+
+  // The comments as they go with the answers: one still being written counts, so sending never leaves it behind.
+  // It is added as well, so an Undo brings the round back with it on.
+  const allNotes = (): Comment[] => {
+    const text = noting?.text.trim();
+    if (!noting || !text) return notes;
+    if (noting.id && notes.some((c) => c.id === noting.id)) return notes.map((c) => (c.id === noting.id ? { ...c, text } : c));
+    // In the order of the round: by question, then where in its words.
+    const place = (c: Comment) => qs.findIndex((x) => x.id === c.anchor.question);
+    return [...notes, { id: Math.random().toString(36).slice(2, 9), anchor: noting.anchor, text }]
+      .sort((a, b) => place(a) - place(b) || (a.anchor.start ?? -1) - (b.anchor.start ?? -1));
+  };
+  const withComments = () => {
+    const all = allNotes();
+    if (noting) { setNotes(all); setNoting(null); }
+    return all.length ? { comments: all } : {};
+  };
+  const settleNote = () => {
+    if (!noting) return;
+    setNotes(allNotes());
+    setNoting(null);
+  };
+
+  // A passage of the question's words, as the anchor of a comment; null when the range is not in them.
+  const anchorOf = (range: Range): Anchor | null => {
+    const root = saidRef.current;
+    if (!q || !root || !root.contains(range.startContainer)) return null;
+    if (!root.contains(range.endContainer)) range.setEnd(root, root.childNodes.length);
+    const a = anchorFrom(root, range, range.toString());
+    return a.quote?.trim() ? { ...a, question: q.id } : null;
+  };
+  // A comment with words in it not yet added is never replaced by another: a new one takes you back to it.
+  const startNote = (anchor: Anchor) => {
+    clearTimeout(advanceTimer.current);
+    setPicked(null);
+    if (noting?.text.trim() && !(noting.id && notes.find((c) => c.id === noting.id)?.text === noting.text.trim())) {
+      document.querySelector<HTMLTextAreaElement>('.iv-notes .note-field')?.focus();
+      return;
+    }
+    setNoting({ anchor, text: '' });
+  };
+  const saveNote = () => {
+    settleNote();
+    window.getSelection()?.removeAllRanges();
+  };
+
 
   // Enter: accept what is chosen here and go on; on the last question, send.
   const next = () => {
@@ -256,6 +322,47 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
   };
 
   useEffect(() => () => clearTimeout(advanceTimer.current), []);
+
+  // A selection in the question's words offers a comment, just above it.
+  const anchorRef = useRef(anchorOf);
+  anchorRef.current = anchorOf;
+  const startRef = useRef(startNote);
+  startRef.current = startNote;
+  useEffect(() => {
+    const onUp = () => {
+      window.setTimeout(() => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || !sel.rangeCount) { setPicked(null); return; }
+        const range = sel.getRangeAt(0).cloneRange();
+        const anchor = anchorRef.current(range);
+        if (!anchor) { setPicked(null); return; }
+        const first = range.getClientRects()[0] ?? range.getBoundingClientRect();
+        setPicked({ anchor, x: first.left, y: Math.max(60, first.top - 38) });
+      }, 0);
+    };
+    // Comment, from the right-click menu (Menu.tsx), on the selection as it was when the menu opened.
+    const onComment = (e: Event) => {
+      const anchor = anchorRef.current((e as CustomEvent<Range>).detail);
+      if (anchor) startRef.current(anchor);
+    };
+    document.addEventListener('mouseup', onUp);
+    document.addEventListener('keyup', onUp);
+    window.addEventListener('qr-comment', onComment);
+    return () => { document.removeEventListener('mouseup', onUp); document.removeEventListener('keyup', onUp); window.removeEventListener('qr-comment', onComment); };
+  }, []);
+
+  // The highlighter on each commented passage of the question on screen; a stronger one on the comment you point
+  // at or are writing.
+  useLayoutEffect(() => {
+    const root = saidRef.current;
+    const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
+    const H = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+    if (!root || !reg || !H) return;
+    const ranges = (list: Anchor[]) => list.filter((a) => a.question === q?.id).map((a) => rangeAt(root, a)).filter((r): r is Range => !!r);
+    reg.set('qr-note', new H(...ranges(notes.filter((c) => c.id !== hotNote && c.id !== noting?.id).map((c) => c.anchor))));
+    reg.set('qr-note-active', new H(...ranges([...notes.filter((c) => c.id === hotNote).map((c) => c.anchor), ...(noting ? [noting.anchor] : [])])));
+    return () => { reg.delete('qr-note'); reg.delete('qr-note-active'); };
+  }, [notes, noting, hotNote, q?.id]);
 
   // Two-finger swipe on a trackpad: left for the next question, right for the one before. The question follows
   // the fingers a little, and one swipe moves one question however long the gesture runs on.
@@ -363,6 +470,10 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
   const qSoundKey = `${q.id}:q`;
   // A live page starts again each time it is shown, so pointing at an option plays that option from the start.
   const live = !!preview?.some((p) => 'url' in p);
+  const here = notes.filter((c) => c.anchor.question === q.id);
+  const noteHere = !!noting && noting.anchor.question === q.id;
+  const noteCount = notes.length + (noting?.text.trim() && !noting.id ? 1 : 0);
+  const notesOn = (id: string) => notes.filter((c) => c.anchor.question === id).length;
   // A question with something to look at has the panel beside it; one with nothing keeps the normal layout.
 
   return (
@@ -406,6 +517,7 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
                   <span className="iv-step-tip" aria-hidden>
                     <span className="iv-step-q">{x.title}</span>
                     <span className={`iv-step-a${answer ? '' : ' none'}`}>{answer || 'Not answered'}</span>
+                    {notesOn(x.id) > 0 && <span className="iv-step-n">{notesOn(x.id) === 1 ? 'Your comment on it' : `Your ${notesOn(x.id)} comments on it`}</span>}
                   </span>
                 </button>
               );
@@ -420,8 +532,12 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
       {(
       <section key={q.id} ref={qRef} className={`iv-q iv-${dir}`}>
         <div className="iv-text">
+        {replied && <Replies asked={replied.comments} round={replied.n} opened={opened} onToggle={(k) => setOpened((o) => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n; })} />}
+        {/* The question's words: select any of them to comment (data-comments lets the right-click menu offer it). */}
+        <div ref={saidRef} className="iv-said" data-comments>
         <h1 className="iv-title">{q.title}</h1>
         {q.body && <Markdown className="prose q-body" text={q.body} />}
+        </div>
         {qSound && (
           <button
             className="btn-pill iv-sound"
@@ -429,6 +545,45 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
           >
             {sound.on === qSoundKey ? <><Pause size={14} /> Stop</> : <><Play size={14} /> Play</>}
           </button>
+        )}
+        {(here.length > 0 || noteHere) && (
+          <div className="iv-notes" aria-label="Your comments on this question">
+            {here.filter((c) => c.id !== noting?.id).map((c) => (
+              <div
+                key={c.id}
+                className={`note-card mine${hotNote === c.id ? ' active' : ''}`}
+                onMouseEnter={() => setHotNote(c.id)}
+                onMouseLeave={() => setHotNote(null)}
+                onClick={(e) => { if (!(e.target as Element).closest('button')) { settleNote(); setNoting({ anchor: c.anchor, text: c.text, id: c.id }); } }}
+              >
+                <p className="note-where"><q>{clip(c.anchor.quote ?? '')}</q></p>
+                <p className="note-text">{c.text}</p>
+                <button className="btn-quiet sm note-remove" onClick={() => { setNotes((cs) => cs.filter((x) => x.id !== c.id)); setHotNote(null); }}>Remove</button>
+              </div>
+            ))}
+            {noteHere && noting && (
+              <div key={noting.id ?? 'new'} ref={easeNote} className="note-card composing drop-in">
+                <p className="note-where"><q>{clip(noting.anchor.quote ?? '')}</q></p>
+                <textarea
+                  className="note-field"
+                  rows={2}
+                  autoFocus
+                  placeholder="What is wrong or missing here?"
+                  value={noting.text}
+                  onChange={(e) => setNoting({ ...noting, text: e.target.value })}
+                  onKeyDown={(e) => {
+                    // ⏎ adds the comment, shift ⏎ starts a new line in it.
+                    if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); if (noting.text.trim()) saveNote(); }
+                    if (e.key === 'Escape') { e.stopPropagation(); setNoting(null); }
+                  }}
+                />
+                <div className="note-actions">
+                  <button className="btn-quiet sm" onClick={() => setNoting(null)}>Cancel</button>
+                  <button className="btn-primary sm" onClick={saveNote} disabled={!noting.text.trim()}>{noting.id ? 'Save' : 'Add'} <span className="key on-ink">⏎</span></button>
+                </div>
+              </div>
+            )}
+          </div>
         )}
         </div>
         <div className="options" role="radiogroup" aria-label={q.title}>
@@ -527,7 +682,7 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
           round then starts on the same line. Only where the drop applies: a question on its own, in a round of more. */}
       {!preview && qs.length > 1 && (
         <div className="iv-measure" aria-hidden inert>
-          {qs.map((x) => <Unanswered key={x.id} q={x} />)}
+          {qs.map((x) => <Unanswered key={x.id} q={x} replied={replied && <Replies asked={replied.comments} round={replied.n} opened={opened} />} />)}
         </div>
       )}
       </div>
@@ -550,11 +705,23 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
         </div>
       )}
 
+      {picked && !noting && (
+        <button
+          className="pick-btn drop-in"
+          style={{ left: Math.min(picked.x, window.innerWidth - 140), top: picked.y }}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => startNote(picked.anchor)}
+          title="Say what is wrong or missing. It goes with your answers, and does not stop you answering."
+        >
+          Comment
+        </button>
+      )}
+
       <footer className="decide">
         <div className="decide-in">
           <p className="decide-sentence">
             <Reach item={item} />
-            {adding ? 'Adding your screenshot…' : !answered(q.id) ? 'Pick one, or write your own, to go on.' : ''}
+            {adding ? 'Adding your screenshot…' : !answered(q.id) ? 'Pick one, or write your own, to go on.' : noteCount > 0 ? `${noteCount === 1 ? 'Your comment goes' : `Your ${noteCount} comments go`} with the answers.` : ''}
           </p>
           <div className="decide-actions">
             <button className="btn-quiet" onClick={() => onDecide(item, { decision: 'drop' })} title="Stop this interview and send nothing">End interview</button>
@@ -585,10 +752,11 @@ export function Interview({ item, panel, onDecide }: { item: Item; panel: boolea
 // Your answer as the dots show it: the letter and label you picked, or what you wrote.
 /** A question as it first shows, before it is answered, drawn only to be measured (.iv-measure): the same parts and
  *  classes as the question on screen, without what reacts to you. */
-function Unanswered({ q }: { q: Question }) {
+function Unanswered({ q, replied }: { q: Question; replied: React.ReactNode }) {
   return (
     <section className="iv-q">
       <div className="iv-text">
+        {replied}
         <h1 className="iv-title">{q.title}</h1>
         {q.body && <Markdown className="prose q-body" text={q.body} />}
         {q.show?.some(isSound) && <span className="btn-pill iv-sound"><Play size={14} /> Play</span>}
@@ -622,6 +790,43 @@ function Unanswered({ q }: { q: Question }) {
         </div>
       </div>
     </section>
+  );
+}
+
+/** Your comments on the round before, one line each with what the agent did: open one for the passage, what you
+ *  said and its reply. Without `onToggle` it is only drawn to be measured. */
+function Replies({ asked, round, opened, onToggle }: { asked: Asked[]; round: number; opened: Set<number>; onToggle?: (k: number) => void }) {
+  return (
+    <div className="iv-replies" aria-label={`Your comments on round ${round}, and the replies`}>
+      <p className="iv-replies-head">{asked.length === 1 ? 'Your comment' : `Your ${asked.length} comments`} on round {round}</p>
+      {asked.map((c, k) => {
+        const st = stateOf(c);
+        const open = opened.has(k);
+        return (
+          <div
+            key={c.id ?? k}
+            className={`note-card asked-card is-${st}${open ? '' : ' folded'}`}
+            aria-expanded={open}
+            title={open ? undefined : 'Open the reply'}
+            onClick={(e) => { if (!window.getSelection()?.toString() && !(e.target as Element).closest('a')) onToggle?.(k); }}
+          >
+            <p className="asked-head">
+              <span className="asked-n">{k + 1}</span>
+              <span className="asked-state">{stateLabel(st, 'round')}</span>
+              {!open && <span className="asked-gist">{c.reply?.text ?? c.text}</span>}
+              <span className="asked-fold" aria-hidden="true" />
+            </p>
+            {open && (
+              <>
+                <p className="asked-was">{c.title && <>{c.title}: </>}<q>{clip(c.anchor.quote ?? '')}</q></p>
+                <p className="asked-mine">{c.text}</p>
+                {c.reply && <p className="asked-reply">{c.reply.text}</p>}
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

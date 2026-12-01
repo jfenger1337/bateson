@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { api } from './lib/api';
 import { toast } from 'sonner';
 import { ArrowLeft } from 'lucide-react';
 import { Loading } from './Loading';
@@ -43,9 +44,9 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
   const [hooks, setHooks] = useState<Hooks>({ state: 'ok' });
   const [errors, setErrors] = useState<{ count: number; last: string | null }>({ count: 0, last: null });
 
-  useEffect(() => { fetch('/api/config').then((r) => r.json()).then(setC).catch(() => {}); }, []);
+  useEffect(() => { api('/api/config').then((r) => r.json()).then(setC).catch(() => {}); }, []);
   useEffect(() => {
-    fetch('/api/hooks').then((r) => r.json()).then((h: { missing: string[]; errors?: { count: number; last: string | null } }) => {
+    api('/api/hooks').then((r) => r.json()).then((h: { missing: string[]; errors?: { count: number; last: string | null } }) => {
       if (h.missing.length) setHooks({ state: 'missing', busy: false });
       if (h.errors) setErrors(h.errors);
     }).catch(() => {});
@@ -67,7 +68,7 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
     if (patch.theme) setTheme(patch.theme);
     if (patch.motion) setMotion(patch.motion);
     try {
-      const res = await fetch('/api/config', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) });
+      const res = await api('/api/config', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) });
       if (!res.ok) throw new Error(String(res.status));
       const next: Config = await res.json();
       if (mine !== saving.current) return;
@@ -85,7 +86,7 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
   const reconnect = async () => {
     setHooks({ state: 'missing', busy: true });
     try {
-      const res = await fetch('/api/hooks', { method: 'POST', headers: { 'content-type': 'application/json' } });
+      const res = await api('/api/hooks', { method: 'POST', headers: { 'content-type': 'application/json' } });
       const body: { missing?: string[]; error?: string; code?: string } = await res.json();
       if (res.ok && !body.missing?.length) return setHooks({ state: 'fixed' });
       setHooks({ state: 'missing', busy: false, error: body.code === 'invalid'

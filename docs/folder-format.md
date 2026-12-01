@@ -85,13 +85,13 @@ Sorted highest severity first and numbered by the CLI, which also captures `exce
 
 ```json
 { "decision": "approve" | "send-back" | "drop" | "answer" | "findings", "decidedAt": "...", "versionAt": "...",
-  "comments": [ { "id": "...", "text": "...", "anchor": { "kind": "text" | "item", "quote": "...", "prefix": "...", "suffix": "...", "start": 0, "end": 10, "file": "src/a.ts", "line": 42, "side": "new" } } ],
+  "comments": [ { "id": "...", "text": "...", "anchor": { "kind": "text" | "item", "quote": "...", "prefix": "...", "suffix": "...", "start": 0, "end": 10, "file": "src/a.ts", "line": 42, "side": "new", "question": "Q2" } } ],
   "answers":  [ { "id": "Q1", "choice": 0, "accepted": true }, { "id": "Q2", "choice": null, "other": "free text", "images": ["mwkr151s469fe0.png"] } ] }
 ```
 
 An answer's `images` name screenshots in `pasted/<id>/v<N>/`; the agent is told each one's full path and opens it. Your own answer can be a screenshot alone, with `other` empty.
 
-`versionAt` is the `createdAt` of the version the reviewer decided. A version replaced in place keeps its number, so a decision whose `versionAt` is not the version's `createdAt` was made on the text it replaced, and does not count (a decision without `versionAt` is taken as it is). `comments` come with `send-back`, `answers` with `answer` (a round sent with Send now leaves out the questions not answered yet; the agent asks them again), and with `findings` the marks: `"marks": [ { "id": "F1", "mark": "keep", "comment": "..." }, { "id": "F2", "mark": "dismiss", "reason": "..." } ]`. A finding with no mark counts as kept. The version after it answers each kept finding by id in `replies.json`.
+`versionAt` is the `createdAt` of the version the reviewer decided. A version replaced in place keeps its number, so a decision whose `versionAt` is not the version's `createdAt` was made on the text it replaced, and does not count (a decision without `versionAt` is taken as it is). `comments` come with `send-back`, and may come with `answer`: there each is on a passage of a question's words (its title and body), and its anchor's `question` names it; the agent is told to ask again any question a comment undermines. `answers` come with `answer` (a round sent with Send now leaves out the questions not answered yet; the agent asks them again), and with `findings` the marks: `"marks": [ { "id": "F1", "mark": "keep", "comment": "..." }, { "id": "F2", "mark": "dismiss", "reason": "..." } ]`. A finding with no mark counts as kept. The version after it answers each kept finding by id in `replies.json`.
 
 ## Writing an item without the CLI
 
@@ -101,7 +101,7 @@ An answer's `images` name screenshots in `pasted/<id>/v<N>/`; the agent is told 
 
 ## replies.json
 
-A version sent after a send-back answers every comment on the version before it, numbered in the order the agent was told them (1-based):
+A version sent after a send-back answers every comment on the version before it, numbered in the order the agent was told them (1-based). So does whatever an agent sends after an interview round that came with comments (the next round, or the summary): `--done` there means the comment changed the round, `--not` that it changed nothing.
 
 ```json
 [ { "comment": 1, "addressed": true, "text": "Moved to Tuesday." },
@@ -109,7 +109,7 @@ A version sent after a send-back answers every comment on the version before it,
   { "comment": 3, "addressed": false, "answered": true, "text": "Yes, the FAQ says so in section 3.8." } ]
 ```
 
-The CLI writes it from `--done "1: ..."`, `--not "2: ..."` and `--answered "3: ..."` (a comment that asked a question: answered, nothing changed), and refuses a revision that leaves a comment unanswered. The app shows the revision with what is new since the version before tinted, and each comment with its answer in the margin.
+The CLI writes it from `--done "1: ..."`, `--not "2: ..."` and `--answered "3: ..."` (a comment that asked a question: answered, nothing changed), and refuses a revision that leaves a comment unanswered. The app shows the revision with what is new since the version before tinted, and each comment with its answer in the margin. After a round, each comment shows with the question it was in, its answer one line above every question of the next round, or under the summary.
 
 ## config.json
 
