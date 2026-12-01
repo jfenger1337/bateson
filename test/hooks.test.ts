@@ -173,6 +173,36 @@ test('the session that asked gets its answer on its next prompt', () => {
   assert.doesNotMatch(catchup('UserPromptSubmit', 'A', { prompt: 'hi' }), new RegExp(it.id), 'once');
 });
 
+test('naming another open session\'s item does not make it this session\'s: the hook does not wait on it', async () => {
+  sessionOpen(process.pid, 'P');
+  const waiting = item('P');
+  const out = cli(['rearm', waiting.id], { CLAUDE_CODE_SESSION_ID: 'S' }).join('\n');
+  for (const command of [`bateson rearm ${waiting.id}`, `bateson draft ${waiting.id} --show`]) {
+    const { code, err } = await rewake(out, command).done;
+    assert.equal(code, 0, command);
+    assert.equal(err, '');
+    const now = store.getItem(waiting.id)!;
+    assert.equal(store.readSession(now)?.sessionId, 'P', 'still the session that sent it');
+    assert.equal(store.waiter(now), null);
+  }
+  // Answered: not handed to the session that named it either.
+  const answered = item('P');
+  store.decide(answered.id, 1, { decision: 'approve' });
+  const { code, err } = await rewake('', `bateson rearm ${answered.id}`).done;
+  assert.equal(code, 0);
+  assert.equal(err, '');
+  assert.equal(store.isDelivered(store.getItem(answered.id)!, 1), false);
+});
+
+test('bateson wait does not take another open session\'s answer', () => {
+  sessionOpen(process.pid, 'P');
+  const it = item('P');
+  store.decide(it.id, 1, { decision: 'approve' });
+  assert.match(cli(['wait', it.id, '--timeout', '1'], { CLAUDE_CODE_SESSION_ID: 'Q' }).join('\n'), /another session that is still open/);
+  assert.equal(store.isDelivered(store.getItem(it.id)!, 1), false);
+  assert.match(cli(['wait', it.id, '--timeout', '1'], { CLAUDE_CODE_SESSION_ID: 'P' }).join('\n'), new RegExp(`\\(${it.id}, v1\\)`));
+});
+
 test('bateson rearm hands over an answer that arrived meanwhile, but only to the session that asked', () => {
   sessionOpen(process.pid, 'P');
   const it = item('P');

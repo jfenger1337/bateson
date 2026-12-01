@@ -9,7 +9,7 @@
 // the answer then reaches the session on its next prompt, and nothing wakes an agent every four hours for ever.
 import store from '../lib/store.ts';
 import type { StoredItem } from '../lib/store.ts';
-import { register, release, awaitDecision } from '../lib/delivery.ts';
+import { register, release, awaitDecision, mayWaitOn } from '../lib/delivery.ts';
 import { claudeProcessFor } from '../lib/agent.ts';
 import { REWAKE_TIMEOUT_S } from '../lib/claude-settings.ts';
 import { input, guard } from './_io.ts';
@@ -28,6 +28,10 @@ guard(async () => {
   const found = fromOutput(hook.tool_response) || fromCommand(cmd) || await sentBy(hook.session_id);
   if (!found) process.exit(0);
   const { id, n } = found;
+  // Only for an item this session may take: a command that names another session's item (`bateson rearm <id>`,
+  // `bateson draft <id> --show`) does not make it this session's, or that session's answer would come here.
+  const item = store.getItem(id);
+  if (!item || !mayWaitOn(item, { sessionId: hook.session_id, cwd: hook.cwd })) process.exit(0);
   if (!register(id, { n, sessionId: hook.session_id, cwd: hook.cwd, transcriptPath: hook.transcript_path })) process.exit(0);
   for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(sig, () => { release(id); process.exit(0); });
 
