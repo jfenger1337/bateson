@@ -112,7 +112,7 @@ export function missingHooks(file = SETTINGS) {
  * are left as they are. A changed file is written whole, after a copy of the old one is kept next to it.
  * Throws (code 'invalid') and changes nothing when the file is not JSON.
  */
-export function writeHooks({ file = SETTINGS, uninstall = false } = {}): { changed: boolean; backup: string | null; skipped: string[] } {
+export function writeHooks({ file = SETTINGS, uninstall = false } = {}): { changed: boolean; backup: string | null; skipped: string[]; pruned: number } {
   const { raw, settings: read_ } = read(file);
   const settings = (read_ && typeof read_ === 'object' && !Array.isArray(read_) ? read_ : {}) as Loose;
   if (!settings.hooks || typeof settings.hooks !== 'object' || Array.isArray(settings.hooks)) settings.hooks = {};
@@ -146,16 +146,30 @@ export function writeHooks({ file = SETTINGS, uninstall = false } = {}): { chang
   // Written back in the file's own indent and line ending, so an install then an uninstall leaves it as it was.
   const indent = /^([ \t]+)"/m.exec(raw)?.[1] ?? (raw.trim() && !raw.trim().includes('\n') ? 0 : 2);
   let next = JSON.stringify(settings, null, indent) + (raw && !raw.endsWith('\n') ? '' : '\n');
+  // The copies kept before each change (below), oldest first: the first is the file from before bateson.
+  const dir = path.dirname(file), prefix = `${path.basename(file)}.bak-bateson-`;
+  const backups = () => (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((n) => /^\d+$/.test(n.slice(prefix.length)) && n.startsWith(prefix))
+    .sort((a, b) => Number(a.slice(prefix.length)) - Number(b.slice(prefix.length))).map((n) => path.join(dir, n));
   // A backup with exactly these settings is the file from before bateson, layout and all: put that text back.
+  let restored = false;
   if (uninstall) {
     const same = JSON.stringify(settings);
-    const dir = path.dirname(file), prefix = `${path.basename(file)}.bak-bateson-`;
-    for (const name of (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((n) => n.startsWith(prefix)).sort()) {
-      const text = fs.readFileSync(path.join(dir, name), 'utf8');
-      try { if (JSON.stringify(text.trim() ? JSON.parse(text) : {}) === same) { next = text; break; } } catch { /* not JSON */ }
+    for (const b of backups()) {
+      const text = fs.readFileSync(b, 'utf8');
+      try { if (JSON.stringify(text.trim() ? JSON.parse(text) : {}) === same) { next = text; restored = true; break; } } catch { /* not JSON */ }
     }
   }
-  if (next === raw) return { changed: false, backup: null, skipped };
+  /**
+   * Copies that are no use any more go, so they do not pile up in ~/.claude with every update. An install keeps the
+   * first (from before bateson) and the newest. Uninstall keeps only the copy it made, of the file as it was before
+   * it; none when it put back the file from before bateson exactly, which needs no copy.
+   */
+  const prune = (keep: string[]) => {
+    let n = 0;
+    for (const b of backups()) if (!keep.includes(b)) { try { fs.rmSync(b); n++; } catch { /* left for next time */ } }
+    return n;
+  };
+  if (next === raw) return { changed: false, backup: null, skipped, pruned: uninstall ? prune([]) : 0 };
   let backup: string | null = `${file}.bak-bateson-${Date.now()}`;
   if (fs.existsSync(file)) fs.copyFileSync(file, backup); else backup = null;
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -168,5 +182,7 @@ export function writeHooks({ file = SETTINGS, uninstall = false } = {}): { chang
   fs.writeFileSync(tmp, next, mode === undefined ? undefined : { mode: mode & 0o777 });
   if (mode !== undefined) fs.chmodSync(tmp, mode & 0o777);
   fs.renameSync(tmp, target); // never a half-written settings file
-  return { changed: true, backup, skipped };
+  const all = backups();
+  const pruned = uninstall ? prune(restored || !backup ? [] : [backup]) : prune([all[0], all[all.length - 1]].filter(Boolean) as string[]);
+  return { changed: true, backup: uninstall && restored ? null : backup, skipped, pruned };
 }

@@ -98,6 +98,7 @@ try { hooks = writeHooks({ uninstall }); } catch (e) {
 for (const event of hooks.skipped) log(`skipped ${event}: its entry in settings.json is not a list`);
 if (hooks.changed) log(`${uninstall ? 'removed' : 'added'} hooks in ${SETTINGS}${hooks.backup ? ` (backup: ${path.basename(hooks.backup)})` : ''}`);
 else log('hooks already up to date');
+if (hooks.pruned) log(`removed ${hooks.pruned === 1 ? 'an older copy' : `${hooks.pruned} older copies`} of settings.json that bateson had kept`);
 if (uninstall && installed?.madeSettings) {
   let empty = false;
   try { empty = JSON.stringify(JSON.parse(fs.readFileSync(SETTINGS, 'utf8'))) === '{}'; } catch { /* gone, or not ours to judge */ }

@@ -74,3 +74,30 @@ test('the queue\'s folder is yours alone from the install on, and from a session
     assert.equal(fs.statSync(root).mode & 0o077, 0, made ? 'one made open before' : 'one the hook made');
   }
 });
+
+test('the copies of settings.json bateson keeps do not pile up, and uninstall leaves none it does not need', () => {
+  const { dir, install, settings } = home();
+  const copies = () => fs.readdirSync(path.join(dir, '.claude')).filter((n) => n.startsWith('settings.json.bak-bateson-'));
+  assert.equal(install().status, 0);
+  // Each time the hooks have to be put back, a copy is kept first: only the first and the newest stay.
+  for (let i = 0; i < 3; i++) {
+    const s = JSON.parse(fs.readFileSync(settings, 'utf8'));
+    delete s.hooks;
+    fs.writeFileSync(settings, JSON.stringify(s, null, 2) + '\n');
+    assert.equal(install().status, 0);
+  }
+  assert.equal(copies().length, 2);
+  // Uninstall puts the file from before bateson back exactly, so no copy is needed any more.
+  const u = install('--uninstall');
+  assert.equal(u.status, 0, u.stderr);
+  assert.equal(fs.readFileSync(settings, 'utf8'), '{}\n');
+  assert.deepEqual(copies(), []);
+  assert.match(u.stdout, /removed .*older cop.* of settings\.json/);
+  // Settings changed since the install: uninstall keeps the one copy it made, of the file as it was before it.
+  assert.equal(install().status, 0);
+  const s = JSON.parse(fs.readFileSync(settings, 'utf8'));
+  fs.writeFileSync(settings, JSON.stringify({ ...s, theme: 'dark' }, null, 2) + '\n');
+  assert.equal(install('--uninstall').status, 0);
+  assert.equal(copies().length, 1);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, '.claude', copies()[0]), 'utf8')).theme, 'dark');
+});
