@@ -13,12 +13,16 @@ marked.use({ gfm: true, breaks: false });
  */
 const FORBID = {
   // A <dialog open> is laid over what follows it, as a fake button would be; a popover too, once shown.
-  FORBID_TAGS: ['form', 'input', 'button', 'textarea', 'select', 'option', 'style', 'dialog'],
+  FORBID_TAGS: ['form', 'input', 'button', 'textarea', 'select', 'option', 'style', 'dialog',
+    // An animation can move an SVG as its own transform would (below), and MathML's mpadded can draw outside its box.
+    'animatetransform', 'animatemotion', 'mpadded'],
   FORBID_ATTR: [
     'style', 'action', 'formaction', 'id', 'name', // a name, like an id, can stand for a global of the page
     'popover', 'popovertarget',
     // An SVG drawn outside its own box could lie over the options too (its own transform, below, could move it there).
     'overflow', 'pointer-events',
+    // MathML's own offset and fill, which can lay a painted box over what is around it.
+    'voffset', 'mathbackground',
   ],
 };
 // A link opens in a window of its own (the Mac app hands it to the browser): followed in place it would take

@@ -232,6 +232,25 @@ test('hooks an install wrote before the launchers, pointing at the .ts files, st
   assert.doesNotMatch(text, /hooks\/\w+\.ts/, 'and leaves none of the old entries');
 });
 
+test('a reinstall from a checkout that moved takes the old checkout\'s hooks out, and leaves yours', () => {
+  const file = path.join(TMP, 'settings-moved.json');
+  writeHooks({ file });
+  // The same install, made from a folder that is not this one any more, with a hook of yours added to one entry.
+  const moved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const here = `${ROOT.replaceAll('\\', '/')}/hooks`;
+  for (const entries of Object.values(moved.hooks) as { hooks: { command: string }[] }[][]) {
+    for (const e of entries) for (const h of e.hooks) h.command = h.command.replace(here, '/old/place/bateson/hooks');
+  }
+  moved.hooks.Stop[0].hooks.push({ type: 'command', command: 'echo mine' });
+  fs.writeFileSync(file, JSON.stringify(moved, null, 2));
+  writeHooks({ file });
+  const text = fs.readFileSync(file, 'utf8');
+  assert.doesNotMatch(text, /old\/place/);
+  assert.match(text, /echo mine/);
+  writeHooks({ file, uninstall: true });
+  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /hooks[\\/]\w+\.mjs/);
+});
+
 test('the hooks use a link to Node that survives an upgrade, where there is one', { skip: process.platform === 'win32' && 'a symlink needs Developer Mode on Windows' }, () => {
   const bin = path.join(TMP, 'bin');
   fs.mkdirSync(bin, { recursive: true });

@@ -124,10 +124,14 @@ export function writeHooks({ file = SETTINGS, uninstall = false } = {}): { chang
     // hook of yours added to one of our entries (Claude Code's /hooks adds to the entry with the same matcher) stays,
     // in that entry without ours and without the mark.
     const isOurs = (h: unknown) => String((h as Loose | null | undefined)?.command || '').includes(quoted(HOOKS + '/').slice(1, -1));
+    // In an entry with the mark, a bateson hook from another checkout (the folder moved, or a second clone installed
+    // from) is ours too: kept as yours, it would run beside the new one, and no uninstall would ever take it out.
+    const OTHER = /[\\/]hooks[\\/](ask|rewake|remind|catchup|nudge)\.(mjs|ts)"$/;
+    const isAnyOurs = (h: unknown) => isOurs(h) || OTHER.test(String((h as Loose | null | undefined)?.command || ''));
     hooks[event] = listed.flatMap((x) => {
       const e = x as Loose | null | undefined;
       const its = e?.hooks;
-      const theirs = Array.isArray(its) ? its.filter((h) => !isOurs(h)) : [];
+      const theirs = Array.isArray(its) ? its.filter((h) => !(e?.[MARK] ? isAnyOurs : isOurs)(h)) : [];
       if (!e?.[MARK] && !(Array.isArray(its) && its.length && !theirs.length)) return [x];
       if (!theirs.length) return [];
       const { [MARK]: _, ...rest } = e as Loose;

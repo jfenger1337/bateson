@@ -280,3 +280,14 @@ test('the working tree is recorded in a repository without a commit yet, and wit
   execFileSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', 'commit', '-q', '-m', 'first'], { cwd: REPO });
   assert.match(snapshot(REPO)!.head!, /^[0-9a-f]{40,64}$/);
 });
+
+test('an item.json whose id is not its folder\'s name is no item, so nothing is written where its id points', () => {
+  const item = answered(null);
+  const file = path.join(item.dir, 'item.json');
+  const victim = path.join(path.dirname(store.ROOT), 'victim.json');
+  fs.writeFileSync(victim, '{"mine":true}');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), id: '../../victim' }));
+  assert.equal(store.getItem(item.id), null);
+  assert.deepEqual(collect({ sessionId: 'B', cwd: REPO }, 'test'), []);
+  assert.equal(fs.readFileSync(victim, 'utf8'), '{"mine":true}');
+});

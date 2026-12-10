@@ -181,12 +181,13 @@ const WAITER_STALE_MS = 15_000;
 
 /**
  * A queue in a folder. The default one is `BATESON_HOME` or ~/.bateson.
- * `claudeDir` is where Claude Code lists its live sessions: `BATESON_CLAUDE_DIR` if set, else ~/.claude/sessions;
- * a queue in BATESON_HOME goes without unless BATESON_CLAUDE_DIR names one.
+ * `claudeDir` is where Claude Code lists its live sessions: `BATESON_CLAUDE_DIR` if set, else ~/.claude/sessions,
+ * whatever the queue. Without that list every sender counts as gone, and another session could take an answer
+ * meant for one still open (lib/delivery.ts), so a queue in BATESON_HOME uses it too.
  */
 export function openStore(
   root = process.env.BATESON_HOME || path.join(os.homedir(), '.bateson'),
-  { claudeDir = process.env.BATESON_CLAUDE_DIR || (process.env.BATESON_HOME ? null : path.join(os.homedir(), '.claude', 'sessions')) }: { claudeDir?: string | null } = {},
+  { claudeDir = process.env.BATESON_CLAUDE_DIR || path.join(os.homedir(), '.claude', 'sessions') }: { claudeDir?: string | null } = {},
 ) {
   const ITEMS = path.join(root, 'items');
   const DONE = path.join(root, 'done');
@@ -384,6 +385,9 @@ export function openStore(
     // An item.json without a version (another producer's, or cut short) is no item: everything after reads the last
     // version, and one such file would fail every read of the queue.
     if (!item || typeof item !== 'object' || !Array.isArray(item.versions) || !item.versions.length) return null;
+    // Its id names files outside its folder (recent/<id>.json, pasted/<id>/): one that is not the folder's own name
+    // ("../../.claude/settings") would have a delivery write over a file elsewhere.
+    if (item.id !== path.basename(dir)) return null;
     return withDir(item, dir);
   }
 
@@ -864,12 +868,13 @@ export function openStore(
     try {
       return fs.readdirSync(d).filter((f) => f.endsWith('.json') && !f.endsWith('.reported.json'))
         .filter((f) => !fs.existsSync(path.join(d, f.replace(/\.json$/, '.reported.json'))))
-        .map((f) => readJson(path.join(d, f)) as EarlyAnswer | null).filter((a) => !!a);
+        .map((f) => readJson(path.join(d, f)) as EarlyAnswer | null).filter((a): a is EarlyAnswer => !!a && typeof a.id === 'string' && /^[\w-]+$/.test(a.id));
     } catch { return []; }
   }
 
   function markEarlyReported(item: StoredItem, n: number, ids: string[]) {
-    for (const id of ids) writeJson(path.join(vfile(item, n, 'early'), `${id}.reported.json`), { at: now() });
+    // The ids come from early/*.json, which anything can write: only a plain one names a file in that folder.
+    for (const id of ids) if (/^[\w-]+$/.test(id)) writeJson(path.join(vfile(item, n, 'early'), `${id}.reported.json`), { at: now() });
   }
 
   const readDraft = (item: StoredItem, n: number) => readJson(vfile(item, n, 'draft.json')) as Draft | null;
