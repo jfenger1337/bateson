@@ -1,6 +1,6 @@
 # 002: Replace ease-in on the three exit animations
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 6067ae6
 - **Severity**: HIGH (by rule: wrong easing on UI); subtle in practice, as the exits run 100-120ms
 - **Category**: Easing & duration

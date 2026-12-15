@@ -641,7 +641,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   transform-origin: var(--radix-context-menu-content-transform-origin);
   animation: cm-in var(--dur-fast) var(--ease-out);
 }
-.cm[data-state='closed'] { animation: cm-out var(--dur-instant) ease-in forwards; }
+.cm[data-state='closed'] { animation: cm-out var(--dur-instant) var(--ease-out) forwards; }
 @keyframes cm-in { from { opacity: 0; scale: 0.96; } to { opacity: 1; scale: 1; } }
 @keyframes cm-out { from { opacity: 1; } to { opacity: 0; scale: 0.98; } }
 .cm-item {
@@ -880,12 +880,12 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 @keyframes q-in { from { opacity: 0; transform: translateX(calc(var(--q-dir, 1) * 14px)); } }
 /* The decision bar comes up from the foot of the window with the first item and goes back down after the last. */
 ::view-transition-new(decide):only-child { animation: decide-in var(--dur-swap) var(--ease-out) both; }
-::view-transition-old(decide):only-child { animation: decide-out var(--dur-fast) ease-in both; }
+::view-transition-old(decide):only-child { animation: decide-out var(--dur-fast) var(--ease-out) both; }
 @keyframes decide-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes decide-out { to { opacity: 0; transform: translateY(8px); } }
 /* A picture at full size: it comes up a hair small and goes back the same way. */
 ::view-transition-new(zoomed):only-child { animation: zoom-in var(--dur-base) var(--ease-out) both; }
-::view-transition-old(zoomed):only-child { animation: zoom-out var(--dur-fast) ease-in both; }
+::view-transition-old(zoomed):only-child { animation: zoom-out var(--dur-fast) var(--ease-out) both; }
 @keyframes zoom-in { from { opacity: 0; scale: 0.98; } }
 @keyframes zoom-out { to { opacity: 0; scale: 0.98; } }
 
