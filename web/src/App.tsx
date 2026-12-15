@@ -20,6 +20,8 @@ import { Logo } from './Logo';
 import { AppMenu } from './Menu';
 import { KeysSheet, type Where } from './Keys';
 
+const KEYS_HOLD_MS = 500; // ⌘ held alone this long shows the key hints: the wait a resting pointer gets (app.css)
+
 
 // `at` is the version's createdAt as you saw it: if the agent replaced that version since, the server refuses
 // the decision instead of letting it land on text you never read.
@@ -273,16 +275,22 @@ export function App() {
     return () => { document.removeEventListener('selectionchange', paint); reg.delete('qr-selection'); };
   }, []);
 
-  // Key hints show only while ⌘ (Ctrl on Windows) is held.
+  // Key hints show once ⌘ (Ctrl on Windows) has been held alone a moment: as long as a pointer rests on a button
+  // before its key shows (app.css). ⌘ pressed with another key is a shortcut, not a look at the keys, so nothing shows.
   useEffect(() => {
     const root = document.documentElement;
-    const on = (e: KeyboardEvent) => { if (e.key === MOD_KEY) root.classList.add('keys'); };
-    const off = (e: KeyboardEvent) => { if (e.key === MOD_KEY || !modHeld(e)) root.classList.remove('keys'); };
-    const clear = () => root.classList.remove('keys');
+    let pending: number | undefined;
+    const hide = () => { clearTimeout(pending); pending = undefined; root.classList.remove('keys'); };
+    const on = (e: KeyboardEvent) => {
+      if (e.key !== MOD_KEY) { hide(); return; }
+      if (pending !== undefined || root.classList.contains('keys')) return; // Ctrl repeats its keydown while held
+      pending = window.setTimeout(() => { pending = undefined; root.classList.add('keys'); }, KEYS_HOLD_MS);
+    };
+    const off = (e: KeyboardEvent) => { if (e.key === MOD_KEY || !modHeld(e)) hide(); };
     window.addEventListener('keydown', on);
     window.addEventListener('keyup', off);
-    window.addEventListener('blur', clear);
-    return () => { window.removeEventListener('keydown', on); window.removeEventListener('keyup', off); window.removeEventListener('blur', clear); };
+    window.addEventListener('blur', hide);
+    return () => { hide(); window.removeEventListener('keydown', on); window.removeEventListener('keyup', off); window.removeEventListener('blur', hide); };
   }, []);
 
   // ⌘, (Ctrl+, on Windows) opens settings; the Mac app's menu sends the same through an event.

@@ -1,6 +1,6 @@
 # 001: Show the ⌘ key hints only after ⌘ is held alone
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 6067ae6
 - **Severity**: HIGH
 - **Category**: Purpose & frequency
