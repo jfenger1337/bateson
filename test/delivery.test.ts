@@ -1,6 +1,8 @@
 // Who gets a response: the session that asked; `bateson inbox` in its repository (a Who with a cwd) only once
 // that session has ended; nobody in another repository; and never twice. The hooks ask only for their own
-// session (test/hooks.test.ts).
+// session; that the session that asked gets its answer once, that another open session's answer stays with it,
+// and that a /clear ends the session for `bateson inbox` are tested through the hooks and the command
+// (test/hooks.test.ts).
 import { REPO, OTHER, CLAUDE, sessionOpen, sessionClosed, reset } from './setup.ts';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,22 +30,6 @@ function answered(owner: string | null, repo = REPO) {
   return store.getItem(res.id)!;
 }
 
-test('another session in the repo does not get an answer while the session that asked is open', () => {
-  sessionOpen(A_PID, 'A');
-  sessionOpen(B_PID, 'B');
-  answered('A');
-  assert.deepEqual(collect({ sessionId: 'B', cwd: REPO }, 'test'), []);
-});
-
-test('the session that asked gets its answer on its next prompt, once', () => {
-  sessionOpen(A_PID, 'A');
-  const item = answered('A');
-  const msgs = collect({ sessionId: 'A' }, 'test');
-  assert.equal(msgs.length, 1);
-  assert.match(msgs[0], new RegExp(deliveryMark(item.id, 1).replace(/[()]/g, '\\$&')));
-  assert.deepEqual(collect({ sessionId: 'A' }, 'test'), []);
-});
-
 test('once the session that asked has ended, bateson inbox in the repo may take it', () => {
   sessionOpen(A_PID, 'A');
   sessionOpen(B_PID, 'B');
@@ -51,13 +37,6 @@ test('once the session that asked has ended, bateson inbox in the repo may take 
   sessionClosed(A_PID);
   assert.equal(collect({ sessionId: 'B', cwd: REPO }, 'test').length, 1);
   assert.deepEqual(collect({ sessionId: 'A' }, 'test'), [], 'and nobody gets it twice');
-});
-
-test('for bateson inbox, a /clear counts as the session ending: its process is on another session now', () => {
-  sessionOpen(A_PID, 'A');
-  answered('A');
-  sessionOpen(A_PID, 'A-after-clear');
-  assert.equal(collect({ sessionId: 'A-after-clear', cwd: REPO }, 'test').length, 1);
 });
 
 test('a session in another repository never gets it', () => {
