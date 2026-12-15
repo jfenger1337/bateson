@@ -28,7 +28,7 @@ export function Empty({ agents, writing, amas, update, onUpdate }: Pick<State, '
     <div className={`calm${again ? ' again' : ''}`}>
       {/* bateson's mark settling: both open rings fill in until all three are dots, nothing left pending. */}
       <div className="calm-mark" role="img" aria-label="Nothing waiting on you"><Pixel name="settle" scale={2} still={again} /></div>
-      {/* Only here, where nothing waits on you: a new version never comes between you and a question. */}
+      {/* Said in full here, where nothing waits on you. Beside a question it is only a quiet link in the bar (App.tsx). */}
       {update?.state === 'available' && (
         <div className="calm-update ready">
           <Pixel name="gift" still={again} />
