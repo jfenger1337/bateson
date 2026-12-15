@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import type { State } from '@lib/types';
 import { Ring } from './Ring';
 import { Pixel } from './Pixel';
-import { RestartButton } from './Update';
+import { RestartButton, UpdateButton } from './Update';
+import { Spinner } from './components/ui/spinner';
 
 // The empty queue: the agents at work on something they sent you.
 
@@ -29,10 +30,25 @@ export function Empty({ agents, writing, amas, update, onUpdate }: Pick<State, '
       <div className="calm-mark" role="img" aria-label="Nothing waiting on you"><Pixel name="settle" scale={2} still={again} /></div>
       {/* Only here, where nothing waits on you: a new version never comes between you and a question. */}
       {update?.state === 'available' && (
-        <p className="calm-update"><Pixel name="gift" still={again} />A new version of bateson is ready. <button type="button" className="btn-link" onClick={onUpdate}>See what’s new</button></p>
+        <div className="calm-update ready">
+          <Pixel name="gift" still={again} />
+          <span className="calm-update-text">A new version of bateson is ready.</span>
+          <UpdateButton />
+          <button type="button" className="btn-link" onClick={onUpdate}>See what’s new</button>
+        </div>
+      )}
+      {update?.state === 'updating' && (
+        <p className="calm-update"><Spinner variant="ellipsis" size={14} aria-hidden />Updating bateson{update.step ? `: ${update.step}` : ''}…</p>
       )}
       {update?.state === 'restart' && (
-        <p className="calm-update"><Pixel name="gift" still={again} />bateson is updated. Restart it to finish. <RestartButton className="btn-link" state={update.state} /></p>
+        <div className="calm-update ready">
+          <Pixel name="gift" still={again} />
+          <span className="calm-update-text">bateson is updated. Restart it to finish.</span>
+          <RestartButton className="btn-primary sm" state={update.state} />
+        </div>
+      )}
+      {update?.state === 'failed' && (
+        <p className="calm-update"><Pixel name="gift" still={again} />The update did not go through. <button type="button" className="btn-link" onClick={onUpdate}>See why</button></p>
       )}
 
       {(agents.length > 0 || writing.length > 0) && (

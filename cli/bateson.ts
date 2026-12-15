@@ -12,7 +12,7 @@ import { agent, canWake, currentSession } from '../lib/agent.ts';
 import { recall, formatRecalled } from '../lib/recall.ts';
 import { RESTART, WSL } from '../lib/update.ts';
 import { ticketUrl } from '../lib/key.ts';
-import { pageOpener, type Opener } from '../lib/window.ts';
+import { pageOpener as openerFor, type Opener } from '../lib/window.ts';
 import type { Attachment, Body, StoredItem } from '../lib/store.ts';
 import type { BodyType, Question, Reply, Source } from '../lib/types.ts';
 
@@ -187,6 +187,7 @@ async function appStatus(): Promise<{ running: boolean; pages: number | null }> 
 
 // Windows has no bateson app for now, so nothing there tells the reviewer a question is waiting: on Windows and in
 // WSL a send opens the page itself, in a window of its own (lib/window.ts).
+const pageOpener = (url: string) => openerFor(url, { port: PORT });
 
 function launch(how: Opener): boolean {
   try {
