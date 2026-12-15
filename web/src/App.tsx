@@ -412,14 +412,15 @@ export function App() {
             // Reloading shows the page that says why in full, with what to do; it is a link, so nothing half written is lost unasked.
             ? <span className="bar-sentence late" title={why}>The bateson server cannot start. <a className="bar-undo" href="/">See why</a></span>
             : <span className="bar-sentence late"><Spinner variant="ellipsis" size={14} aria-hidden />Not connected. Is <span className="rec">bateson serve</span> running?</span>)}
-          {/* A new version, said quietly beside the work. Settings shows it first, so it is not said there too. */}
-          {!failed && !locked && !settings && state?.update?.state === 'available' && (
+          {/* A new version, said quietly beside an item. Not on the empty page, which says it in full, nor in Settings,
+              which shows it first. */}
+          {!failed && !locked && !settings && item && state?.update?.state === 'available' && (
             <span className="bar-sentence bar-update">
               <Pixel name="gift" still />
               <button type="button" className="btn-link inline" onClick={() => setSettings(true)}>Update ready</button>
             </span>
           )}
-          {!failed && !locked && !settings && state?.update?.state === 'restart' && (
+          {!failed && !locked && !settings && item && state?.update?.state === 'restart' && (
             <span className="bar-sentence bar-update">
               <Pixel name="gift" still />
               <RestartButton className="btn-link inline" state={state.update.state} label="Restart to finish" />
