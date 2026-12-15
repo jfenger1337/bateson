@@ -52,7 +52,7 @@ you get the `bateson` command, the skills, the hooks in `~/.claude/settings.json
 
 ## get started
 
-1. run `bateson open`: it opens http://localhost:4848 in your browser, signed in (bateson answers only you, not other accounts on the machine, so a browser that goes there by the address alone is told to run this). on a mac you can build the app for notifications, a count and a hotkey: `./mac/build.sh --install`. on windows bateson is that page, in a window of its own: an agent that asks you something opens it if it isn't open already, and edge or chrome can install it as an app (taskbar icon, no address bar). the windows app is retired for now.
+1. run `bateson open`: it opens http://localhost:4848 in your browser, signed in (bateson answers only you, not other accounts on the machine, so a browser that goes there by the address alone is told to run this). on a mac you can build the app for notifications, a count and a hotkey: `./mac/build.sh --install`. on windows bateson is that page, in a chrome or edge window of its own: an agent that asks you something opens it if it isn't open already. it runs on a browser profile of its own, so none of your extensions or tabs slow it down, and it's never put to sleep behind other windows. the windows app is retired for now.
 2. in a new claude code session, run [`/setup-bateson`](./skill/setup-bateson/SKILL.md) to choose what agents bring you.
 3. work as usual. agents send on their own when they hit a call that's yours. a round they ask with claude code's own question form comes to bateson too, instead of waiting in a terminal (a single question stays there; settings turns this off). you can also ask, e.g. `/ama i want to add team accounts. ask me anything before you build.`
 
@@ -94,7 +94,7 @@ the queue is plain files and `bateson` works from any shell. to build an integra
 node scripts/install.mjs --uninstall
 ```
 
-removes everything the installer added and restores `~/.claude/settings.json`. your queue in `~/.bateson` and the settings backups stay.
+removes everything the installer added and restores `~/.claude/settings.json`, and on windows the window's browser profile. your queue in `~/.bateson` and the settings backups stay.
 
 ## license
 
