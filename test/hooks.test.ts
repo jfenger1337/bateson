@@ -75,10 +75,13 @@ test('when its session moves on, the hook lets go and leaves the answer for whoe
   assert.equal(collect({ sessionId: 'S-after-clear', cwd: REPO }, 'test').length, 1);
 });
 
+/** The wait runs out after 0.3 s instead of hours, and the hook looks every tenth of a second, not every two, so it sees that at once. */
+const QUICK_RENEWAL = { BATESON_REARM_AFTER: '0.3', BATESON_LOOK_EVERY: '0.1' };
+
 test('before its time runs out, the hook wakes its session to renew the wait', async () => {
   sessionOpen(process.pid, 'S');
   const it = item();
-  const { code, err } = await rewake(`queued ${it.id} v1`, undefined, { BATESON_REARM_AFTER: '2' }).done;
+  const { code, err } = await rewake(`queued ${it.id} v1`, undefined, QUICK_RENEWAL).done;
   assert.equal(code, 2);
   assert.match(err, new RegExp(`bateson rearm ${it.id}`));
   assert.equal(store.readWaiter(store.getItem(it.id)!), null, 'it let go before waking the session');
@@ -101,7 +104,7 @@ test('a question more than a day old is not renewed: the hook lets go quietly', 
   const json = JSON.parse(fs.readFileSync(file, 'utf8'));
   json.versions[0].createdAt = new Date(Date.now() - 25 * 3600 * 1000).toISOString();
   fs.writeFileSync(file, JSON.stringify(json));
-  const { code, err } = await rewake(`queued ${it.id} v1`, undefined, { BATESON_REARM_AFTER: '1' }).done;
+  const { code, err } = await rewake(`queued ${it.id} v1`, undefined, QUICK_RENEWAL).done;
   assert.equal(code, 0);
   assert.equal(err, '');
 });

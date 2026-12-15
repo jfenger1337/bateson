@@ -15,7 +15,7 @@ import { REWAKE_TIMEOUT_S } from '../lib/claude-settings.ts';
 import { input, guard } from './_io.ts';
 
 const SEND = /bateson\b[^\n]*\b(send|draft|rearm)\b/;
-/** When to renew: this long into the wait (BATESON_REARM_AFTER, in seconds, for the tests), two minutes short of the timeout. */
+/** When to renew: this long into the wait (BATESON_REARM_AFTER, in seconds, a fraction too, for the tests), two minutes short of the timeout. */
 const RENEW_AFTER_MS = (Number(process.env.BATESON_REARM_AFTER) || REWAKE_TIMEOUT_S - 120) * 1000;
 /** How often the wait looks at its session and the item (BATESON_LOOK_EVERY, in seconds, for the tests): its default otherwise. */
 const LOOK_EVERY_MS = Number(process.env.BATESON_LOOK_EVERY) * 1000 || undefined;
