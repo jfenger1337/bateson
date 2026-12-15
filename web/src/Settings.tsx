@@ -99,6 +99,8 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
 
   if (!c) return <Loading />;
   const also = alsoOf(c.bring);
+  // A version to install, one installing, or one that needs you: first on the page, not under everything else.
+  const pending = update && update.state !== 'current' ? update : undefined;
 
   return (
     <article className="page settings arrive">
@@ -136,6 +138,11 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
           </div>
         </div>
       )}
+
+      {pending && <>
+        <h2 className="set-group">New version</h2>
+        <UpdatePanel update={pending} />
+      </>}
 
       <h2 className="set-group">You</h2>
       <Row title="Your name" hint="What agents call you. Empty: “the user”.">
@@ -186,7 +193,7 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
       </Row>
 
       <h2 className="set-group">Updates</h2>
-      {update && <UpdatePanel update={update} />}
+      {update && !pending && <UpdatePanel update={update} />}
       <Row title="Check for new versions" hint="Asks GitHub once a day. Nothing of yours is sent, and nothing installs until you press Update.">
         <Switch on={c.updates} onChange={(v) => save({ updates: v })} />
       </Row>

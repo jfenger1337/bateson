@@ -35,6 +35,18 @@ test('Settings shows config.json in Finder, writing it first when there is none 
   assert.equal((await none.request('/api/reveal', { method: 'POST', headers: { ...HOST.headers, 'content-type': 'application/json' } })).status, 501, 'and says so when nothing can show it');
 });
 
+test('a page asked for while the build is being written gets the page that waits, not a bare error', async () => {
+  const dist = path.join(TMP, 'dist-building');
+  fs.rmSync(dist, { recursive: true, force: true });
+  fs.mkdirSync(dist, { recursive: true }); // emptied by the build, index.html not written yet
+  const { app } = createApp({ dist });
+  const res = await app.request('/', HOST);
+  assert.equal(res.status, 503);
+  assert.match(await res.text(), /api\/health/, 'it waits for the server and comes back by itself');
+  fs.writeFileSync(path.join(dist, 'index.html'), '<html><head></head><body>bateson</body></html>');
+  assert.equal((await app.request('/', HOST)).status, 200, 'and once it is built, the page');
+});
+
 // ---- What a decision may be: decision.json is written once, so one the agent cannot be told would be stuck for good.
 
 const decide = (app: ReturnType<typeof createApp>['app'], id: string, body: unknown) =>

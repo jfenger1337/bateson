@@ -25,6 +25,11 @@ type DecideBody = { n?: unknown; at?: unknown };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(HERE, '..', 'web', 'dist');
+/** web/public/waiting.html from the source, not the build: it is there while the build is not. */
+const WAITING = () => {
+  try { return fs.readFileSync(path.join(HERE, '..', 'web', 'public', 'waiting.html'), 'utf8'); }
+  catch { return '<!doctype html><meta charset="UTF-8"><title>bateson</title><p>bateson is being rebuilt. Reload in a moment.</p>'; }
+};
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 const PAGE_SEEN_MS = 20_000;
 const TICKET_MS = 30_000;
@@ -274,7 +279,10 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
     app.get('/waiting.html', serveStatic({ root }));
     app.get('*', (c) => {
       c.header('cache-control', 'no-store');
-      const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+      let html: string;
+      try { html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8'); }
+      // Being built (an update, or npm run build): the page that waits, which comes back here by itself once it is.
+      catch { return c.html(WAITING(), 503); }
       // Asked with the key (the Mac app's window, once it has seen this is bateson's server): the page is given its
       // token in itself, and keeps it (index.html). A browser never sends a header like that by itself.
       const bearer = /^Bearer (.+)$/.exec(c.req.header('authorization') || '')?.[1];
@@ -394,7 +402,11 @@ export async function start() {
   }, 15000);
   if (fs.existsSync(DIST)) {
     let reloadTimer: ReturnType<typeof setTimeout> | undefined;
-    fs.watch(DIST, () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(rebuilt, 300); });
+    // Not while an update builds: the build empties the folder first, and a page reloaded then finds no page to load.
+    // The server restarts when the update is done, and the page reloads as it reconnects. A build of your own is
+    // heard once its page is there.
+    const reload = () => { if (updater.read().state !== 'updating' && fs.existsSync(path.join(DIST, 'index.html'))) rebuilt(); };
+    fs.watch(DIST, () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(reload, 300); });
   }
   // On ::1 as well, where there is one. The page is opened as http://localhost, which Windows looks up as ::1
   // first: with nothing listening there, each new connection waited for that to fail before it tried 127.0.0.1.
