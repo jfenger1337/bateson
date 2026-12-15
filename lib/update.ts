@@ -133,7 +133,8 @@ function tail(e: unknown) {
 export function openUpdater({
   repo = REPO, file = path.join(store.ROOT, 'update.json'), run = runner(repo), restartable = supervised,
   exit = () => process.exit(RESTART), replace = () => relaunch(repo), onChange = () => {}, macApp = MAC_APP, node = process.versions.node,
-}: { repo?: string; file?: string; run?: Run; restartable?: () => boolean; exit?: () => void; replace?: () => void; onChange?: () => void; macApp?: string; node?: string } = {}) {
+  quitAfter = 300,
+}: { repo?: string; file?: string; run?: Run; restartable?: () => boolean; exit?: () => void; replace?: () => void; onChange?: () => void; macApp?: string; node?: string; quitAfter?: number } = {}) {
   let busy = false;
   const read = () => readUpdate(file);
   function save(v: UpdateView) {
@@ -235,7 +236,7 @@ export function openUpdater({
       const updatedAt = new Date().toISOString();
       if (!restartable()) return save({ ...NONE, checkedAt: v.checkedAt, updatedAt, note, state: 'restart', reason: 'The server running now is still the old one: restart it to finish.' });
       save({ ...NONE, checkedAt: v.checkedAt, updatedAt, note });
-      setTimeout(exit, 300); // after the response, so the page hears it went through
+      setTimeout(exit, quitAfter); // after the response, so the page hears it went through
       return read();
     } catch (e) {
       return save({ ...v, state: 'failed', step: undefined, reason: `The update did not start. ${tail(e)}` });
@@ -250,7 +251,7 @@ export function openUpdater({
     if (busy) return false;
     busy = true;
     if (!restartable()) replace();
-    setTimeout(exit, 300); // after the response
+    setTimeout(exit, quitAfter); // after the response
     return true;
   }
 

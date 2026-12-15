@@ -11,9 +11,12 @@ import type { Run } from '../lib/update.ts';
 
 Object.assign(process.env, { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' });
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** The server quits this long after an update or a restart (300 ms in the app); a test looks once it has passed. */
+const QUIT_AFTER = 10;
+const afterQuit = () => sleep(QUIT_AFTER + 40);
 
 let n = 0;
-let ORIGIN: string, LOCAL: string, OTHER: string, FILE: string;
+let LOCAL: string, OTHER: string, FILE: string;
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 /** Commit a change to `file` from `cwd`, and push it if `push`. */
@@ -24,17 +27,31 @@ function commit(cwd: string, file: string, text: string, msg: string, push = tru
   if (push) git(cwd, 'push', '-q', 'origin', 'HEAD:main');
 }
 
+// The repositories every test starts from, made once: a test gets a copy, which is quicker than making them again.
+const TEMPLATE = path.join(TMP, 'update-template');
+{
+  const origin = path.join(TEMPLATE, 'origin.git'), other = path.join(TEMPLATE, 'upstream-work');
+  fs.mkdirSync(TEMPLATE, { recursive: true });
+  git(TEMPLATE, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(TEMPLATE, 'clone', '-q', origin, other);
+  git(other, 'checkout', '-q', '-b', 'main');
+  commit(other, 'README.md', 'one\n', 'First');
+  commit(other, 'package-lock.json', '{}\n', 'Lockfile');
+  git(TEMPLATE, 'clone', '-q', origin, path.join(TEMPLATE, 'bateson'));
+}
+
 beforeEach(() => {
   const dir = path.join(TMP, `update-${++n}`);
-  ORIGIN = path.join(dir, 'origin.git'); LOCAL = path.join(dir, 'bateson'); OTHER = path.join(dir, 'upstream-work');
+  const origin = path.join(dir, 'origin.git');
+  LOCAL = path.join(dir, 'bateson'); OTHER = path.join(dir, 'upstream-work');
   FILE = path.join(dir, 'update.json');
-  fs.mkdirSync(dir, { recursive: true });
-  git(dir, 'init', '-q', '--bare', '-b', 'main', ORIGIN);
-  git(dir, 'clone', '-q', ORIGIN, OTHER);
-  git(OTHER, 'checkout', '-q', '-b', 'main');
-  commit(OTHER, 'README.md', 'one\n', 'First');
-  commit(OTHER, 'package-lock.json', '{}\n', 'Lockfile');
-  git(dir, 'clone', '-q', ORIGIN, LOCAL);
+  fs.cpSync(TEMPLATE, dir, { recursive: true });
+  // The clones still point at the template's origin; and git's index has the copies' new file times, which it
+  // checks again, so no command takes a copied file as one the user changed.
+  for (const clone of [LOCAL, OTHER]) {
+    git(clone, 'remote', 'set-url', 'origin', origin);
+    git(clone, 'update-index', '-q', '--refresh');
+  }
 });
 
 /** git for real; npm and the installer pretend, failing when `fail` names them. Every call is noted. */
@@ -58,7 +75,7 @@ function fake(fail: string[] = [], always: string[] = []) {
 function updater(opts: { fail?: string[]; always?: string[]; restartable?: boolean; node?: string } = {}) {
   const { run, calls } = fake(opts.fail, opts.always);
   let exited = 0, replaced = 0;
-  const u = openUpdater({ repo: LOCAL, file: FILE, run, restartable: () => opts.restartable ?? true, exit: () => { exited++; }, replace: () => { replaced++; }, macApp: path.join(TMP, 'no-app'), node: opts.node });
+  const u = openUpdater({ repo: LOCAL, file: FILE, run, restartable: () => opts.restartable ?? true, exit: () => { exited++; }, replace: () => { replaced++; }, macApp: path.join(TMP, 'no-app'), node: opts.node, quitAfter: QUIT_AFTER });
   return { u, calls, exited: () => exited, replaced: () => replaced };
 }
 
@@ -98,7 +115,7 @@ test('Update fast-forwards, builds, runs the installer, then the server quits to
   assert.ok(!calls.some((c) => c.startsWith('npm ci')), 'the dependencies did not change');
   assert.equal(v.state, 'current');
   assert.ok(v.updatedAt);
-  await sleep(400);
+  await afterQuit();
   assert.equal(exited(), 1);
 });
 
@@ -118,7 +135,7 @@ test('a failed build goes back to the version they had and says why', async () =
   assert.match(v.reason!, /went back to the version you had\. error TS2304/);
   assert.equal(git(LOCAL, 'rev-parse', 'HEAD'), before);
   assert.equal(v.changes.length, 1, 'the new version is still there to try again');
-  await sleep(400);
+  await afterQuit();
   assert.equal(exited(), 0);
 });
 
@@ -161,7 +178,7 @@ test('a server started by hand is not stopped: it says to restart it', async () 
   const v = await u.apply();
   assert.equal(v.state, 'restart');
   assert.match(v.reason!, /restart it to finish/);
-  await sleep(400);
+  await afterQuit();
   assert.equal(exited(), 0);
   // The next check, by this same old server, still says to restart; the new server's start clears it.
   assert.equal((await u.check()).state, 'restart');
@@ -173,7 +190,7 @@ test('Restart: a server nothing restarts starts its replacement, then quits', as
   const { u, exited, replaced } = updater({ restartable: false });
   assert.equal(u.restart(), true);
   assert.equal(replaced(), 1);
-  await sleep(400);
+  await afterQuit();
   assert.equal(exited(), 1);
 });
 
@@ -181,7 +198,7 @@ test('Restart: a supervised server only quits, and none happens during an update
   const { u, exited, replaced } = updater();
   assert.equal(u.restart(), true);
   assert.equal(u.restart(), false);
-  await sleep(400);
+  await afterQuit();
   assert.equal(exited(), 1);
   assert.equal(replaced(), 0);
   commit(OTHER, 'README.md', 'two\n', 'Upstream');
