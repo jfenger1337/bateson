@@ -12,7 +12,7 @@ import { agent, canWake, currentSession } from '../lib/agent.ts';
 import { recall, formatRecalled } from '../lib/recall.ts';
 import { RESTART, WSL } from '../lib/update.ts';
 import { ticketUrl } from '../lib/key.ts';
-import { installedApp, appArgs } from '../lib/installed-app.ts';
+import { pageOpener as openerFor, type Opener } from '../lib/window.ts';
 import type { Attachment, Body, StoredItem } from '../lib/store.ts';
 import type { BodyType, Question, Reply, Source } from '../lib/types.ts';
 
@@ -185,49 +185,11 @@ async function appStatus(): Promise<{ running: boolean; pages: number | null }> 
   } catch { return { running: false, pages: null }; }
 }
 
-/**
- * Windows has no bateson app for now, so nothing there tells the reviewer a question is waiting. On Windows, and
- * in WSL, a send opens the page itself: in the app Chrome or Edge installed, where it is installed (its own window,
- * under its pinned taskbar button), else in a window of its own (Chrome's or Edge's --app, no tabs or address
- * bar), else in the default browser through explorer.exe. BATESON_NO_OPEN turns it off, and BATESON_OPEN_WITH
- * names another program to open the address with (for trying it off Windows).
- */
-function pageOpener(url: string): { exe: string; args: string[] } | null {
-  if (process.env.BATESON_NO_OPEN) return null;
-  if (process.env.BATESON_OPEN_WITH) return { exe: process.env.BATESON_OPEN_WITH, args: [url] };
-  let roots: string[], local: string[], windir: string;
-  if (process.platform === 'win32') {
-    local = [process.env.LOCALAPPDATA].filter((r): r is string => !!r);
-    roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], ...local].filter((r): r is string => !!r);
-    windir = process.env.SystemRoot || 'C:\\Windows';
-  } else if (WSL) {
-    local = windowsLocalAppData();
-    roots = ['/mnt/c/Program Files', '/mnt/c/Program Files (x86)', ...local];
-    windir = '/mnt/c/Windows';
-  } else return null;
-  const app = installedApp({ local, programs: roots, origins: [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`, `http://[::1]:${PORT}`] });
-  if (app) return { exe: app.exe, args: appArgs(app, url) };
-  // Chrome first, where it is installed (it is likely theirs), then Edge, which every Windows machine has.
-  for (const browser of [['Google', 'Chrome', 'Application', 'chrome.exe'], ['Microsoft', 'Edge', 'Application', 'msedge.exe']]) {
-    for (const root of roots) {
-      const exe = path.join(root, ...browser);
-      if (fs.existsSync(exe)) return { exe, args: [`--app=${url}`] };
-    }
-  }
-  const explorer = path.join(windir, 'explorer.exe');
-  return fs.existsSync(explorer) ? { exe: explorer, args: [url] } : null;
-}
+// Windows has no bateson app for now, so nothing there tells the reviewer a question is waiting: on Windows and in
+// WSL a send opens the page itself, in a window of its own (lib/window.ts).
+const pageOpener = (url: string) => openerFor(url, { port: PORT });
 
-/** In WSL, the Windows accounts' AppData\Local folders, where Chrome and Edge keep their profiles. */
-function windowsLocalAppData(): string[] {
-  const users = '/mnt/c/Users';
-  try {
-    return fs.readdirSync(users).filter((u) => !['Public', 'Default', 'Default User', 'All Users'].includes(u))
-      .map((u) => path.join(users, u, 'AppData', 'Local')).filter((d) => fs.existsSync(d));
-  } catch { return []; }
-}
-
-function launch(how: { exe: string; args: string[] }): boolean {
+function launch(how: Opener): boolean {
   try {
     const child = spawn(how.exe, how.args, { detached: true, stdio: 'ignore', windowsHide: true });
     child.on('error', () => {});
