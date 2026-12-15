@@ -259,6 +259,9 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
     app.use('/assets/*', async (c, next) => { await next(); c.header('cache-control', 'public, max-age=31536000, immutable'); });
     const root = path.relative(process.cwd(), dist) || '.';
     app.use('/assets/*', serveStatic({ root }));
+    // The fonts never change from one build to the next, but their names carry no hash: kept a week, so a load of
+    // the page does not ask the server about each of them again before its text can show.
+    app.use('/fonts/*', async (c, next) => { await next(); if (c.res.ok) c.header('cache-control', 'public, max-age=604800'); });
     app.use('/fonts/*', serveStatic({ root }));
     // What makes the page installable as an app: the manifest and its icons (web/public).
     app.use('/icons/*', serveStatic({ root }));
@@ -301,15 +304,26 @@ const UNSHOWN_UNDER = /^cache([\\/]|$)/;
 
 /**
  * Watch the queue's folder. Every change is told to the store, which drops what it kept of a done item that
- * changed (store.keepDone); one the pages may show calls `changed`, once things have been quiet for `settle` ms.
+ * changed (store.keepDone); one the pages may show calls `changed`, once things have been quiet for `settle` ms, and
+ * never more than `most` ms after the first change, however long the changes go on.
  * A waiting agent touches its waiter.json every few seconds to say it is still there; only its coming and going
  * reaches the pages (one that stops touching it is caught by the pulse in start()). Before this, each touch had
  * every page read the whole queue again, every second for as long as an agent waited.
  */
-export function watchQueue(root: string, changed: () => void, { settle = 250 } = {}) {
+export function watchQueue(root: string, changed: () => void, { settle = 40, most = 250 } = {}) {
   const waiters = new Map<string, string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const soon = () => { clearTimeout(timer); timer = setTimeout(changed, settle); };
+  // A send writes its files within a few milliseconds of each other, each renamed into place whole: a short quiet is
+  // enough to tell the pages once for all of them. It was a quarter of a second, which every question that arrived
+  // waited out before an open page heard of it.
+  let first = 0;
+  const tell = () => { first = 0; changed(); };
+  const soon = () => {
+    const now = Date.now();
+    if (!first) first = now;
+    clearTimeout(timer);
+    timer = setTimeout(tell, Math.max(0, Math.min(settle, first + most - now)));
+  };
   const watcher = fs.watch(root, { recursive: true }, (_event, name) => {
     // A change the system could not name (its list of changes overflowed): anything may have changed.
     if (name == null) { store.forget(null); soon(); return; }

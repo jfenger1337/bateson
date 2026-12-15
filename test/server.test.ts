@@ -194,6 +194,20 @@ test('a waiter coming and going, and a decision, reach the pages; its heartbeat 
   } finally { watch.close(); }
 });
 
+test('a stream of changes reaches the pages while it goes on, not only once it stops', async () => {
+  const root = fs.mkdtempSync(path.join(TMP, 'stream-'));
+  const told: number[] = [];
+  const start = Date.now();
+  const watch = watchQueue(root, () => told.push(Date.now() - start), { settle: 40, most: 200 });
+  try {
+    // A change every 20 ms for most of a second: never 40 ms quiet.
+    for (let i = 0; i < 40; i++) { fs.writeFileSync(path.join(root, `f${i}.json`), '{}'); await quiet(20); }
+    await quiet(300);
+    assert.ok(told.length >= 3, `told ${told.length} times: ${told}`);
+    assert.ok(told[0] < 500, `first told after ${told[0]} ms`);
+  } finally { watch.close(); }
+});
+
 test('a done item the server kept is read again once it is told the item changed', () => {
   const root = fs.mkdtempSync(path.join(TMP, 'kept-'));
   const s = openStore(root, { claudeDir: null });

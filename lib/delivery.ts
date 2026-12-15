@@ -96,9 +96,10 @@ export async function awaitDecision(id: string, { n, pid, by, to, alive, until =
     if (changed) { resolve(); return; }
     const done = () => { clearTimeout(timer); wake = null; resolve(); };
     let timer = setTimeout(done, ms);
-    // A send or a decision writes a few files in a row: look once they are written, not at the first. Never more
-    // than a few looks a second, whatever keeps changing in the folder.
-    wake = () => { clearTimeout(timer); timer = setTimeout(done, 200); };
+    // A send or a decision writes a few files in a row, within milliseconds: look once they are written, not at the
+    // first. Never more than a look every 50 ms, whatever keeps changing in the folder. It was 200 ms, which every
+    // answer waited out before it woke its agent.
+    wake = () => { clearTimeout(timer); timer = setTimeout(done, 50); };
   });
   try {
     return await waitFor(id, { n, pid, by, to, alive, until, every, early, pause: pause ?? watched, before: (item) => {
