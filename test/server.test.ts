@@ -103,7 +103,7 @@ test('no other website may frame the app, and a file keeps its own sandboxing po
     const res = await app.request(url, HOST);
     assert.equal(res.status, 200, url);
     assert.equal(res.headers.get('x-frame-options'), 'SAMEORIGIN', url);
-    assert.equal(res.headers.get('content-security-policy'), "frame-ancestors 'self'", url);
+    assert.match(res.headers.get('content-security-policy') || '', /frame-ancestors 'self'/, url);
   }
   const { id } = sent();
   const item = store.getItem(id)!;
@@ -122,6 +122,24 @@ test('no other website may frame the app, and a file keeps its own sandboxing po
   assert.ok(!Object.hasOwn(store.readConfig().bring, 'toString'));
   // The queue's folder is the user's alone.
   if (process.platform !== 'win32') assert.equal(fs.statSync(store.ROOT).mode & 0o077, 0);
+  fs.rmSync(dist, { recursive: true, force: true });
+});
+
+test('the app page runs no script but its own: its files, and its inline scripts by their hashes', async () => {
+  const crypto = await import('node:crypto');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'bateson-dist-'));
+  const inline = 'document.documentElement.dataset.theme = "dark";';
+  fs.writeFileSync(path.join(dist, 'index.html'), `<!doctype html><head><script>${inline}</script><script type="module" src="/assets/x.js"></script></head>`);
+  const { app } = createApp({ dist });
+  const policy = (await app.request('/anything', HOST)).headers.get('content-security-policy') || '';
+  const script = /script-src ([^;]*)/.exec(policy)?.[1] || '';
+  assert.match(script, /'self'/);
+  assert.ok(script.includes(`'sha256-${crypto.createHash('sha256').update(inline).digest('base64')}'`), script);
+  assert.doesNotMatch(script, /unsafe-inline|unsafe-eval|\*/);
+  for (const d of ["object-src 'none'", "base-uri 'none'", "form-action 'none'", "connect-src 'self'", "frame-ancestors 'self'"]) assert.ok(policy.includes(d), d);
   fs.rmSync(dist, { recursive: true, force: true });
 });
 
