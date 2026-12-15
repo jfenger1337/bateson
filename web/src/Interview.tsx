@@ -954,7 +954,10 @@ function Example({ html }: { html: string }) {
     window.addEventListener('message', on);
     return () => window.removeEventListener('message', on);
   }, []);
-  return <iframe ref={ref} className="shown-live" srcDoc={FRAME + html} title="Example" sandbox="allow-scripts" style={{ '--fit-h': `${Math.max(200, h)}px` } as React.CSSProperties} />;
+  // The markup is handed to the frame's page once it has loaded (web/public/example.html), and a new one gets a frame
+  // of its own. Loaded again (after the markup took its place), it is offered again, and nothing takes it.
+  const give = (e: React.SyntheticEvent<HTMLIFrameElement>) => e.currentTarget.contentWindow?.postMessage({ batesonExample: FRAME + html }, '*');
+  return <iframe key={html} ref={ref} className="shown-live" src="/example.html" onLoad={give} title="Example" sandbox="allow-scripts" style={{ '--fit-h': `${Math.max(200, h)}px` } as React.CSSProperties} />;
 }
 
 // highlight.js is a third of the app's library code, and only lines shown with a question use it: it is fetched

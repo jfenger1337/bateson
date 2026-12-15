@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Where a component example an agent sent runs (web/src/Interview.tsx Example), in a sandbox with an origin of its
+     own. bateson posts the markup once this has loaded, and it takes the frame's place. A page and not a srcdoc frame:
+     a srcdoc frame takes on the app page's content security policy, which would stop the example's own scripts. -->
+<script>
+  addEventListener('message', function take(e) {
+    if (e.source !== parent || !e.data || typeof e.data.batesonExample !== 'string') return;
+    removeEventListener('message', take);
+    document.open();
+    document.write(e.data.batesonExample);
+    document.close();
+  });
+</script>

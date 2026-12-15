@@ -275,6 +275,9 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
     // The page it, and the Mac app, show while this server is down (web/public/waiting.html).
     app.use('/waiting.html', async (c, next) => { await next(); c.header('cache-control', 'no-cache'); });
     app.get('/waiting.html', serveStatic({ root }));
+    // The frame a component example runs in (web/public/example.html, Interview.tsx Example): a page of its own, so
+    // the agent's markup and scripts there are not held to the app's policy below, which a srcdoc frame inherits.
+    app.get('/example.html', serveStatic({ root }));
     app.get('*', (c) => {
       c.header('cache-control', 'no-store');
       // A build (npm run build, which an update runs while this server is still up) empties the folder before it
@@ -288,6 +291,7 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
       // Asked with the key (the Mac app's window, once it has seen this is bateson's server): the page is given its
       // token in itself, and keeps it (index.html). A browser never sends a header like that by itself.
       const bearer = /^Bearer (.+)$/.exec(c.req.header('authorization') || '')?.[1];
+      c.header('content-security-policy', pagePolicy(html));
       return c.html(sameKey(bearer, key) ? html.replace('<head>', `<head><meta name="bateson-token" content="${pageToken(key)}">`) : html);
     });
   }
@@ -305,6 +309,31 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
 /** The page while a build has taken the real one away (see the UI's '*' route): it loads the address again in a second. */
 const BUILDING = '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="1"><title>bateson</title>'
   + '<p style="font: 15px system-ui, sans-serif; color: #666; margin: 2em">bateson is being updated. This page comes back by itself in a moment.</p>';
+
+// Where an agent's pictures, recordings and live previews may come from besides bateson itself: this machine only.
+// (CSP cannot name [::1].)
+const THIS_MACHINE = 'http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:*';
+
+/**
+ * The app page's content security policy: a second wall behind the markdown sanitizer (web/src/Markdown.tsx). No
+ * script runs but bateson's own files and the page's own inline scripts, each by its hash, so markup that got past
+ * the sanitizer still runs nothing; nothing is loaded from or sent to the network; no form posts anywhere.
+ */
+export function pagePolicy(html: string) {
+  const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);
+  return [
+    "default-src 'self'",
+    `script-src 'self' ${hashes.join(' ')}`.trim(),
+    // Inline styles stay: React and the toasts set them. The sanitizer takes them out of an agent's markdown.
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: ${THIS_MACHINE}`,
+    `media-src 'self' data: blob: ${THIS_MACHINE}`,
+    `frame-src 'self' ${THIS_MACHINE}`,
+    "connect-src 'self'", "font-src 'self'", "worker-src 'self'", "manifest-src 'self'",
+    "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'",
+  ].join('; ');
+}
 
 // Files in the queue's folder that no page shows: the logs and the server's own marks, the last colour given, a session's working-tree
 // record (lib/worktree.ts), and a file still being written (it is renamed into place, and that is seen).
