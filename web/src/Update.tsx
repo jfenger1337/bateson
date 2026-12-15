@@ -10,7 +10,7 @@ import type { UpdateView } from '@lib/types';
  * Restart, for a server that was updated but nothing restarts: it quits for the new one, which the page then hears
  * from as it reconnects (the update's state goes back to 'current'). Until then the button says it is restarting.
  */
-export function RestartButton({ className = 'btn-pill', state }: { className?: string; state: UpdateView['state'] }) {
+export function RestartButton({ className = 'btn-pill', state, label = 'Restart' }: { className?: string; state: UpdateView['state']; label?: string }) {
   const [phase, setPhase] = useState<'idle' | 'asking' | 'lost'>('idle');
   useEffect(() => { if (state !== 'restart') setPhase('idle'); }, [state]);
   const restart = async () => {
@@ -22,7 +22,7 @@ export function RestartButton({ className = 'btn-pill', state }: { className?: s
   };
   return (
     <button type="button" className={className} disabled={phase === 'asking'} onClick={restart}>
-      {phase === 'asking' ? 'Restarting…' : phase === 'lost' ? 'Try again' : 'Restart'}
+      {phase === 'asking' ? 'Restarting…' : phase === 'lost' ? 'Try again' : label}
     </button>
   );
 }

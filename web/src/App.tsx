@@ -17,6 +17,8 @@ import { setTheme } from '@/lib/theme';
 import { setMotion, swap } from '@/lib/motion';
 import { forgetKept } from '@/lib/kept';
 import { Logo } from './Logo';
+import { Pixel } from './Pixel';
+import { RestartButton } from './Update';
 import { AppMenu } from './Menu';
 import { KeysSheet, type Where } from './Keys';
 
@@ -410,6 +412,19 @@ export function App() {
             // Reloading shows the page that says why in full, with what to do; it is a link, so nothing half written is lost unasked.
             ? <span className="bar-sentence late" title={why}>The bateson server cannot start. <a className="bar-undo" href="/">See why</a></span>
             : <span className="bar-sentence late"><Spinner variant="ellipsis" size={14} aria-hidden />Not connected. Is <span className="rec">bateson serve</span> running?</span>)}
+          {/* A new version, said quietly beside the work. Settings shows it first, so it is not said there too. */}
+          {!failed && !locked && !settings && state?.update?.state === 'available' && (
+            <span className="bar-sentence bar-update">
+              <Pixel name="gift" still />
+              <button type="button" className="btn-link inline" onClick={() => setSettings(true)}>Update ready</button>
+            </span>
+          )}
+          {!failed && !locked && !settings && state?.update?.state === 'restart' && (
+            <span className="bar-sentence bar-update">
+              <Pixel name="gift" still />
+              <RestartButton className="btn-link inline" state={state.update.state} label="Restart to finish" />
+            </span>
+          )}
           {!failed && !locked && (settings ? (state?.queue.length ?? 0) > 0 : others > 0) && (
             // Keyed by the count, so a new arrival is seen to land.
             <span key={settings ? state!.queue.length : others} className="bar-sentence bar-count">
