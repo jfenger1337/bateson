@@ -1,6 +1,6 @@
 # 003: Show the question-dot tooltip only for a mouse
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 6067ae6
 - **Severity**: MEDIUM
 - **Category**: Accessibility (touch)

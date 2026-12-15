@@ -5,8 +5,8 @@ From an animation audit of the web app (`web/`) at commit 6067ae6. Each plan is 
 | # | Plan | Severity | Status |
 |---|---|---|---|
 | 001 | [Show the ⌘ key hints only after ⌘ is held alone](001-delay-key-hints.md) | HIGH | DONE |
-| 002 | [Replace ease-in on the three exit animations](002-exits-ease-out.md) | HIGH | TODO |
-| 003 | [Show the question-dot tooltip only for a mouse](003-gate-step-tooltip-hover.md) | MEDIUM | TODO |
+| 002 | [Replace ease-in on the three exit animations](002-exits-ease-out.md) | HIGH | DONE |
+| 003 | [Show the question-dot tooltip only for a mouse](003-gate-step-tooltip-hover.md) | MEDIUM | DONE |
 | 004 | [Read motion tokens in JS, then strengthen --ease-out](004-motion-tokens-in-js.md) | LOW | TODO |
 | 005 | [Ease a reply card opening and folding on a narrow window](005-ease-reply-unfold.md) | LOW | TODO |
 

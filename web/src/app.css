@@ -387,9 +387,12 @@ button.opt:active, .own-open:active { scale: 0.985; }
   background: var(--surface); box-shadow: var(--shadow-card); text-align: left; white-space: normal; pointer-events: none;
 }
 /* It fades in a hair below where it started and fades out again (display is held until it has), where the browser
-   can start a transition from display: none; elsewhere it is simply there. */
-.iv-step:hover .iv-step-tip { display: flex; opacity: 1; translate: none; }
-@starting-style { .iv-step:hover .iv-step-tip { opacity: 0; translate: 0 -3px; } }
+   can start a transition from display: none; elsewhere it is simply there. Only under a mouse: a tap on a phone
+   counts as a hover and would leave it over the question. */
+@media (hover: hover) and (pointer: fine) {
+  .iv-step:hover .iv-step-tip { display: flex; opacity: 1; translate: none; }
+  @starting-style { .iv-step:hover .iv-step-tip { opacity: 0; translate: 0 -3px; } }
+}
 /* The earlier rounds' dot: quieter than this round's, and its list stops at the window's height, latest first. */
 .iv-step.earlier { opacity: 0.55; }
 .iv-step.earlier:hover { opacity: 1; }
