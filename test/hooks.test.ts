@@ -65,7 +65,8 @@ test('with the output piped away, the hook finds what its session just sent', as
 test('when its session moves on, the hook lets go and leaves the answer for whoever may take it', async () => {
   sessionOpen(process.pid, 'S');
   const it = item();
-  const { done } = rewake(`queued ${it.id} v1`);
+  // The hook looks at its session every tenth of a second here, not every two: it lets go after three misses.
+  const { done } = rewake(`queued ${it.id} v1`, undefined, { BATESON_LOOK_EVERY: '0.1' });
   await until(() => !!store.waiter(store.getItem(it.id)!));
   sessionOpen(process.pid, 'S-after-clear'); // a /clear: same process, another conversation
   assert.equal((await done).code, 0);

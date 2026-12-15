@@ -25,21 +25,33 @@
     </script>
     <!-- Signed in (src/lib/api.ts): the token is kept in this page's own storage. It comes from the Mac app, which the
          server answers with it in the page itself, or from a ticket in the address (`bateson open`), traded for it
-         here, once, and taken out of the address. -->
+         here, once, and taken out of the address. The installed app (manifest.webmanifest: focus-existing) is not
+         opened again when a send launches it while it is open: its window comes to the front and is handed the
+         address in launchQueue, whose ticket is traded the same way. -->
     <script>
       window.__batesonReady = (function () {
         var KEY = 'bateson:token';
         var put = function (t) { try { localStorage.setItem(KEY, t); } catch (e) {} };
+        var trade = function (ticket) {
+          return fetch('/api/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket: ticket }) })
+            .then(function (res) { return res.ok ? res.json() : {}; })
+            .then(function (b) { if (b && typeof b.token === 'string') put(b.token); }, function () {});
+        };
         var given = document.querySelector('meta[name="bateson-token"]');
         if (given && given.content) put(given.content);
         var url = new URL(location.href);
         var ticket = url.searchParams.get('ticket');
+        try {
+          // The launch that opened this window is handed over too, with the ticket already traded below.
+          if ('launchQueue' in window) window.launchQueue.setConsumer(function (params) {
+            var t = params && params.targetURL ? new URL(params.targetURL).searchParams.get('ticket') : null;
+            if (t && t !== ticket) trade(t);
+          });
+        } catch (e) {}
         if (!ticket) return Promise.resolve();
         url.searchParams.delete('ticket');
         history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-        return fetch('/api/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket: ticket }) })
-          .then(function (res) { return res.ok ? res.json() : {}; })
-          .then(function (b) { if (b && typeof b.token === 'string') put(b.token); }, function () {});
+        return trade(ticket);
       })();
     </script>
     <!-- The queue is asked for now, while the app's script is still on its way and starting, not once it has

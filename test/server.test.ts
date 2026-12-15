@@ -35,18 +35,6 @@ test('Settings shows config.json in Finder, writing it first when there is none 
   assert.equal((await none.request('/api/reveal', { method: 'POST', headers: { ...HOST.headers, 'content-type': 'application/json' } })).status, 501, 'and says so when nothing can show it');
 });
 
-test('a page asked for while the build is being written gets the page that waits, not a bare error', async () => {
-  const dist = path.join(TMP, 'dist-building');
-  fs.rmSync(dist, { recursive: true, force: true });
-  fs.mkdirSync(dist, { recursive: true }); // emptied by the build, index.html not written yet
-  const { app } = createApp({ dist });
-  const res = await app.request('/', HOST);
-  assert.equal(res.status, 503);
-  assert.match(await res.text(), /api\/health/, 'it waits for the server and comes back by itself');
-  fs.writeFileSync(path.join(dist, 'index.html'), '<html><head></head><body>bateson</body></html>');
-  assert.equal((await app.request('/', HOST)).status, 200, 'and once it is built, the page');
-});
-
 // ---- What a decision may be: decision.json is written once, so one the agent cannot be told would be stuck for good.
 
 const decide = (app: ReturnType<typeof createApp>['app'], id: string, body: unknown) =>
@@ -115,7 +103,7 @@ test('no other website may frame the app, and a file keeps its own sandboxing po
     const res = await app.request(url, HOST);
     assert.equal(res.status, 200, url);
     assert.equal(res.headers.get('x-frame-options'), 'SAMEORIGIN', url);
-    assert.equal(res.headers.get('content-security-policy'), "frame-ancestors 'self'", url);
+    assert.match(res.headers.get('content-security-policy') || '', /frame-ancestors 'self'/, url);
   }
   const { id } = sent();
   const item = store.getItem(id)!;
@@ -134,6 +122,24 @@ test('no other website may frame the app, and a file keeps its own sandboxing po
   assert.ok(!Object.hasOwn(store.readConfig().bring, 'toString'));
   // The queue's folder is the user's alone.
   if (process.platform !== 'win32') assert.equal(fs.statSync(store.ROOT).mode & 0o077, 0);
+  fs.rmSync(dist, { recursive: true, force: true });
+});
+
+test('the app page runs no script but its own: its files, and its inline scripts by their hashes', async () => {
+  const crypto = await import('node:crypto');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'bateson-dist-'));
+  const inline = 'document.documentElement.dataset.theme = "dark";';
+  fs.writeFileSync(path.join(dist, 'index.html'), `<!doctype html><head><script>${inline}</script><script type="module" src="/assets/x.js"></script></head>`);
+  const { app } = createApp({ dist });
+  const policy = (await app.request('/anything', HOST)).headers.get('content-security-policy') || '';
+  const script = /script-src ([^;]*)/.exec(policy)?.[1] || '';
+  assert.match(script, /'self'/);
+  assert.ok(script.includes(`'sha256-${crypto.createHash('sha256').update(inline).digest('base64')}'`), script);
+  assert.doesNotMatch(script, /unsafe-inline|unsafe-eval|\*/);
+  for (const d of ["object-src 'none'", "base-uri 'none'", "form-action 'none'", "connect-src 'self'", "frame-ancestors 'self'"]) assert.ok(policy.includes(d), d);
   fs.rmSync(dist, { recursive: true, force: true });
 });
 
@@ -179,6 +185,19 @@ test('the service worker and its waiting page are served as themselves and never
   }
 });
 
+test('while a build has taken the page away, a load is asked again shortly instead of a bare server error', async () => {
+  const dist = fs.mkdtempSync(path.join(TMP, 'dist-'));
+  const { app } = createApp({ dist });
+  const res = await app.request('/', HOST);
+  assert.equal(res.status, 503);
+  assert.equal(res.headers.get('retry-after'), '1');
+  assert.match(await res.text(), /http-equiv="refresh"/);
+  fs.writeFileSync(path.join(dist, 'index.html'), '<!doctype html><p>app');
+  const back = await app.request('/', HOST);
+  assert.equal(back.status, 200);
+  assert.equal(await back.text(), '<!doctype html><p>app');
+});
+
 // ---- What the server watches and keeps. A waiting agent touches its waiter.json every few seconds; that used to
 // have every page read the whole queue again each time.
 
@@ -203,6 +222,20 @@ test('a waiter coming and going, and a decision, reach the pages; its heartbeat 
     assert.equal(await settled(), 1, 'a decision');
     store.clearWaiter(item);
     assert.equal(await settled(), 1, 'the waiter goes');
+  } finally { watch.close(); }
+});
+
+test('a stream of changes reaches the pages while it goes on, not only once it stops', async () => {
+  const root = fs.mkdtempSync(path.join(TMP, 'stream-'));
+  const told: number[] = [];
+  const start = Date.now();
+  const watch = watchQueue(root, () => told.push(Date.now() - start), { settle: 40, most: 200 });
+  try {
+    // A change every 20 ms for most of a second: never 40 ms quiet.
+    for (let i = 0; i < 40; i++) { fs.writeFileSync(path.join(root, `f${i}.json`), '{}'); await quiet(20); }
+    await quiet(300);
+    assert.ok(told.length >= 3, `told ${told.length} times: ${told}`);
+    assert.ok(told[0] < 500, `first told after ${told[0]} ms`);
   } finally { watch.close(); }
 });
 

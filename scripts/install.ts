@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import { SETTINGS, writeHooks, stableNode, commandPath, quoted } from '../lib/claude-settings.ts';
 import { AGENTS } from '../lib/agent.ts';
 import { WSL } from '../lib/update.ts';
+import { windowProfile } from '../lib/window.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOME = os.homedir();
@@ -306,6 +307,16 @@ if (WIN) {
     execFileSync('launchctl', ['kickstart', '-k', `gui/${process.getuid?.() ?? ''}/com.bateson.server`], { stdio: 'ignore' });
     log('restarted the server, so it runs this version');
   } catch { /* not loaded: it starts at the next login */ }
+}
+
+// The browser profile bateson's window ran on (lib/window.ts): made by using bateson, not by the install, but none
+// of it is yours, and it is a browser's worth of files. A window still open holds some of them.
+if (uninstall && WIN && fs.existsSync(windowProfile())) {
+  try {
+    fs.rmSync(windowProfile(), { recursive: true, force: true, maxRetries: 3 });
+    try { fs.rmdirSync(path.dirname(windowProfile())); } catch { /* something else of bateson's is there */ }
+    log(`removed bateson's browser profile (${windowProfile()})`);
+  } catch { log(`could not remove bateson's browser profile while its window is open: close it, then delete ${windowProfile()}`); }
 }
 
 if (uninstall) fs.rmSync(MANIFEST, { force: true });

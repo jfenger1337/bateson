@@ -25,11 +25,6 @@ type DecideBody = { n?: unknown; at?: unknown };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(HERE, '..', 'web', 'dist');
-/** web/public/waiting.html from the source, not the build: it is there while the build is not. */
-const WAITING = () => {
-  try { return fs.readFileSync(path.join(HERE, '..', 'web', 'public', 'waiting.html'), 'utf8'); }
-  catch { return '<!doctype html><meta charset="UTF-8"><title>bateson</title><p>bateson is being rebuilt. Reload in a moment.</p>'; }
-};
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 const PAGE_SEEN_MS = 20_000;
 const TICKET_MS = 30_000;
@@ -264,6 +259,9 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
     app.use('/assets/*', async (c, next) => { await next(); c.header('cache-control', 'public, max-age=31536000, immutable'); });
     const root = path.relative(process.cwd(), dist) || '.';
     app.use('/assets/*', serveStatic({ root }));
+    // The fonts never change from one build to the next, but their names carry no hash: kept a week, so a load of
+    // the page does not ask the server about each of them again before its text can show.
+    app.use('/fonts/*', async (c, next) => { await next(); if (c.res.ok) c.header('cache-control', 'public, max-age=604800'); });
     app.use('/fonts/*', serveStatic({ root }));
     // What makes the page installable as an app: the manifest and its icons (web/public).
     app.use('/icons/*', serveStatic({ root }));
@@ -277,15 +275,23 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
     // The page it, and the Mac app, show while this server is down (web/public/waiting.html).
     app.use('/waiting.html', async (c, next) => { await next(); c.header('cache-control', 'no-cache'); });
     app.get('/waiting.html', serveStatic({ root }));
+    // The frame a component example runs in (web/public/example.html, Interview.tsx Example): a page of its own, so
+    // the agent's markup and scripts there are not held to the app's policy below, which a srcdoc frame inherits.
+    app.get('/example.html', serveStatic({ root }));
     app.get('*', (c) => {
       c.header('cache-control', 'no-store');
+      // A build (npm run build, which an update runs while this server is still up) empties the folder before it
+      // writes the new page, so for a moment there is none. A load then, the reload a new build asks for or one of
+      // yours, was answered with a bare "Internal Server Error" that stayed on screen: it is asked again shortly.
       let html: string;
-      try { html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8'); }
-      // Being built (an update, or npm run build): the page that waits, which comes back here by itself once it is.
-      catch { return c.html(WAITING(), 503); }
+      try { html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8'); } catch {
+        c.header('retry-after', '1');
+        return c.html(BUILDING, 503);
+      }
       // Asked with the key (the Mac app's window, once it has seen this is bateson's server): the page is given its
       // token in itself, and keeps it (index.html). A browser never sends a header like that by itself.
       const bearer = /^Bearer (.+)$/.exec(c.req.header('authorization') || '')?.[1];
+      c.header('content-security-policy', pagePolicy(html));
       return c.html(sameKey(bearer, key) ? html.replace('<head>', `<head><meta name="bateson-token" content="${pageToken(key)}">`) : html);
     });
   }
@@ -300,6 +306,35 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
   };
 }
 
+/** The page while a build has taken the real one away (see the UI's '*' route): it loads the address again in a second. */
+const BUILDING = '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="1"><title>bateson</title>'
+  + '<p style="font: 15px system-ui, sans-serif; color: #666; margin: 2em">bateson is being updated. This page comes back by itself in a moment.</p>';
+
+// Where an agent's pictures, recordings and live previews may come from besides bateson itself: this machine only.
+// (CSP cannot name [::1].)
+const THIS_MACHINE = 'http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:*';
+
+/**
+ * The app page's content security policy: a second wall behind the markdown sanitizer (web/src/Markdown.tsx). No
+ * script runs but bateson's own files and the page's own inline scripts, each by its hash, so markup that got past
+ * the sanitizer still runs nothing; nothing is loaded from or sent to the network; no form posts anywhere.
+ */
+export function pagePolicy(html: string) {
+  const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);
+  return [
+    "default-src 'self'",
+    `script-src 'self' ${hashes.join(' ')}`.trim(),
+    // Inline styles stay: React and the toasts set them. The sanitizer takes them out of an agent's markdown.
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: ${THIS_MACHINE}`,
+    `media-src 'self' data: blob: ${THIS_MACHINE}`,
+    `frame-src 'self' ${THIS_MACHINE}`,
+    "connect-src 'self'", "font-src 'self'", "worker-src 'self'", "manifest-src 'self'",
+    "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'",
+  ].join('; ');
+}
+
 // Files in the queue's folder that no page shows: the logs and the server's own marks, the last colour given, a session's working-tree
 // record (lib/worktree.ts), and a file still being written (it is renamed into place, and that is seen).
 const UNSHOWN = /^(server\.(log|pid|stop|error)|hooks\.log(\.old)?|hue\.json|key)$/;
@@ -309,15 +344,26 @@ const UNSHOWN_UNDER = /^cache([\\/]|$)/;
 
 /**
  * Watch the queue's folder. Every change is told to the store, which drops what it kept of a done item that
- * changed (store.keepDone); one the pages may show calls `changed`, once things have been quiet for `settle` ms.
+ * changed (store.keepDone); one the pages may show calls `changed`, once things have been quiet for `settle` ms, and
+ * never more than `most` ms after the first change, however long the changes go on.
  * A waiting agent touches its waiter.json every few seconds to say it is still there; only its coming and going
  * reaches the pages (one that stops touching it is caught by the pulse in start()). Before this, each touch had
  * every page read the whole queue again, every second for as long as an agent waited.
  */
-export function watchQueue(root: string, changed: () => void, { settle = 250 } = {}) {
+export function watchQueue(root: string, changed: () => void, { settle = 40, most = 250 } = {}) {
   const waiters = new Map<string, string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const soon = () => { clearTimeout(timer); timer = setTimeout(changed, settle); };
+  // A send writes its files within a few milliseconds of each other, each renamed into place whole: a short quiet is
+  // enough to tell the pages once for all of them. It was a quarter of a second, which every question that arrived
+  // waited out before an open page heard of it.
+  let first = 0;
+  const tell = () => { first = 0; changed(); };
+  const soon = () => {
+    const now = Date.now();
+    if (!first) first = now;
+    clearTimeout(timer);
+    timer = setTimeout(tell, Math.max(0, Math.min(settle, first + most - now)));
+  };
   const watcher = fs.watch(root, { recursive: true }, (_event, name) => {
     // A change the system could not name (its list of changes overflowed): anything may have changed.
     if (name == null) { store.forget(null); soon(); return; }
@@ -402,11 +448,10 @@ export async function start() {
   }, 15000);
   if (fs.existsSync(DIST)) {
     let reloadTimer: ReturnType<typeof setTimeout> | undefined;
-    // Not while an update builds: the build empties the folder first, and a page reloaded then finds no page to load.
-    // The server restarts when the update is done, and the page reloads as it reconnects. A build of your own is
-    // heard once its page is there.
-    const reload = () => { if (updater.read().state !== 'updating' && fs.existsSync(path.join(DIST, 'index.html'))) rebuilt(); };
-    fs.watch(DIST, () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(reload, 300); });
+    // Pages reload once the new page is there: a build that pauses partway (Windows checks each new file) is not
+    // done just because its folder went quiet for a moment.
+    const done = () => { if (fs.existsSync(path.join(DIST, 'index.html'))) rebuilt(); };
+    fs.watch(DIST, () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(done, 300); });
   }
   // On ::1 as well, where there is one. The page is opened as http://localhost, which Windows looks up as ::1
   // first: with nothing listening there, each new connection waited for that to fail before it tried 127.0.0.1.

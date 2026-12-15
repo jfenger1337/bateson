@@ -17,6 +17,8 @@ import { input, guard } from './_io.ts';
 const SEND = /bateson\b[^\n]*\b(send|draft|rearm)\b/;
 /** When to renew: this long into the wait (BATESON_REARM_AFTER, in seconds, for the tests), two minutes short of the timeout. */
 const RENEW_AFTER_MS = (Number(process.env.BATESON_REARM_AFTER) || REWAKE_TIMEOUT_S - 120) * 1000;
+/** How often the wait looks at its session and the item (BATESON_LOOK_EVERY, in seconds, for the tests): its default otherwise. */
+const LOOK_EVERY_MS = Number(process.env.BATESON_LOOK_EVERY) * 1000 || undefined;
 /** Renew only while the question is younger than this. */
 const RENEW_FOR_MS = 24 * 3600 * 1000;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -48,7 +50,7 @@ guard(async () => {
   };
 
   const res = await awaitDecision(id, {
-    n, pid: process.pid, by: `rewake:${hook.session_id}`, early: true, alive, until: Date.now() + RENEW_AFTER_MS,
+    n, pid: process.pid, by: `rewake:${hook.session_id}`, early: true, alive, until: Date.now() + RENEW_AFTER_MS, every: LOOK_EVERY_MS,
     to: { sessionId: hook.session_id, transcript: hook.transcript_path },
   });
   if (res.kind === 'timeout') {

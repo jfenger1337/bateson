@@ -27,6 +27,26 @@ export function RestartButton({ className = 'btn-pill', state, label = 'Restart'
   );
 }
 
+/**
+ * Update: installs the new version (lib/update.ts), the one dark button wherever it shows. The server's update.json
+ * then says 'updating', and the page follows it; until it does the button says it is starting.
+ */
+export function UpdateButton({ className = 'btn-primary sm', label = 'Update' }: { className?: string; label?: string }) {
+  const [phase, setPhase] = useState<'idle' | 'asking' | 'lost'>('idle');
+  const install = async () => {
+    setPhase('asking');
+    try {
+      const res = await api('/api/update', { method: 'POST', headers: { 'content-type': 'application/json' } });
+      setPhase(res.ok ? 'idle' : 'lost');
+    } catch { setPhase('lost'); }
+  };
+  return (
+    <button type="button" className={className} disabled={phase === 'asking'} onClick={install}>
+      {phase === 'asking' ? 'Starting…' : phase === 'lost' ? 'Try again' : label}
+    </button>
+  );
+}
+
 export function UpdatePanel({ update }: { update: UpdateView }) {
   const [asking, setAsking] = useState<'check' | 'install' | null>(null);
   const [lost, setLost] = useState(false);
@@ -59,7 +79,7 @@ export function UpdatePanel({ update }: { update: UpdateView }) {
     case 'available':
       title = n === 1 ? 'A new version is ready, with one change' : `A new version is ready, with ${n} changes`;
       hint = 'bateson restarts by itself afterwards. Agents waiting on you keep waiting.';
-      action = <button type="button" className="btn-pill" disabled={!!asking} onClick={install}>Update</button>;
+      action = <button type="button" className="btn-primary sm" disabled={!!asking} onClick={install}>{asking === 'install' ? 'Starting…' : 'Update'}</button>;
       break;
     case 'updating':
       title = 'Updating';
@@ -74,12 +94,12 @@ export function UpdatePanel({ update }: { update: UpdateView }) {
     case 'failed':
       title = 'The update did not go through';
       hint = u.reason || '';
-      action = <button type="button" className="btn-pill" disabled={!!asking} onClick={install}>Try again</button>;
+      action = <button type="button" className="btn-primary sm" disabled={!!asking} onClick={install}>{asking === 'install' ? 'Starting…' : 'Try again'}</button>;
       break;
     case 'restart':
       title = 'Updated: restart to finish';
       hint = u.reason || '';
-      action = <RestartButton state={u.state} />;
+      action = <RestartButton className="btn-primary sm" state={u.state} />;
       break;
     default:
       title = 'bateson is up to date';
