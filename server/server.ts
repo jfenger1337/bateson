@@ -274,7 +274,14 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
     app.get('/waiting.html', serveStatic({ root }));
     app.get('*', (c) => {
       c.header('cache-control', 'no-store');
-      const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+      // A build (npm run build, which an update runs while this server is still up) empties the folder before it
+      // writes the new page, so for a moment there is none. A load then, the reload a new build asks for or one of
+      // yours, was answered with a bare "Internal Server Error" that stayed on screen: it is asked again shortly.
+      let html: string;
+      try { html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8'); } catch {
+        c.header('retry-after', '1');
+        return c.html(BUILDING, 503);
+      }
       // Asked with the key (the Mac app's window, once it has seen this is bateson's server): the page is given its
       // token in itself, and keeps it (index.html). A browser never sends a header like that by itself.
       const bearer = /^Bearer (.+)$/.exec(c.req.header('authorization') || '')?.[1];
@@ -291,6 +298,10 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
     rebuilt: () => { for (const fn of reloaders) fn(); },
   };
 }
+
+/** The page while a build has taken the real one away (see the UI's '*' route): it loads the address again in a second. */
+const BUILDING = '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="1"><title>bateson</title>'
+  + '<p style="font: 15px system-ui, sans-serif; color: #666; margin: 2em">bateson is being updated. This page comes back by itself in a moment.</p>';
 
 // Files in the queue's folder that no page shows: the logs and the server's own marks, the last colour given, a session's working-tree
 // record (lib/worktree.ts), and a file still being written (it is renamed into place, and that is seen).
@@ -394,7 +405,10 @@ export async function start() {
   }, 15000);
   if (fs.existsSync(DIST)) {
     let reloadTimer: ReturnType<typeof setTimeout> | undefined;
-    fs.watch(DIST, () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(rebuilt, 300); });
+    // Pages reload once the new page is there: a build that pauses partway (Windows checks each new file) is not
+    // done just because its folder went quiet for a moment.
+    const done = () => { if (fs.existsSync(path.join(DIST, 'index.html'))) rebuilt(); };
+    fs.watch(DIST, () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(done, 300); });
   }
   // On ::1 as well, where there is one. The page is opened as http://localhost, which Windows looks up as ::1
   // first: with nothing listening there, each new connection waited for that to fail before it tried 127.0.0.1.

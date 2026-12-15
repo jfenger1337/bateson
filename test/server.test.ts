@@ -167,6 +167,19 @@ test('the service worker and its waiting page are served as themselves and never
   }
 });
 
+test('while a build has taken the page away, a load is asked again shortly instead of a bare server error', async () => {
+  const dist = fs.mkdtempSync(path.join(TMP, 'dist-'));
+  const { app } = createApp({ dist });
+  const res = await app.request('/', HOST);
+  assert.equal(res.status, 503);
+  assert.equal(res.headers.get('retry-after'), '1');
+  assert.match(await res.text(), /http-equiv="refresh"/);
+  fs.writeFileSync(path.join(dist, 'index.html'), '<!doctype html><p>app');
+  const back = await app.request('/', HOST);
+  assert.equal(back.status, 200);
+  assert.equal(await back.text(), '<!doctype html><p>app');
+});
+
 // ---- What the server watches and keeps. A waiting agent touches its waiter.json every few seconds; that used to
 // have every page read the whole queue again each time.
 
