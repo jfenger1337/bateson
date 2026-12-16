@@ -9,7 +9,7 @@ import { isTyping, Reach } from './App';
 import { keyOf } from './lib/keys';
 import { anchorFrom, clip, rangeAt } from './lib/anchors';
 import { stateLabel, stateOf } from './lib/asked';
-import { easeNote, reduced } from '@/lib/motion';
+import { dur, ease, easeNote, reduced } from '@/lib/motion';
 
 // Comment on the work. Select any passage and comment on it; on code the comment also records the file and line.
 // On writing, pointing at a bullet or paragraph puts a mark beside it that comments on the whole of it. Each note
@@ -280,7 +280,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   const easeRoom = useCallback((el: HTMLElement, from: number, to: number) => {
     easing.current.get(el)?.cancel();
     if (still.current || reduced() || !el.animate || Math.abs(from - to) < 2) return;
-    easing.current.set(el, el.animate([{ marginBottom: `${from}px` }, { marginBottom: `${to}px` }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' })); // --dur-settle, --ease-out
+    easing.current.set(el, el.animate([{ marginBottom: `${from}px` }, { marginBottom: `${to}px` }], { duration: dur('--dur-settle', 200), easing: ease('--ease-out', 'ease-out') }));
   }, []);
   const release = useCallback((keep?: Map<HTMLElement, unknown>) => {
     for (const [el, m] of made.current) {

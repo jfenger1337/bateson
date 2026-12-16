@@ -15,6 +15,11 @@ function paint() {
 
 export const reduced = () => document.documentElement.dataset.motion === 'reduced';
 
+/** A motion token from base.css (--ease-out, --dur-settle), for what the code moves itself: it moves as the CSS does. */
+const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+export const dur = (name: string, fallback: number) => parseFloat(token(name)) || fallback;
+export const ease = (name: string, fallback: string) => token(name) || fallback;
+
 export function setMotion(next: Motion | undefined) {
   pref = next === 'full' || next === 'reduced' ? next : 'system';
   try { localStorage.setItem(KEY, pref); } catch { /* private window: the system's motion until the config loads */ }
@@ -48,8 +53,8 @@ let running = 0;
 /** The spring a keyboard pick lands with (--ease-spring), for what the code moves itself. */
 export function press(el: Element | null | undefined) {
   if (!el || reduced() || !el.animate) return;
-  const ease = getComputedStyle(document.documentElement).getPropertyValue('--ease-spring').trim() || 'ease-out';
-  try { el.animate([{ scale: 0.985 }, { scale: 1 }], { duration: 320, easing: ease }); } catch { /* an easing this browser does not know: no press */ }
+  const easing = ease('--ease-spring', 'ease-out');
+  try { el.animate([{ scale: 0.985 }, { scale: 1 }], { duration: dur('--dur-spring', 320), easing }); } catch { /* an easing this browser does not know: no press */ }
 }
 
 /**
@@ -70,7 +75,7 @@ export function easeHeight(el: HTMLElement | null, foot?: string) {
     const from = h;
     h = nh;
     if (nw !== w || Math.abs(nh - from) < 2 || reduced()) { w = nw; return; }
-    const how = { duration: 160, easing: 'cubic-bezier(.2, .8, .2, 1)' }; // --dur-base, --ease-out
+    const how = { duration: dur('--dur-base', 160), easing: ease('--ease-out', 'ease-out') };
     run = el.animate([{ height: `${from}px` }, { height: `${nh}px` }], how);
     if (foot) el.querySelector(foot)?.animate([{ translate: `0 ${from - nh}px` }, { translate: '0 0' }], how);
     const end = () => { run = null; };
