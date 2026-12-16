@@ -7,6 +7,7 @@ import { Pixel } from './Pixel';
 import { setTheme } from '@/lib/theme';
 import { setMotion } from '@/lib/motion';
 import { MAC } from './lib/keys';
+import { askPermission, permission } from '@/lib/notify';
 import { UpdatePanel } from './Update';
 import type { Config, UpdateView } from '@lib/types';
 
@@ -43,6 +44,8 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
   useEffect(() => { if (theme) setC((x) => (x && x.theme !== theme ? { ...x, theme } : x)); }, [theme]);
   const [hooks, setHooks] = useState<Hooks>({ state: 'ok' });
   const [errors, setErrors] = useState<{ count: number; last: string | null }>({ count: 0, last: null });
+  // Whether the browser lets bateson notify: it asks once, from the button below.
+  const [allowed, setAllowed] = useState(permission);
 
   useEffect(() => { api('/api/config').then((r) => r.json()).then(setC).catch(() => {}); }, []);
   useEffect(() => {
@@ -153,8 +156,8 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
       <Row title="Motion" hint="System follows your computer’s reduce motion.">
         <Seg value={c.motion} onChange={(v) => save({ motion: v })} options={[['system', 'System'], ['full', 'Full'], ['reduced', 'Reduced']]} />
       </Row>
-      {/* The sound, the hotkey and notifications come from the Mac app. Elsewhere bateson is this page in a browser. */}
-      {MAC && <Row title="Notification sound">
+      {/* The hotkey comes from the Mac app. Elsewhere bateson is this page in a browser, which notifies itself (lib/notify.ts). */}
+      {(MAC || allowed !== 'unsupported') && <Row title="Notification sound">
         <Switch on={c.sound} onChange={(v) => save({ sound: v })} />
       </Row>}
       {MAC && <Row title="Hotkey" hint="Shows and hides bateson.">
@@ -167,6 +170,11 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
       <h2 className="set-group">Agents</h2>
       {MAC && <Row title="When a session is waiting on you">
         <Seg value={c.blocked} onChange={(v) => save({ blocked: v })} options={[['notify', 'Notify me'], ['notify-forward', 'Notify and open bateson'], ['none', 'Nothing']]} />
+      </Row>}
+      {/* A page cannot bring its window forward, so here it is notify or nothing. */}
+      {!MAC && <Row title="When a session is waiting on you" hint={c.blocked === 'none' ? undefined : NOTIFY_HINT[allowed]}>
+        <Seg value={c.blocked === 'none' ? 'none' : 'notify'} onChange={(v) => save({ blocked: v })} options={[['notify', 'Notify me'], ['none', 'Nothing']]} />
+        {c.blocked !== 'none' && allowed === 'default' && <button type="button" className="btn-pill" onClick={() => askPermission().then(setAllowed)}>Allow notifications</button>}
       </Row>}
       <div className="set-row set-send">
         <div className="set-text">
@@ -201,6 +209,14 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
     </article>
   );
 }
+
+/** What the browser allows, said under the choice. */
+const NOTIFY_HINT: Record<ReturnType<typeof permission>, string> = {
+  granted: 'A notification, and the count on bateson’s taskbar button once it is installed as an app.',
+  default: 'Your browser asks first.',
+  denied: 'Your browser blocks them for bateson. Allow them in its site settings: the icon at the left of the address, or the app’s menu.',
+  unsupported: 'This browser cannot notify.',
+};
 
 const REVEAL = MAC ? 'Show in Finder' : /Win/.test(navigator.platform || navigator.userAgent) ? 'Show in Explorer' : 'Open its folder';
 

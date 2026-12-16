@@ -49,6 +49,8 @@
 .bar-sentence .bar-undo { font-weight: 600; color: var(--ink); }
 /* How many more are waiting: there when you look for it, landing with a rise when it changes. */
 .bar-count { font-variant-numeric: tabular-nums; animation: bt-rise var(--dur-settle) var(--ease-out); }
+/* A new version ready, or installed and waiting for a restart: a link with the gift the empty page shows it with. */
+.bar-update { animation: bt-rise var(--dur-settle) var(--ease-out); }
 .bar-key { margin-left: calc(-1 * var(--space-2)); padding: 1px var(--space-4); border-radius: var(--radius-sm); background: var(--hover); font-size: var(--text-micro); color: var(--muted); }
 
 /* Room under the work for the decision bar and a gap, no more: extra room makes a page that fits scroll anyway. */
