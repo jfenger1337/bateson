@@ -1,6 +1,6 @@
 # 005: Ease a reply card opening and folding on a narrow window
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 6067ae6
 - **Severity**: LOW
 - **Category**: Missed opportunity

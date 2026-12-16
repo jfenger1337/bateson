@@ -9,7 +9,7 @@ import { isTyping, Reach } from './App';
 import { keyOf } from './lib/keys';
 import { anchorFrom, clip, rangeAt } from './lib/anchors';
 import { stateLabel, stateOf } from './lib/asked';
-import { dur, ease, easeNote, reduced } from '@/lib/motion';
+import { dur, ease, easeHeight, easeNote, reduced } from '@/lib/motion';
 
 // Comment on the work. Select any passage and comment on it; on code the comment also records the file and line.
 // On writing, pointing at a bullet or paragraph puts a mark beside it that comments on the whole of it. Each note
@@ -419,11 +419,15 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     const card = notesRef.current?.querySelector<HTMLElement>(`[data-slot="${key}"]`);
     if (!card) return;
     unfold(key);
-    // Measured once it has opened and the room under its passage has grown to fit it.
+    // Measured once it has opened (it eases to its height) and the room under its passage has grown to fit it.
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      const r = card.getBoundingClientRect();
-      glide(r.top, r.bottom);
-      flash(key);
+      // Only its height's easing (easeHeight), not the CSS ones: a flash still running would hold the glide for 1.4s.
+      const easing = card.getAnimations().filter((a) => !('animationName' in a) && !('transitionProperty' in a));
+      Promise.all(easing.map((a) => a.finished.catch(() => {}))).then(() => requestAnimationFrame(() => {
+        const r = card.getBoundingClientRect();
+        glide(r.top, r.bottom);
+        flash(key);
+      }));
     }));
   };
   const toPassage = (key: string) => {
@@ -532,6 +536,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
               <div
                 key={c.id ?? k}
                 data-slot={key}
+                ref={easeHeight}
                 className={`note-card asked-card is-${st}${folded ? ' folded' : ''}${hot === key ? ' hot' : ''}${pulse === key ? ' flash' : ''}`}
                 aria-label={`Your ${fromFindings ? 'finding' : 'comment'} ${num} on version ${prev!.n}: ${label}`}
                 aria-expanded={narrow ? !folded : undefined}

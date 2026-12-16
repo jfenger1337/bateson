@@ -556,7 +556,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 
 /* ---- A revision: your comments on the version before, each beside the change it made: what you said, what it
    said before, and the agent's answer. Pointing at one lights the other. */
-.asked-card { background: var(--linen); border-color: transparent; cursor: pointer; }
+.asked-card { background: var(--linen); border-color: transparent; cursor: pointer; overflow: hidden; } /* clips its words while it eases open */
 .asked-card.hot { border-color: rgba(141, 165, 131, 0.8); }
 .asked-card.flash { animation: asked-flash 1.4s var(--ease-out); }
 @keyframes asked-flash { 0%, 50% { border-color: var(--border-strong); box-shadow: var(--shadow-card); } }
