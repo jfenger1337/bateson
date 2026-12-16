@@ -117,7 +117,7 @@
   --dur-swap: 220ms;     /* the next item, the next question: what you asked for by deciding */
   --dur-spring: 320ms;   /* a pick landing, with --ease-spring */
   --dur-arrive: 450ms;   /* what arrives unasked: the empty page, an agent appearing */
-  --ease-out: cubic-bezier(.2, .8, .2, 1);   /* entering and moving */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);   /* entering and moving */
   /* A spring that goes a hair past (4 in 100) and comes back: for the small things your own pick moves. */
   --ease-spring: linear(0, 0.107, 0.329, 0.563, 0.759, 0.899, 0.985, 1.029, 1.045, 1.044, 1.035, 1.024, 1.014, 1.007, 1.002, 0.999, 0.998, 0.998, 0.998, 0.999, 1);
 }
