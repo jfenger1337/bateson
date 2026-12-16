@@ -18,6 +18,10 @@ export function Empty({ agents, writing, amas, update, onUpdate }: Pick<State, '
   const [again] = useState(arrived);
   useEffect(() => { arrived = true; }, []);
   useEffect(() => { for (const a of amas) seen.add(a.id); }, [amas]);
+  // Once it has thought, the mark goes back to rest as it is, without playing its entrance again.
+  const thinking = writing.length > 0;
+  const [thought, setThought] = useState(thinking);
+  useEffect(() => { if (thinking) setThought(true); }, [thinking]);
 
   const writingBySession = new Map(writing.filter((w) => w.sessionId).map((w) => [w.sessionId!, w]));
   // Each agent goes by its session's title; the repository is said only when they are not all in the same one.
@@ -26,8 +30,11 @@ export function Empty({ agents, writing, amas, update, onUpdate }: Pick<State, '
 
   return (
     <div className={`calm${again ? ' again' : ''}`}>
-      {/* bateson's mark settling: both open rings fill in until all three are dots, nothing left pending. */}
-      <div className="calm-mark" role="img" aria-label="Nothing waiting on you"><Pixel name="settle" scale={2} still={again} /></div>
+      {/* bateson's mark settling: both open rings fill in until all three are dots, nothing left pending. While an
+          agent writes your next round, the settled mark thinks: its small dots take turns to empty and fill. */}
+      <div className="calm-mark" role="img" aria-label="Nothing waiting on you">
+        {thinking ? <Pixel name="think" scale={2} /> : <Pixel name="settle" scale={2} still={again || thought} />}
+      </div>
       {/* Said in full here, where nothing waits on you. Beside a question it is only a quiet link in the bar (App.tsx). */}
       {update?.state === 'available' && (
         <div className="calm-update ready">
