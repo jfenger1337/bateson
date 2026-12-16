@@ -1,6 +1,6 @@
 # 004: Read motion tokens in JS, then strengthen --ease-out
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 6067ae6
 - **Severity**: LOW
 - **Category**: Cohesion & tokens / Easing
