@@ -12,10 +12,11 @@ import { Loading } from './Loading';
 import { Spinner } from '@/components/ui/spinner';
 import { Toaster, toast } from 'sonner';
 import { Settings as Gear, Keyboard } from 'lucide-react';
-import { MOD, MOD_KEY, modHeld } from './lib/keys';
+import { MAC, MOD, MOD_KEY, modHeld } from './lib/keys';
 import { setTheme } from '@/lib/theme';
 import { setMotion, swap } from '@/lib/motion';
 import { forgetKept } from '@/lib/kept';
+import * as notify from '@/lib/notify';
 import { Logo } from './Logo';
 import { Pixel } from './Pixel';
 import { RestartButton } from './Update';
@@ -112,6 +113,8 @@ export function App() {
       for (const c of s.cancelled || []) forgetKept(c.id);
       lastText.current = text;
       shownRef.current = lastShown.current = s.current?.id;
+      // Where there is no Mac app to say a session is waiting on you, the page says it (lib/notify.ts).
+      if (!MAC) notify.update(s.queue, s.config);
       const put = () => setState((prev) => (prev?.current && s.current && JSON.stringify(prev.current) === JSON.stringify(s.current) ? { ...s, current: prev.current } : s));
       // Another thing in front (the next item, a new version of this one, the empty page): the old leaves as it
       // arrives. Behind settings nothing on screen changes, and the first answer has nothing to leave.
