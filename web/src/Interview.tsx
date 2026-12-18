@@ -609,10 +609,10 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
               >
                 <span className="opt-ring"><Ring kind={chosen ? (d.touched ? 'dot' : 'dashed') : 'open'} size={20} letter={LETTERS[oi]?.toUpperCase()} /></span>
                 <span className="opt-text">
+                  {q.recommended === oi && <span className="opt-rec">Recommended</span>}
                   <span className="opt-label">
                     <span className="opt-name">
                       <span>{o.label}</span>
-                      {q.recommended === oi && <span className="opt-rec">Recommended</span>}
                       {sound.on === `${q.id}:${oi}` && <Volume2 className="opt-sounding" size={15} aria-label="Playing" />}
                     </span>
                   </span>
@@ -771,10 +771,10 @@ function Unanswered({ q, replied }: { q: Question; replied: React.ReactNode }) {
           <div key={oi} className="opt">
             <span className="opt-ring"><Ring kind="open" size={20} letter={LETTERS[oi]?.toUpperCase()} /></span>
             <span className="opt-text">
+              {q.recommended === oi && <span className="opt-rec">Recommended</span>}
               <span className="opt-label">
                 <span className="opt-name">
                   <span>{o.label}</span>
-                  {q.recommended === oi && <span className="opt-rec">Recommended</span>}
                 </span>
               </span>
               {o.description && <span className="opt-desc">{o.description}</span>}

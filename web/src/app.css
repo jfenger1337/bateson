@@ -164,15 +164,25 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .opt-rec { display: inline-block; padding: 1px var(--space-8); border-radius: var(--radius-full); background: var(--highlight); font-size: var(--text-label); font-weight: 500; color: var(--ink); vertical-align: 1px; }
 .opt-desc { font-size: var(--text-meta); line-height: 1.5; color: var(--muted); }
 .opt.chosen .opt-desc { color: var(--text-2); }
-/* An interview is set in one reading size (--iv-text) under its title: the question's words, each
-   choice and what it costs, and the reason under the recommended one. What separates them is weight, not size. */
-.interview { --iv-text: 16px; --iv-leading: 1.55; }
+/* An interview sets its choices a size over the question's words (--iv-opt over --iv-text): the words are what
+   the agent read, the choices are what you act on, so the eye goes to them first. The reason under the
+   recommended one stays in the words' size, a step under the choice it explains. */
+.interview { --iv-text: 16px; --iv-opt: 17px; --iv-leading: 1.55; }
 .interview .iv-text .prose, .interview .opt-label, .interview .opt-desc, .interview .own-field { font-size: var(--iv-text); line-height: var(--iv-leading); }
-/* The question and the reason under the recommendation are ink. A choice's description is the warm grey a step
-   below (--text-2), so the names read down the list at a glance and what each costs is there under them. Hints
-   (Write your own, a label) are greyer still. The reading text is a notch over regular (450), because regular
-   looks thin under antialiased smoothing on a bright ground, so a choice's name is semibold to stay clear of it. */
-.interview .iv-text .prose { font-weight: 450; color: var(--ink); }
+.interview .opt-label, .interview .opt-desc, .interview .own-field { font-size: var(--iv-opt); }
+/* A choice's name is ink and semibold. The question's words, a choice's description and the reason under the
+   recommendation are the warm grey a step below (--text-2): the names read down the list at a glance, and
+   the words around them stay legible without competing. Hints (Write your own, a label) are greyer still. The
+   reading text is a notch over regular (450), because regular looks thin under antialiased smoothing on a
+   bright ground, so a choice's name is semibold to stay clear of it. */
+.interview .iv-text .prose { font-weight: 450; color: var(--text-2); }
+.interview .opt-why .prose { color: var(--text-2); }
+/* The rings and their letters are a step darker than elsewhere: they are how you tell the choices apart. */
+.interview .opt-ring { color: var(--text-2); }
+.interview .ring-letter { fill: var(--text-2); font-size: 11px; }
+.interview .opt-text { gap: var(--space-4); }
+/* Recommended sits on its own line above the choice's name, so it is the first thing you read in that choice. */
+.interview .opt-text > .opt-rec { align-self: flex-start; }
 .interview .opt-desc, .interview .opt.chosen .opt-desc { font-weight: 450; color: var(--text-2); }
 .interview .opt-label { font-weight: 600; }
 .interview .opt-label.muted { font-weight: 450; }
@@ -221,9 +231,10 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-round + .iv-round { margin-left: var(--space-6); }
 .iv-round .iv-step { color: inherit; }
 .iv-round .iv-step.here { color: var(--ink); }
-.iv-count { margin-left: var(--space-8); font-size: var(--text-meta); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.iv-count { margin-left: var(--space-8); font-size: var(--text-body); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The page wears its item's colour in its accents: the Recommended tag. The words and the buttons stay ink. */
-.interview .opt-rec { background: rgba(var(--hue-rgb), 0.22); color: var(--hue-ink); }
+.interview .opt-rec { background: rgba(var(--hue-rgb), 0.22); color: var(--hue-ink); font-size: var(--text-meta); }
+.interview .iv-name { font-size: var(--text-body); }
 .iv-step.past { cursor: default; }
 .iv-step { transition: color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
 .interview .note { margin-bottom: var(--space-24); }
@@ -233,7 +244,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 @supports (view-transition-name: none) { .iv-q { animation: none; } }
 @keyframes qr-in-fwd { from { opacity: 0; transform: translateX(8px); } }
 @keyframes qr-in-back { from { opacity: 0; transform: translateX(-8px); } }
-.iv-title { font-family: var(--serif); font-size: 28px; font-weight: 400; line-height: 1.25; letter-spacing: -0.012em; color: var(--ink); }
+.iv-title { font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.25; letter-spacing: -0.012em; color: var(--ink); }
 .interview .q-body { margin: var(--space-12) 0 0; }
 /* Your comments on the question's words sit under them, in the reading measure, before the choices. They are the
    review's note cards (Review.tsx), here in the flow of the page rather than laid over it. */
@@ -269,11 +280,11 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .interview .opt-why { font-size: var(--iv-text); }
 .interview .q-body > * + * { margin-top: 1em; }
 .interview .q-body li + li { margin-top: 0.5em; }
-.interview .options { margin: 0 0 0 -13px; }
+.interview .options { margin: 0 0 0 -13px; gap: var(--space-6); }
 /* A question is one page in reading order: the title, the words, the recommendation, the choices. A long one
    scrolls as a whole, and only the decision bar stays put. A choice picked by key scrolls into view clear of
    the two bars. */
-.asks .options { padding-top: var(--space-24); }
+.asks .options { padding-top: var(--space-40); }
 .asks .opt { scroll-margin: calc(var(--bar-h) + var(--space-16)) 0 calc(var(--decide-h, 60px) + var(--space-24)); }
 /* Beside a preview the question has a pane of its own: its words scroll there, fading where they meet the
    choices, which sit at the foot of the pane. */
