@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" shape-rendering="crispEdges">
-<!-- bateson's mark in pixels on the highlighter, for the README: mac/AppIcon.svg's 24-pixel grid without the
-     macOS padding and shadow. -->
-<path d="M3 0h18v1h-18zM1 1h22v2h-22zM0 3h24v18h-24zM1 21h22v2h-22zM3 23h18v1h-18z" fill="#F3E4AE"/>
-<path d="M4 8h3v1h-3zM10 8h3v1h-3zM3 9h1v3h-1zM7 9h1v3h-1zM9 9h1v3h-1zM13 9h1v3h-1zM16 11h4v1h-4zM4 12h3v1h-3zM10 12h3v1h-3zM15 12h6v4h-6zM16 16h4v1h-4z" fill="#1E2126"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="78" height="78" viewBox="0 0 13 13" shape-rendering="crispEdges">
+<!-- bateson's mark in pixels, ink on paper, for the README: the favicon's drawing on its 13-cell grid, with a thin
+     edge so the paper holds on GitHub's white. The app's icon is the same mark on ink (mac/AppIcon.svg). -->
+<path d="M1 0H12V1H13V12H12V13H1V12H0V1H1Z" fill="#F6F5F2"/>
+<path d="M1.04 0.04H11.96V1.04H12.96V11.96H11.96V12.96H1.04V11.96H0.04V1.04H1.04Z" fill="none" stroke="#CFCBC3" stroke-width="0.08"/>
+<g transform="translate(1 4)"><path d="M0 0h3v1h-3zM4 0h3v1h-3zM0 1h1v1h-1zM2 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM0 2h3v1h-3zM4 2h3v1h-3zM8 2h3v1h-3zM8 3h3v1h-3zM8 4h3v1h-3z" fill="#1E2126"/></g>
 </svg>

@@ -15,14 +15,18 @@ cp Notify.wav "$APP/Contents/Resources/Notify.wav"
 # the font it uses and the font's licence. lib/update.ts rebuilds the app when they change (MAC_APP_FILES there).
 cp ../web/public/waiting.html ../web/public/fonts/schibstedgrotesk-normal.woff2 ../web/public/fonts/LICENSE-SchibstedGrotesk.txt "$APP/Contents/Resources/"
 
-# The icon: Bateson's mark in pixels on the highlighter, the favicon's larger drawing. AppIcon.png is AppIcon.svg
-# rendered at 1024; render it again after changing the SVG (its shadow is an SVG filter), e.g. with headless Chrome:
+# The icon: bateson's mark in pixels, paper and highlighter on ink. AppIcon.png is AppIcon.svg rendered at 1024;
+# render it again after changing the SVG, e.g. with headless Chrome:
 #   chrome --headless --default-background-color=00000000 --window-size=1024,1024 --screenshot=AppIcon.png AppIcon.svg
+# 16 and 32 are drawn by hand (AppIcon-16.png, AppIcon-32.png): scaled down, the pixels of the mark would blur.
 ICONSET=build/AppIcon.iconset && mkdir -p "$ICONSET"
 for s in 16 32 128 256 512; do
   sips -z $s $s AppIcon.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
   sips -z $((s * 2)) $((s * 2)) AppIcon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
+cp AppIcon-16.png "$ICONSET/icon_16x16.png"
+cp AppIcon-32.png "$ICONSET/icon_16x16@2x.png"
+cp AppIcon-32.png "$ICONSET/icon_32x32.png"
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
 codesign --force --sign - "$APP" >/dev/null 2>&1 || { echo "bateson: could not sign $APP (codesign --force --sign - \"$APP\" says why)" >&2; exit 1; }
