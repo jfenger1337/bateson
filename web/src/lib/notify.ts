@@ -58,7 +58,7 @@ export function update(queue: QueueRow[], config: Config) {
       const n = new Notification('A session is waiting on you', {
         body: [r.title, r.repo].filter(Boolean).join(' · '),
         tag: k,
-        icon: '/icons/bateson-192.png',
+        icon: '/icons/bateson-ink-192.png',
         silent: !config.sound,
       });
       n.onclick = () => { window.focus(); n.close(); };
