@@ -131,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     config.websiteDataStore = .default()
     // A question's sounds play when you point at an option, which is not a click: let media play without one.
     config.mediaTypesRequiringUserActionForPlayback = []
-    web = WKWebView(frame: .zero, configuration: config)
+    web = PageView(frame: .zero, configuration: config)
     web.navigationDelegate = self
     web.setValue(false, forKey: "drawsBackground")
     window = NSWindow(

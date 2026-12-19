@@ -350,7 +350,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-preview-stage img { cursor: zoom-in; }
 .zoomed {
   position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: var(--space-24);
-  background: color-mix(in srgb, var(--work) 92%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--work) calc(92% * (1 - var(--shut, 0))), transparent); -webkit-backdrop-filter: blur(calc(12px * (1 - var(--shut, 0)))); backdrop-filter: blur(calc(12px * (1 - var(--shut, 0))));
   cursor: zoom-out; animation: zoomed-in var(--dur-base) var(--ease-out);
 }
 @supports (view-transition-name: none) { .zoomed { animation: none; } }
@@ -902,16 +902,11 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 ::view-transition-old(work) { animation: swap-out var(--dur-instant) var(--ease-out) both; }
 ::view-transition-new(work) { animation: bt-rise var(--dur-swap) var(--ease-out) 40ms both; }
 @keyframes swap-out { to { opacity: 0; } }
-/* A question after a swipe: out the way your fingers went, the next one in from the other side, the two crossing:
-   they are apart by their travel, so the next does not wait for the last to go. After a key or a click nothing
-   was dragged (--q-slide is 0): the question fades where it stands, and the next waits 40ms so the two are never
-   both there to read. --q-dir is 1 forward and -1 back. */
-::view-transition-old(question) { animation: q-out var(--dur-instant) var(--ease-out) both; }
-::view-transition-new(question) { animation: q-in var(--dur-swap) var(--ease-out) calc((1 - var(--q-slide, 1)) * 40ms) both; }
-@keyframes q-out {
-  to { opacity: 0; transform: translateX(calc(-1 * var(--q-dir, 1) * var(--q-slide, 1) * var(--move) * 14px)); }
-}
-@keyframes q-in { from { opacity: 0; transform: translateX(calc(var(--q-dir, 1) * var(--q-slide, 1) * var(--move) * 14px)); } }
+/* A question after a key or a click fades where it stands, and the next waits 40ms so the two are never both there
+   to read. After a swipe it has moved with your fingers ("Swipes", below). */
+::view-transition-old(question) { animation: swap-out var(--dur-instant) var(--ease-out) both; }
+::view-transition-new(question) { animation: swap-in var(--dur-swap) var(--ease-out) 40ms both; }
+@keyframes swap-in { from { opacity: 0; } }
 /* The decision bar comes up from the foot of the window with the first item and goes back down after the last. */
 ::view-transition-new(decide):only-child { animation: decide-in var(--dur-swap) var(--ease-out) both; }
 ::view-transition-old(decide):only-child { animation: decide-out var(--dur-fast) var(--ease-out) both; }
@@ -923,11 +918,26 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 @keyframes zoom-in { from { opacity: 0; scale: calc(1 - 0.02 * var(--move)); } }
 @keyframes zoom-out { to { opacity: 0; scale: calc(1 - 0.02 * var(--move)); } }
 
+/* ---- Swipes (lib/swipe.ts): the same pictures of old and new, moved by your fingers. The page you are on is
+   swipe-from and the one beside it swipe-to: two names, so each keeps its own place and size and neither turns into
+   the other. The bars, the dots and a question's preview are pictures too, and change only once the swipe counts. */
+:root[data-swipe='work-from'] .work, :root[data-swipe='question-from'] :is(.page, .iv-main) > .iv-q { view-transition-name: swipe-from; }
+:root[data-swipe='work-to'] .work, :root[data-swipe='question-to'] :is(.page, .iv-main) > .iv-q { view-transition-name: swipe-to; }
+:root[data-swipe^='question'] .iv-head { view-transition-name: head; }
+:root[data-swipe^='question'] .iv-preview { view-transition-name: preview; }
+::view-transition-group(swipe-from), ::view-transition-group(swipe-to), ::view-transition-old(swipe-from), ::view-transition-new(swipe-to) { animation: none; }
+/* New in this picture, so it would lie over the bars; like the page it follows, it passes under them. */
+::view-transition-group(swipe-to) { z-index: -1; }
+/* The item's bar is not there yet while Settings slide away, so it does not blur what passes either. */
+:root[data-swipe^='work'] .decide { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Beside a preview the questions pass through their own pane, not over the preview. */
+:root:has(.with-preview)::view-transition-group(swipe-from), :root:has(.with-preview)::view-transition-group(swipe-to) { overflow: clip; }
+
 /* ---- Every key (Keys.tsx, ?): a card over the page, the screen you are on first. It opens as a menu does. */
 .keys-sheet {
   position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-start; justify-content: center;
   padding: clamp(var(--space-24), 12vh, 140px) var(--space-16) var(--space-24);
-  background: color-mix(in srgb, var(--work) 70%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  background: color-mix(in srgb, var(--work) calc(70% * (1 - var(--shut, 0))), transparent); -webkit-backdrop-filter: blur(calc(6px * (1 - var(--shut, 0)))); backdrop-filter: blur(calc(6px * (1 - var(--shut, 0))));
   animation: qr-fade var(--dur-fast) var(--ease-out);
 }
 .keys-card {

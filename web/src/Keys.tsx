@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { MOD } from './lib/keys';
+import { useSwipe } from './lib/swipe';
 
 // Every key in one place: ? opens it, from anywhere but a field you type in, and ? or Esc closes it. The screen you
 // are on comes first, then the keys that work anywhere, then the other screens'. Holding ⌘ shows the keys of the
@@ -16,7 +18,7 @@ const SECTIONS: { where: Where | 'anywhere'; title: string; rows: Row[] }[] = [
       ['Write your own', 'W'],
       ['Next question, or send on the last', '⏎'],
       ['Send the answers so far', '⇧⏎'],
-      ['Previous or next question', '←', '→'],
+      ['Previous or next question', '←', '→', 'Swipe'],
       ['Later', 'L'],
     ],
   },
@@ -27,7 +29,7 @@ const SECTIONS: { where: Where | 'anywhere'; title: string; rows: Row[] }[] = [
       ['Dismiss', 'X'],
       ['Next finding, or send on the last', '⏎'],
       ['Send now', `${MOD}⏎`],
-      ['Previous or next finding', '←', '→'],
+      ['Previous or next finding', '←', '→', 'Swipe'],
       ['Later', 'L'],
       ['Drop', '⇧D'],
     ],
@@ -46,16 +48,19 @@ const SECTIONS: { where: Where | 'anywhere'; title: string; rows: Row[] }[] = [
       ['Undo a decision', `${MOD}Z`],
       ['Settings', `${MOD},`],
       ['The keys of the buttons on screen', `Hold ${MOD.replace('+', '')}`],
+      ['Close Settings, a picture or this list', 'Esc', 'Swipe back'],
       ['This list', '?'],
     ],
   },
 ];
 
 export function KeysSheet({ where, onClose }: { where: Where; onClose: () => void }) {
+  const sheet = useRef<HTMLDivElement>(null);
+  useSwipe('keys', { prev: { kind: 'over', el: () => sheet.current, turn: onClose, done: onClose } });
   const rank = (w: Where | 'anywhere') => (w === where ? 0 : w === 'anywhere' ? 1 : 2);
   const sections = [...SECTIONS].sort((a, b) => rank(a.where) - rank(b.where));
   return (
-    <div className="keys-sheet" onClick={onClose}>
+    <div ref={sheet} className="keys-sheet" onClick={onClose}>
       <div className="keys-card" role="dialog" aria-modal="true" aria-label="Keys" onClick={(e) => e.stopPropagation()}>
         <div className="keys-head">
           <h2 className="keys-title">Keys</h2>

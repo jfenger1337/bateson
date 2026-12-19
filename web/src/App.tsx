@@ -7,6 +7,7 @@ import { Review } from './Review';
 import { Findings } from './Findings';
 import { Empty } from './Empty';
 import { Settings } from './Settings';
+import { useSwipe } from './lib/swipe';
 import { Splash } from './Splash';
 import { Loading } from './Loading';
 import { Spinner } from '@/components/ui/spinner';
@@ -56,14 +57,20 @@ export function App() {
   // Why the server cannot start, when what answers in its place says (lib/node-check.mjs: a Node too old for it).
   const [why, setWhy] = useState<string | null>(null);
   const [held, setHeld] = useState<Held[]>([]);
-  const [settings, setSettingsNow] = useState(false);
+  // Open, or leaving: still there while a swipe back shows what is behind it (Settings.tsx, `away`).
+  const [settingsAt, setSettingsAt] = useState<'closed' | 'open' | 'leaving'>('closed');
+  const settings = settingsAt === 'open';
   const [keysOpen, setKeysOpen] = useState(false);
   const keysRef = useRef(false);
   keysRef.current = keysOpen;
   const settingsRef = useRef(false);
   settingsRef.current = settings;
   // Settings and back is a swap of the whole work, as the next item is.
-  const setSettings = useCallback((v: boolean | ((was: boolean) => boolean)) => swap('item', () => flushSync(() => setSettingsNow(v))), []);
+  const setSettings = useCallback((v: boolean | ((was: boolean) => boolean)) => swap('item', () => flushSync(() => setSettingsAt((was) => ((typeof v === 'function' ? v(was === 'open') : v) ? 'open' : 'closed')))), []);
+  useSwipe('settings', settingsAt === 'closed' ? null : { prev: {
+    kind: 'page', part: 'work', turn: () => setSettings(false),
+    show: () => setSettingsAt('leaving'), back: () => setSettingsAt('open'), done: () => setSettingsAt('closed'),
+  } });
   const undoMs = useRef(4000);
   const heldRef = useRef<Held[]>([]);
   heldRef.current = held;
@@ -447,9 +454,10 @@ export function App() {
       </header>
 
       <main className="work">
-        {locked ? <Locked /> : settings ? (
-          <Settings update={state?.update} theme={state?.config.theme} onClose={() => setSettings(false)} onChange={(c) => { undoMs.current = c.undoSeconds * 1000; setState((s) => s && { ...s, config: c }); }} />
-        ) : !state ? <Loading /> : item ? (
+        {!locked && settingsAt !== 'closed' && (
+          <Settings away={!settings} update={state?.update} theme={state?.config.theme} onClose={() => setSettings(false)} onChange={(c) => { undoMs.current = c.undoSeconds * 1000; setState((s) => s && { ...s, config: c }); }} />
+        )}
+        {locked ? <Locked /> : settings ? null : !state ? <Loading /> : item ? (
           item.kind === 'interview'
             ? <Interview key={viewKey} item={item} panel={state.config.preview} onDecide={decide} onLater={later} />
             : item.kind === 'findings'

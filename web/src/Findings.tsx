@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { easeHeight, swap } from './lib/motion';
 import { keptKey, useKept } from './lib/kept';
 import { usePageHeight } from './lib/fit';
+import { useSwipe, type Way } from './lib/swipe';
 import { keyOf } from './lib/keys';
 import type { Decision, Finding, Item, Mark } from '@lib/types';
 import { Markdown } from './Markdown';
@@ -43,15 +44,17 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
 
   const set = (id: string, patch: Partial<Draft>) => setDrafts((ds) => ({ ...ds, [id]: { ...ds[id], ...patch, touched: true } }));
 
+  const look = (n: number) => { clearTimeout(timer.current); setDir(n > at ? 'fwd' : 'back'); setAt(n); };
   const go = (i: number) => {
     clearTimeout(timer.current);
     const n = Math.max(0, Math.min(list.length, i));
     if (n === at) return;
-    const root = document.documentElement.style;
-    root.setProperty('--q-dir', n > at ? '1' : '-1');
-    root.setProperty('--q-slide', '0');
-    swap('question', () => flushSync(() => { setDir(n > at ? 'fwd' : 'back'); setAt(n); }));
+    swap('question', () => flushSync(() => look(n)));
   };
+  const way = (n: number): Way | undefined => (n < 0 || n > list.length ? undefined
+    : { kind: 'page', part: 'question', turn: () => go(n), show: () => look(n), back: () => setAt(at), done: () => {} });
+  useSwipe('page', { next: way(at + 1), prev: way(at - 1) });
+  useSwipe('picture', zoom ? { prev: { kind: 'over', el: () => document.querySelector('.zoomed'), turn: () => setZoom(null), done: () => setZoomNow(null) } } : null);
   const later = (by = 1) => { clearTimeout(timer.current); timer.current = window.setTimeout(() => go(at + by), ADVANCE_MS); };
   const focusField = () => window.setTimeout(() => fieldRef.current?.focus(), 0);
 

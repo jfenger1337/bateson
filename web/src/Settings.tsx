@@ -38,7 +38,8 @@ function sendHint(b: Bring, also: Also | null) {
 /** bateson's hooks in Claude Code's settings: without them no answer reaches an agent. */
 type Hooks = { state: 'ok' } | { state: 'missing'; busy: boolean; error?: string } | { state: 'fixed' };
 
-export function Settings({ onClose, onChange, update, theme }: { onClose: () => void; onChange: (c: Config) => void; update?: UpdateView; theme?: Config['theme'] }) {
+/** `away`: a swipe back is showing what is behind it. It stays as it was, out of sight, in case you change your mind. */
+export function Settings({ onClose, onChange, update, theme, away }: { away: boolean; onClose: () => void; onChange: (c: Config) => void; update?: UpdateView; theme?: Config['theme'] }) {
   const [c, setC] = useState<Config | null>(null);
   // The appearance changed elsewhere (the right-click menu) while Settings is open: shown here too.
   useEffect(() => { if (theme) setC((x) => (x && x.theme !== theme ? { ...x, theme } : x)); }, [theme]);
@@ -100,11 +101,11 @@ export function Settings({ onClose, onChange, update, theme }: { onClose: () => 
     }
   };
 
-  if (!c) return <Loading />;
+  if (!c) return away ? null : <Loading />;
   const also = alsoOf(c.bring);
 
   return (
-    <article className="page settings arrive">
+    <article className="page settings arrive" hidden={away}>
       <header className="set-head">
         <button type="button" className="btn-icon set-back" aria-label="Back" title="Back  esc" onClick={onClose}>
           <ArrowLeft size={18} strokeWidth={1.75} aria-hidden />

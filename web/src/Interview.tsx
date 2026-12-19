@@ -10,6 +10,7 @@ import { ArrowRight, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { keptKey, useKept, useKeptRef } from './lib/kept';
 import { usePageHeight } from './lib/fit';
+import { useSwipe, type Way } from './lib/swipe';
 import { keyOf } from './lib/keys';
 import { anchorFrom, clip, rangeAt } from './lib/anchors';
 import { stateLabel, stateOf } from './lib/asked';
@@ -143,27 +144,30 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
     }).catch(() => {});
   };
 
-  // `swiped`: only then does it slide; after a key or a click it fades in place (app.css, "Swaps").
-  const go = (i: number, swiped = false) => {
+  const turnTo = (n: number) => {
+    clearTimeout(advanceTimer.current);
+    setPicked(null);
+    setDir(n > at ? 'fwd' : 'back');
+    setAt(n);
+    window.scrollTo({ top: 0 });
+  };
+  const leaveFor = (n: number) => {
+    settleNote();
+    if (n <= at) return;
+    reportEarly(at);
+    const id = qs[at]?.id;
+    if (id) setPassed((p) => (p.includes(id) ? p : [...p, id]));
+  };
+  const go = (i: number) => {
     clearTimeout(advanceTimer.current);
     const n = Math.max(0, Math.min(qs.length - 1, i));
     if (n === at) return;
-    const root = document.documentElement.style;
-    root.setProperty('--q-dir', n > at ? '1' : '-1');
-    root.setProperty('--q-slide', swiped ? '1' : '0');
-    swap('question', () => flushSync(() => {
-      settleNote();
-      setPicked(null);
-      if (n > at) {
-        reportEarly(at);
-        const id = qs[at]?.id;
-        if (id) setPassed((p) => (p.includes(id) ? p : [...p, id]));
-      }
-      setDir(n > at ? 'fwd' : 'back');
-      setAt(n);
-      window.scrollTo({ top: 0 });
-    }));
+    swap('question', () => flushSync(() => { leaveFor(n); turnTo(n); }));
   };
+  const way = (n: number): Way | undefined => (n < 0 || n >= qs.length ? undefined
+    : { kind: 'page', part: 'question', turn: () => go(n), show: () => turnTo(n), back: () => setAt(at), done: () => leaveFor(n) });
+  useSwipe('page', { next: way(at + 1), prev: way(at - 1) });
+  useSwipe('picture', zoom ? { prev: { kind: 'over', el: () => document.querySelector('.zoomed'), turn: () => setZoom(null), done: () => setZoomNow(null) } } : null);
 
   const choose = (oi: number, clicked = false) => {
     if (!q) return;
@@ -368,8 +372,6 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
     return () => { reg.delete('qr-note'); reg.delete('qr-note-active'); };
   }, [notes, noting, hotNote, q?.id]);
 
-  // Two-finger swipe on a trackpad: left for the next question, right for the one before. The question holds
-  // still until the swipe has turned it, and one swipe moves one question however long the gesture runs on.
   // Leaving a dot warms the row for a moment; reaching the next one within it keeps it warm.
   const cooling = useRef<number | undefined>(undefined);
   const warmDots = (e: React.PointerEvent<HTMLElement>) => {
@@ -382,41 +384,8 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   };
   useEffect(() => () => clearTimeout(cooling.current), []);
 
-  const step = useRef((by: number) => go(at + by, true));
-  step.current = (by: number) => go(at + by, true);
-
   // The question's height, for the drop above it (app.css).
   const pageRef = usePageHeight<HTMLElement>();
-
-  useEffect(() => {
-    let acc = 0;
-    let fired = false;
-    let idle: number | undefined;
-    // A sideways scroll over something that scrolls sideways itself (a long line of code, an answer being typed)
-    // is that thing's, not a turn to the next question.
-    const scrollsSideways = (t: EventTarget | null) => {
-      for (let el = t instanceof Element ? t : null; el && el !== document.body; el = el.parentElement) {
-        if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) return true;
-        const o = getComputedStyle(el).overflowX;
-        if ((o === 'auto' || o === 'scroll') && el.scrollWidth > el.clientWidth) return true;
-      }
-      return false;
-    };
-    const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || scrollsSideways(e.target)) return;
-      clearTimeout(idle);
-      idle = window.setTimeout(() => { acc = 0; fired = false; }, 180);
-      if (fired) return;
-      acc += e.deltaX;
-      if (Math.abs(acc) > 90) {
-        fired = true;
-        step.current(acc > 0 ? 1 : -1);
-      }
-    };
-    // Passive: WebKit does not scroll a page that may not bounce (base.css) while a listener could cancel the scroll.
-    window.addEventListener('wheel', onWheel, { passive: true });
-    return () => { window.removeEventListener('wheel', onWheel); clearTimeout(idle); };
-  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
