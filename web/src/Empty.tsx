@@ -16,6 +16,9 @@ const seen = new Set<string>();
 export function Empty({ agents, writing, amas, update, onUpdate }: Pick<State, 'agents' | 'writing' | 'amas'> & { update?: State['update']; onUpdate: () => void }) {
   const now = useNow(30_000);
   const [again] = useState(arrived);
+  // Under the launch splash: its mark lands as this one, settled, and the rows come in as soon as it lifts.
+  const [landed] = useState(() => !!document.querySelector('.splash'));
+  const wait = landed ? 0 : 450;
   useEffect(() => { arrived = true; }, []);
   useEffect(() => { for (const a of amas) seen.add(a.id); }, [amas]);
   // Once it has thought, the mark goes back to rest as it is, without playing its entrance again.
@@ -32,8 +35,8 @@ export function Empty({ agents, writing, amas, update, onUpdate }: Pick<State, '
     <div className={`calm${again ? ' again' : ''}`}>
       {/* bateson's mark settling: both open rings fill in until all three are dots, nothing left pending. While an
           agent writes your next round, the settled mark thinks: its small dots take turns to empty and fill. */}
-      <div className="calm-mark" role="img" aria-label="Nothing waiting on you">
-        {thinking ? <Pixel name="think" scale={2} /> : <Pixel name="settle" scale={2} still={again || thought} />}
+      <div className={`calm-mark${landed ? ' landed' : ''}`} role="img" aria-label="Nothing waiting on you">
+        {thinking ? <Pixel name="think" scale={2} /> : <Pixel name="settle" scale={2} still={again || thought || landed} />}
       </div>
       {/* Said in full here, where nothing waits on you. Beside a question it is only a quiet link in the bar (App.tsx). */}
       {update?.state === 'available' && (
@@ -63,7 +66,7 @@ export function Empty({ agents, writing, amas, update, onUpdate }: Pick<State, '
           {agents.map((a, i) => {
             const w = writingBySession.get(a.sessionId);
             return (
-              <li key={a.sessionId} style={{ animationDelay: `${450 + i * 70}ms` }}>
+              <li key={a.sessionId} style={{ animationDelay: `${wait + i * 70}ms` }}>
                 <Ring kind="dashed" size={13} />
                 <span className="agent-repo" title={a.repo}>{a.title || a.repo || 'a session'}</span>
                 {a.title && manyRepos && a.repo && <span className="agent-where">{a.repo}</span>}
@@ -74,7 +77,7 @@ export function Empty({ agents, writing, amas, update, onUpdate }: Pick<State, '
             );
           })}
           {writing.filter((w) => !w.sessionId || !agents.some((a) => a.sessionId === w.sessionId)).map((w, i) => (
-            <li key={w.id} style={{ animationDelay: `${450 + (agents.length + i) * 70}ms` }}>
+            <li key={w.id} style={{ animationDelay: `${wait + (agents.length + i) * 70}ms` }}>
               <Ring kind="dashed" size={13} />
               <span className="agent-what">Round {w.next} of <span className="ink">{w.title}</span> is being written</span>
             </li>
@@ -87,7 +90,7 @@ export function Empty({ agents, writing, amas, update, onUpdate }: Pick<State, '
         <ul className="amas" aria-label="Recent AMAs">
           {amas.map((a, i) => (
             <li key={a.id} className={again && !seen.has(a.id) ? 'new' : undefined}
-              style={{ '--i': i, animationDelay: again ? undefined : `${450 + (agents.length + writing.length + i) * 70}ms` } as React.CSSProperties}>
+              style={{ '--i': i, animationDelay: again ? undefined : `${wait + (agents.length + writing.length + i) * 70}ms` } as React.CSSProperties}>
               <Ring kind="dot" size={13} />
               <span className="ama-title">{a.title}</span>
               {a.repo && manyAmaRepos && <span className="ama-meta">{a.repo}</span>}

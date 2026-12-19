@@ -720,6 +720,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .calm-update.ready .px { color: var(--ink); }
 .calm.again .calm-update { animation: none; }
 .calm-mark { display: block; color: var(--faint-2); animation: bt-rise var(--dur-arrive) var(--ease-out) both; }
+.calm-mark.landed { animation: none; } /* the launch splash put it there (Splash.tsx) */
 .calm-mark .px { margin-left: -6px; } /* off-scale: the mark starts three grid pixels in; this lines its first ring up with the rings below */
 
 @keyframes qr-fade { from { opacity: 0; } } /* base.css's .page-loading */
@@ -799,13 +800,16 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .calm.again :is(.calm-mark, .agents li) { animation: none; }
 .calm.again .agents .ring-dashed { animation: none; }
 
-/* The launch splash (Splash.tsx): Bateson's mark drawn with a drying felt-tip, alone, then the app. */
-.splash {
-  position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding-bottom: 4vh; cursor: pointer; background: var(--work); transition: opacity var(--dur-arrive) var(--ease-out);
-}
-.splash-leaving { opacity: 0; pointer-events: none; }
-.splash-mark { width: 168px; height: auto; overflow: visible; fill: var(--ink); }
+/* The launch splash (Splash.tsx): the loose pixels of bateson's mark over the bare ground, until the ground lifts. */
+.splash { position: fixed; inset: 0; z-index: 100; cursor: pointer; }
+.splash::before { content: ''; position: absolute; inset: 0; background: var(--work); transition: opacity var(--dur-arrive) var(--ease-out); }
+.splash-pixels { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--faint-2); }
+:is(.splash-lifting, .splash-leaving) { pointer-events: none; }
+:is(.splash-lifting, .splash-leaving)::before { opacity: 0; }
+.splash-leaving .splash-pixels { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+/* The page under it waits to come in until the ground lifts, and its mark until the splash's has landed on it. */
+body:has(:is(.splash-ground, .splash-playing)) .calm * { animation-play-state: paused; }
+body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { visibility: hidden; }
 
 /* Dark, when <html data-theme="dark">: the Appearance setting, or the system's look when that is "system"
    (lib/theme.ts). bateson's own: Bateson has no dark side yet, so these live here and not in base.css. The
