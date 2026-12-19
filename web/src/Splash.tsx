@@ -2,18 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PIXELS } from './pixels';
 import { reduced } from '@/lib/motion';
 
-// The launch: the pixels of bateson's mark lie loose all over the window. They all jump sideways into columns, wait a
-// beat, and the columns close up and down into the mark, large, in the middle. Then it jumps to its place on the empty
-// page (Empty.tsx), through whole sizes, and the page comes in around it. Pixels only ever move in whole cells. The
-// cells are the mark's own in pixels.ts, and where it lands is measured on the page, so the page's mark takes over
-// where this one stops. The scatter comes from a fixed seed: the same launch every time.
+// The launch: the pixels of bateson's mark lie loose around the middle of the window. They glide sideways into columns,
+// the columns close up and down into the mark, and the mark settles into its place on the empty page (Empty.tsx) as the
+// page comes in around it. The cells are the mark's own in pixels.ts, and where it lands is measured on the page, so
+// the page's mark takes over where this one stops. The scatter comes from a fixed seed: the same launch every time.
 
 const SEEN = 'bateson:splash';
-const GATHER_MS = 1000; // until the last pixel is in the large mark
-const JUMPS = 8; // that each of the two moves takes
-const HOP_AT = GATHER_MS + 150; // the large mark stays a beat
+const GATHER_MS = 850; // until the last pixel is in the mark
+const HOP_AT = GATHER_MS + 80; // the mark stays a beat
 const HOP_MS = 420;
-const LIFT_AT = GATHER_MS + 260; // the page comes in while the mark is on its way
+const LIFT_AT = HOP_AT + 80; // the page comes in while the mark is on its way
 const DONE_AT = HOP_AT + 2 * 30 + HOP_MS; // the dots leave 30 ms after one another
 const FADE_MS = 450; // --dur-arrive
 const LONGEST_MS = 4000; // never in the way for longer, whatever happens
@@ -37,8 +35,8 @@ function rng(seed: number) {
   };
 }
 
-/** A pixel: its cell in the mark, which dot it is in, where in the window it starts (0 to 1), when it shows, and how far behind the first it moves (0 to 1). */
-type Loose = { x: number; y: number; dot: number; u: number; v: number; shows: number; late: number };
+/** A pixel: its cell in the mark, which dot it is in, where in the scatter it starts (0 to 1), and how far behind the first it moves (0 to 1). */
+type Loose = { x: number; y: number; dot: number; u: number; v: number; late: number };
 
 const GRID = 24;
 const MIDDLE = 12.5; // of the mark, in cells
@@ -57,48 +55,43 @@ const LOOSE: Loose[] = (() => {
     const dot = x < 9 ? 0 : x < 15 ? 1 : 2;
     // The big dot a little ahead, then the rings, then what fills them.
     const turn = dot === 2 ? 0.17 : open[y][x] === '#' ? 0.5 : 0.9;
-    const shows = rand();
-    return { x, y, dot, u: starts[i].u, v: starts[i].v, shows, late: (shows + turn) / 2 };
+    return { x, y, dot, u: starts[i].u, v: starts[i].v, late: (rand() + turn) / 2 };
   });
 })();
 
 const clamp = (t: number) => Math.min(Math.max(t, 0), 1);
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+// A sine, not a steeper curve: its fastest frame is half the distance of a cubic's, so the eye can follow the pixels.
+const easeInOut = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const jumps = (t: number, n: number) => Math.floor(t * n + 0.001) / n;
+/** On the screen's own pixels, so a moving edge stays sharp and cells side by side leave no seam. */
+const snap = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio;
 
 /** Where the mark's grid is in the window, and the size of a cell. */
 type Place = { x: number; y: number; cell: number };
 
 function large(): Place {
-  const cell = innerWidth < 600 ? 6 : 8;
+  const cell = 5;
   return { x: Math.round(innerWidth / 2 - MIDDLE * cell), y: Math.round(innerHeight * 0.48 - MIDDLE * cell), cell };
 }
 
 function home(): Place | null {
   const r = document.querySelector('.calm-mark svg')?.getBoundingClientRect();
-  // On the screen's own pixels, where the browser draws that mark: its place on the page can fall between two.
-  const snap = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio;
+  // Snapped, as the browser draws that mark: its place on the page can fall between two pixels.
   return r ? { x: snap(r.left), y: snap(r.top), cell: r.width / GRID } : null;
 }
 
 /** The pixels at `ms`, as one path. */
 function frame(ms: number, to: Place) {
-  const mid = large(), g = mid.cell;
-  const square = (x: number, y: number, c: number) => `M${x} ${y}h${c}v${c}h${-c}z`;
+  const mid = large();
+  const wide = Math.min(innerWidth * 0.5, 560), high = Math.min(innerHeight * 0.45, 360);
+  const square = (x: number, y: number, c: number) => `M${snap(x)} ${snap(y)}H${snap(x + c)}V${snap(y + c)}H${snap(x)}z`;
   return LOOSE.map((p) => {
-    if (ms >= HOP_AT) {
-      const t = easeInOut(jumps(clamp((ms - HOP_AT - p.dot * 30) / HOP_MS), 9));
-      if (t === 1) return square(to.x + p.x * to.cell, to.y + p.y * to.cell, to.cell);
-      const c = Math.round(mix(g, to.cell, t));
-      return square(Math.round(mix(mid.x, to.x, t)) + p.x * c, Math.round(mix(mid.y, to.y, t)) + p.y * c, c);
-    }
-    if (ms < p.shows * 110) return '';
-    const x = mid.x + p.x * g, y = mid.y + p.y * g;
-    // How much of one move is left, the move starting at `from` (a share of the whole): in jumps, quick in the middle.
-    const left = (from: number) => 1 - jumps(easeInOut(clamp((ms / GATHER_MS - from - p.late * 0.16) / 0.3)), JUMPS);
-    const cells = (far: number) => Math.round(far / g) * g;
-    return square(x + cells((p.u * innerWidth - x) * left(0.08)), y + cells((p.v * innerHeight - y) * left(0.54)), g);
+    const hop = easeInOut(clamp((ms - HOP_AT - p.dot * 30) / HOP_MS));
+    const cell = mix(mid.cell, to.cell, hop);
+    const x = mix(mid.x, to.x, hop) + p.x * cell, y = mix(mid.y, to.y, hop) + p.y * cell;
+    // How much of one move is left, the move starting at `from` (a share of the whole).
+    const left = (from: number) => 1 - easeInOut(clamp((ms / GATHER_MS - from - p.late * 0.14) / 0.42));
+    return square(x + (p.u - 0.5) * wide * left(0.02), y + (p.v - 0.5) * high * left(0.44), cell);
   }).join('');
 }
 

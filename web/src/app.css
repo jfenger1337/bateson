@@ -803,10 +803,10 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 /* The launch splash (Splash.tsx): the loose pixels of bateson's mark over the bare ground, until the ground lifts. */
 .splash { position: fixed; inset: 0; z-index: 100; cursor: pointer; }
 .splash::before { content: ''; position: absolute; inset: 0; background: var(--work); transition: opacity var(--dur-arrive) var(--ease-out); }
-.splash-pixels { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--faint-2); }
+.splash-pixels { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--faint-2); animation: qr-fade var(--dur-arrive) var(--ease-out); }
 :is(.splash-lifting, .splash-leaving) { pointer-events: none; }
 :is(.splash-lifting, .splash-leaving)::before { opacity: 0; }
-.splash-leaving .splash-pixels { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.splash-leaving .splash-pixels { opacity: 0; animation: none; transition: opacity var(--dur-fast) var(--ease-out); }
 /* The page under it waits to come in until the ground lifts, and its mark until the splash's has landed on it. */
 body:has(:is(.splash-ground, .splash-playing)) .calm * { animation-play-state: paused; }
 body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { visibility: hidden; }
