@@ -4,6 +4,9 @@
 // the new one (or, under `bateson serve`, the command does). A server nothing restarts says so, and the page's
 // Restart starts its replacement. A checkout with changes or commits of its own is never touched. A failed update goes back to the
 // commit it started from. What happened is kept in ~/.bateson/update.json, so the page can say it after a restart.
+//
+// The checkout can also move without an update: a `git pull` by hand, or an agent that commits in the folder bateson
+// runs from. Then what runs is older than what is there, so the server builds it and starts again (sync, below).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -133,9 +136,11 @@ function tail(e: unknown) {
 export function openUpdater({
   repo = REPO, file = path.join(store.ROOT, 'update.json'), run = runner(repo), restartable = supervised,
   exit = () => process.exit(RESTART), replace = () => relaunch(repo), onChange = () => {}, macApp = MAC_APP, node = process.versions.node,
-  quitAfter = 300,
-}: { repo?: string; file?: string; run?: Run; restartable?: () => boolean; exit?: () => void; replace?: () => void; onChange?: () => void; macApp?: string; node?: string; quitAfter?: number } = {}) {
+  quitAfter = 300, started = running()?.hash,
+}: { repo?: string; file?: string; run?: Run; restartable?: () => boolean; exit?: () => void; replace?: () => void; onChange?: () => void; macApp?: string; node?: string; quitAfter?: number; started?: string } = {}) {
   let busy = false;
+  let quitting = false; // the server is on its way out: nothing new is begun
+  const quit = () => { quitting = true; setTimeout(exit, quitAfter); }; // after the response, so the page hears of it
   const read = () => readUpdate(file);
   function save(v: UpdateView) {
     if (path.dirname(file) === store.ROOT) store.ensureRoot(); else fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -148,6 +153,22 @@ export function openUpdater({
   }
   const git = async (...args: string[]) => (await run('git', args)).trim();
   const where = home(repo);
+
+  /** What a new commit in the checkout needs before it can run: its dependencies if they changed, the build, the installer. */
+  async function setUp(files: string[], step: (s: string) => void) {
+    if (files.some((f) => f === 'package.json' || f === 'package-lock.json')) { step('Installing what it needs'); await run('npm', ['ci', '--no-audit', '--no-fund']); }
+    step('Building'); await run('npm', ['run', 'build']);
+    // --updating: the installer leaves the server to quit by itself; restarting it from here would stop this.
+    step('Setting it up'); await run(process.execPath, [path.join(repo, 'scripts', 'install.ts'), '--updating']);
+  }
+
+  /** The Mac window is its own small app, rebuilt only when it changed and only if it is installed. Returns what to say if that failed. */
+  async function rebuildMacApp(files: string[], step: (s: string) => void): Promise<string | undefined> {
+    if (process.platform !== 'darwin' || !files.some(inMacApp) || !fs.existsSync(macApp)) return undefined;
+    step('Rebuilding the Mac app');
+    try { await run('bash', [path.join(repo, 'mac', 'build.sh'), '--install']); await run('open', [macApp]); return undefined; }
+    catch { return `The Mac app could not be rebuilt. Run mac/build.sh --install in ${where}.`; }
+  }
 
   /** Fetch, and say whether there is a new version and whether it can be installed from here. */
   async function check(): Promise<UpdateView> {
@@ -193,10 +214,10 @@ export function openUpdater({
 
   /** Install the new version. Resolves once it is in place (or undone); the server quits right after. */
   async function apply(): Promise<UpdateView> {
-    if (busy) return read();
+    if (busy || quitting) return read();
     busy = true;
     let v: UpdateView = read();
-    const step = (s: string) => save({ ...v, state: 'updating', step: s, reason: undefined, error: undefined });
+    const step = (s: string) => { save({ ...v, state: 'updating', step: s, reason: undefined, error: undefined }); };
     try {
       v = save(await look());
       if (v.state !== 'available') return v;
@@ -206,12 +227,7 @@ export function openUpdater({
       step('Getting the new version');
       await run('git', ['checkout', '--', 'package-lock.json']).catch(() => {});
       await git('merge', '--ff-only', '--quiet', '@{u}');
-      try {
-        if (deps) { step('Installing what it needs'); await run('npm', ['ci', '--no-audit', '--no-fund']); }
-        step('Building'); await run('npm', ['run', 'build']);
-        // --updating: the installer leaves the server to quit by itself (below); restarting it from here would stop this.
-        step('Setting it up'); await run(process.execPath, [path.join(repo, 'scripts', 'install.ts'), '--updating']);
-      } catch (e) {
+      try { await setUp(files, step); } catch (e) {
         step('Going back to the version you had');
         let back = true;
         try {
@@ -226,21 +242,50 @@ export function openUpdater({
           : `The update did not go through, and going back to the version you had did not finish either, so bateson may not start next time. In ${where}, run npm ci, npm run build and node scripts/install.mjs --login. ${tail(e)}`;
         return save({ ...v, state: 'failed', step: undefined, reason });
       }
-      let note: string | undefined;
-      // The Mac window is its own small app, rebuilt only when it changed and only if it is installed.
-      if (process.platform === 'darwin' && files.some(inMacApp) && fs.existsSync(macApp)) {
-        step('Rebuilding the Mac app');
-        try { await run('bash', [path.join(repo, 'mac', 'build.sh'), '--install']); await run('open', [macApp]); }
-        catch { note = `The Mac app could not be rebuilt. Run mac/build.sh --install in ${where}.`; }
-      }
+      const note = await rebuildMacApp(files, step);
       const updatedAt = new Date().toISOString();
       if (!restartable()) return save({ ...NONE, checkedAt: v.checkedAt, updatedAt, note, state: 'restart', reason: 'The server running now is still the old one: restart it to finish.' });
       save({ ...NONE, checkedAt: v.checkedAt, updatedAt, note });
-      setTimeout(exit, quitAfter); // after the response, so the page hears it went through
+      quit();
       return read();
     } catch (e) {
       return save({ ...v, state: 'failed', step: undefined, reason: `The update did not start. ${tail(e)}` });
     } finally { busy = false; }
+  }
+
+  let startedAt = ''; // `started` in full, worked out once
+  let tried = ''; // the commit sync last built, or could not: it is not built again until the checkout moves on
+
+  /**
+   * Build what the checkout has moved to, when that is another commit than this server started on, and start again,
+   * as an update does. Asked every minute (server/server.ts). Nothing is undone when the build fails: the commit is
+   * theirs, so it says what to run, and the next commit is tried afresh. Not in the middle of a rebase or a bisect,
+   * where HEAD is on no branch and passes through commits nobody means to run.
+   */
+  async function sync(): Promise<UpdateView> {
+    if (busy || quitting || !started) return read();
+    busy = true;
+    const v = read();
+    try {
+      const head = await git('rev-parse', 'HEAD');
+      startedAt ||= await git('rev-parse', started);
+      if (head === startedAt || head === tried) return v;
+      if (!await git('symbolic-ref', '-q', 'HEAD').catch(() => '')) return v;
+      tried = head;
+      // A new version on GitHub that it knew of is still there afterwards.
+      const kept: UpdateView = v.state === 'available' || v.state === 'blocked' ? v : { ...NONE, checkedAt: v.checkedAt, updatedAt: v.updatedAt };
+      const step = (s: string) => { save({ ...kept, state: 'updating', step: s, reason: undefined, error: undefined }); };
+      const files = (await git('diff', '--name-only', startedAt, head)).split('\n');
+      try { await setUp(files, step); } catch (e) {
+        return save({ ...kept, state: 'failed', step: undefined, reason: `${where} has moved on from the version that is running, and the new one could not be built. Run npm run build there. ${tail(e)}` });
+      }
+      const note = await rebuildMacApp(files, step);
+      const updatedAt = new Date().toISOString();
+      if (!restartable()) return save({ ...kept, updatedAt, note, step: undefined, state: 'restart', reason: 'The server running now is still the old one: restart it to finish.' });
+      save({ ...kept, updatedAt, note, step: undefined });
+      quit();
+      return read();
+    } catch { return v; } finally { busy = false; }
   }
 
   /**
@@ -248,10 +293,10 @@ export function openUpdater({
    * its replacement is started first. Not while an update is under way.
    */
   function restart() {
-    if (busy) return false;
+    if (busy || quitting) return false;
     busy = true;
     if (!restartable()) replace();
-    setTimeout(exit, quitAfter); // after the response
+    quit();
     return true;
   }
 
@@ -263,5 +308,5 @@ export function openUpdater({
     if (v.state === 'updating') save({ ...v, state: 'failed', step: undefined, reason: `The update stopped partway, when bateson was closed. Check ${where} with git status, then update again.` });
   }
 
-  return { read, check, apply, restart, recover };
+  return { read, check, apply, sync, restart, recover };
 }

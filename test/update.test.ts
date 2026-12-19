@@ -75,7 +75,7 @@ function fake(fail: string[] = [], always: string[] = []) {
 function updater(opts: { fail?: string[]; always?: string[]; restartable?: boolean; node?: string } = {}) {
   const { run, calls } = fake(opts.fail, opts.always);
   let exited = 0, replaced = 0;
-  const u = openUpdater({ repo: LOCAL, file: FILE, run, restartable: () => opts.restartable ?? true, exit: () => { exited++; }, replace: () => { replaced++; }, macApp: path.join(TMP, 'no-app'), node: opts.node, quitAfter: QUIT_AFTER });
+  const u = openUpdater({ repo: LOCAL, file: FILE, run, restartable: () => opts.restartable ?? true, exit: () => { exited++; }, replace: () => { replaced++; }, macApp: path.join(TMP, 'no-app'), node: opts.node, quitAfter: QUIT_AFTER, started: git(LOCAL, 'rev-parse', '--short', 'HEAD') });
   return { u, calls, exited: () => exited, replaced: () => replaced };
 }
 
@@ -261,4 +261,65 @@ test('the Node a version needs is read from ">=x.y.z" only, and nothing else sto
   assert.deepEqual(needsNode('{"engines":{"node":">=22.18"}}'), [22, 18, 0]);
   assert.deepEqual(needsNode('{"engines":{"node":" >= v24.1.2 "}}'), [24, 1, 2]);
   for (const pkg of ['{"engines":{"node":"^24"}}', '{"engines":{"node":">=22 <26"}}', '{}', 'not json', '']) assert.equal(needsNode(pkg), null, pkg);
+});
+
+test('a commit made in the folder itself is built, and the server starts again', async () => {
+  const { u, calls, exited } = updater();
+  assert.equal((await u.sync()).state, 'current');
+  assert.ok(!calls.includes('npm run build'), 'nothing moved, so nothing is built');
+  commit(LOCAL, 'README.md', 'mine\n', 'A change made here', false);
+  const head = git(LOCAL, 'rev-parse', 'HEAD');
+  const v = await u.sync();
+  assert.ok(calls.includes('npm run build'));
+  assert.ok(calls.some((c) => c.endsWith(`${path.join('scripts', 'install.ts')} --updating`)));
+  assert.ok(!calls.some((c) => c.startsWith('npm ci')), 'the dependencies did not change');
+  assert.equal(v.state, 'current');
+  assert.ok(v.updatedAt);
+  assert.equal(git(LOCAL, 'rev-parse', 'HEAD'), head, 'the commit is left as it is');
+  await afterQuit();
+  assert.equal(exited(), 1);
+});
+
+test('a commit here that does not build says what to run, is left alone, and is not tried twice', async () => {
+  const { u, calls, exited } = updater({ fail: ['npm run build'] });
+  commit(LOCAL, 'README.md', 'mine\n', 'A change that does not build', false);
+  const head = git(LOCAL, 'rev-parse', 'HEAD');
+  const v = await u.sync();
+  assert.equal(v.state, 'failed');
+  assert.match(v.reason!, /could not be built\. Run npm run build there\. .*TS2304/);
+  assert.equal(git(LOCAL, 'rev-parse', 'HEAD'), head);
+  await u.sync();
+  assert.equal(calls.filter((c) => c === 'npm run build').length, 1);
+  commit(LOCAL, 'README.md', 'fixed\n', 'The fix', false);
+  assert.equal((await u.sync()).state, 'current');
+  await afterQuit();
+  assert.equal(exited(), 1);
+});
+
+test('a commit here, on a server nothing restarts: built, and it says to restart', async () => {
+  const { u, calls, exited } = updater({ restartable: false });
+  commit(LOCAL, 'package-lock.json', '{"v":2}\n', 'A new dependency, added here', false);
+  const v = await u.sync();
+  assert.ok(calls.indexOf('npm ci --no-audit --no-fund') < calls.indexOf('npm run build'));
+  assert.equal(v.state, 'restart');
+  await afterQuit();
+  assert.equal(exited(), 0);
+});
+
+test('a new version on GitHub is still offered after a commit here was built', async () => {
+  const { u } = updater();
+  commit(OTHER, 'README.md', 'two\n', 'Upstream');
+  await u.check();
+  commit(LOCAL, 'mine.md', 'mine\n', 'A change made here', false);
+  const v = await u.sync();
+  assert.equal(v.state, 'available');
+  assert.deepEqual(v.changes.map((c) => c.subject), ['Upstream']);
+});
+
+test('in the middle of a rebase nothing is built', async () => {
+  const { u, calls } = updater();
+  commit(LOCAL, 'README.md', 'mine\n', 'A change made here', false);
+  git(LOCAL, 'checkout', '-q', '--detach');
+  await u.sync();
+  assert.ok(!calls.includes('npm run build'));
 });

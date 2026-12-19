@@ -426,6 +426,9 @@ export async function start() {
   const look = () => { if (store.readConfig().updates && due(updater.read())) updater.check().catch(() => {}); };
   setTimeout(look, 60_000);
   setInterval(look, 3600_000);
+  // Every minute: has the checkout moved to another commit than this server runs (lib/update.ts)? Two git commands
+  // when it has not.
+  setInterval(() => { updater.sync().catch(() => {}); }, 60_000);
   // Done items are read once and kept, which needs the watcher to say what changed.
   store.keepDone();
   watchQueue(store.ROOT, changed);
