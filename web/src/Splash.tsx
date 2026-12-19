@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PIXELS } from './pixels';
-import { reduced } from '@/lib/motion';
+import { dur, reduced } from '@/lib/motion';
 
-// The launch: the pixels of bateson's mark lie loose around the middle of the window. They glide sideways into columns,
-// the columns close up and down into the mark, and the mark settles into its place on the empty page (Empty.tsx) as the
-// page comes in around it. The cells are the mark's own in pixels.ts, and where it lands is measured on the page, so
-// the page's mark takes over where this one stops. The scatter comes from a fixed seed: the same launch every time.
+// The launch: bare ground, and bateson's mark where it lives on the empty page (Empty.tsx), its two rings open. They
+// fill in, left then right, and the page comes in around the settled mark. Nothing travels. The frames are the mark's
+// own in pixels.ts, and its place is measured on the page, so the page's mark takes over where this one stops.
 
 const SEEN = 'bateson:splash';
-const GATHER_MS = 850; // until the last pixel is in the mark
-const HOP_AT = GATHER_MS + 80; // the mark stays a beat
-const HOP_MS = 420;
-const LIFT_AT = HOP_AT + 80; // the page comes in while the mark is on its way
-const DONE_AT = HOP_AT + 2 * 30 + HOP_MS; // the dots leave 30 ms after one another
+const SHOW_AT = 60; // the open mark
+const LEFT_AT = 300; // the left ring starts to fill
+const RIGHT_AT = 570; // then the right
+const ROW_MS = 80; // a ring fills a row at a time, three rows
+const LIFT_AT = 860; // settled a beat, and the page comes in
 const FADE_MS = 450; // --dur-arrive
+const DONE_AT = LIFT_AT + FADE_MS;
 const LONGEST_MS = 4000; // never in the way for longer, whatever happens
 
 // Not when something is waiting for you: on Windows a question opens the window, every time, and the splash stood
-// in front of it for three seconds. Then the page is simply there. With nothing waiting, it plays as before.
+// in front of it. Then the page is simply there. With nothing waiting, it plays.
 //
 // Once per launch: the Mac app's web view keeps sessionStorage across reloads, so a new build does not replay it.
 function shouldPlay() {
@@ -25,74 +25,29 @@ function shouldPlay() {
   try { return !sessionStorage.getItem(SEEN); } catch { return true; }
 }
 
-// mulberry32: small, seeded, good enough for a scatter.
-function rng(seed: number) {
-  return () => {
-    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** A pixel: its cell in the mark, which dot it is in, where in the scatter it starts (0 to 1), and how far behind the first it moves (0 to 1). */
-type Loose = { x: number; y: number; dot: number; u: number; v: number; late: number };
-
 const GRID = 24;
-const MIDDLE = 12.5; // of the mark, in cells
 
-const LOOSE: Loose[] = (() => {
-  const rand = rng(41);
-  const rows = (frame: string) => frame.trim().split('\n');
-  const full = rows(PIXELS.settle.frames[PIXELS.settle.rest]), open = rows(PIXELS.settle.frames[0]);
-  const cells = full.flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [{ x, y }] : [])));
-  // One start in each square of a coarse grid, so the scatter has no clumps or holes, dealt out in any order.
-  const cols = 11, lines = Math.ceil(cells.length / cols);
-  const starts = Array.from({ length: cols * lines }, (_, i) => ({
-    u: ((i % cols) + 0.1 + rand() * 0.8) / cols, v: (Math.floor(i / cols) + 0.1 + rand() * 0.8) / lines, deal: rand(),
-  })).sort((a, b) => a.deal - b.deal);
-  return cells.map(({ x, y }, i) => {
-    const dot = x < 9 ? 0 : x < 15 ? 1 : 2;
-    // The big dot a little ahead, then the rings, then what fills them.
-    const turn = dot === 2 ? 0.17 : open[y][x] === '#' ? 0.5 : 0.9;
-    return { x, y, dot, u: starts[i].u, v: starts[i].v, late: (rand() + turn) / 2 };
-  });
-})();
-
-const clamp = (t: number) => Math.min(Math.max(t, 0), 1);
-// A sine, not a steeper curve: its fastest frame is half the distance of a cubic's, so the eye can follow the pixels.
-const easeInOut = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-/** On the screen's own pixels, so a moving edge stays sharp and cells side by side leave no seam. */
-const snap = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio;
+/** The settle frames, open rings to all three dots, each as its cells. */
+const FRAMES = PIXELS.settle.frames.slice(0, 7).map((frame) =>
+  frame.trim().split('\n').flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [{ x, y }] : []))));
 
 /** Where the mark's grid is in the window, and the size of a cell. */
 type Place = { x: number; y: number; cell: number };
 
-function large(): Place {
-  const cell = 5;
-  return { x: Math.round(innerWidth / 2 - MIDDLE * cell), y: Math.round(innerHeight * 0.48 - MIDDLE * cell), cell };
-}
-
 function home(): Place | null {
   const r = document.querySelector('.calm-mark svg')?.getBoundingClientRect();
-  // Snapped, as the browser draws that mark: its place on the page can fall between two pixels.
+  // On the screen's own pixels, where the browser draws that mark: its place on the page can fall between two.
+  const snap = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio;
   return r ? { x: snap(r.left), y: snap(r.top), cell: r.width / GRID } : null;
 }
 
-/** The pixels at `ms`, as one path. */
+/** The mark at `ms`, as one path. */
 function frame(ms: number, to: Place) {
-  const mid = large();
-  const wide = Math.min(innerWidth * 0.5, 560), high = Math.min(innerHeight * 0.45, 360);
-  const square = (x: number, y: number, c: number) => `M${snap(x)} ${snap(y)}H${snap(x + c)}V${snap(y + c)}H${snap(x)}z`;
-  return LOOSE.map((p) => {
-    const hop = easeInOut(clamp((ms - HOP_AT - p.dot * 30) / HOP_MS));
-    const cell = mix(mid.cell, to.cell, hop);
-    const x = mix(mid.x, to.x, hop) + p.x * cell, y = mix(mid.y, to.y, hop) + p.y * cell;
-    // How much of one move is left, the move starting at `from` (a share of the whole).
-    const left = (from: number) => 1 - easeInOut(clamp((ms / GATHER_MS - from - p.late * 0.14) / 0.42));
-    return square(x + (p.u - 0.5) * wide * left(0.02), y + (p.v - 0.5) * high * left(0.44), cell);
-  }).join('');
+  if (ms < SHOW_AT) return '';
+  const rows = (since: number) => Math.min(3, 1 + Math.floor((ms - since) / ROW_MS));
+  const cells = FRAMES[ms < LEFT_AT ? 0 : ms < RIGHT_AT ? rows(LEFT_AT) : 3 + rows(RIGHT_AT)];
+  const c = to.cell;
+  return cells.map((p) => `M${to.x + p.x * c} ${to.y + p.y * c}h${c}v${c}h${-c}z`).join('');
 }
 
 /**
@@ -141,7 +96,7 @@ export function Splash({ waiting }: { waiting?: boolean }) {
 
   useEffect(() => {
     if (phase !== 'leaving') return;
-    const t = window.setTimeout(() => setPhase('gone'), FADE_MS);
+    const t = window.setTimeout(() => setPhase('gone'), dur('--dur-arrive', 450));
     return () => clearTimeout(t);
   }, [phase]);
 

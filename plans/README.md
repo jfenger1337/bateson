@@ -24,6 +24,6 @@ From an animation audit of the web app (`web/`) at commit 6067ae6. Each plan is 
 
 ## Left alone on purpose
 
-- Reduced motion ends every animation, fades included (`web/src/base.css:255-258`): documented choice.
+- Reduced motion ended every animation, fades included: changed since. It now keeps the fades and takes out the movement (`--move` in `web/src/base.css`).
 - Toasts at 200ms, not Sonner's 400ms (`web/src/app.css:615-616`): documented choice.
 - The press a keyboard pick plays (`web/src/Interview.tsx:172`): there so the key is seen to land.

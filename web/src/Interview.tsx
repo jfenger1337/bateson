@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, filesBase as filesOf, pastedBase as pastedOf } from './lib/api';
 import { flushSync } from 'react-dom';
-import { easeHeight, easeNote, press, swap } from './lib/motion';
+import { dur, easeHeight, easeNote, press, reduced, swap } from './lib/motion';
 import type { Anchor, Answer, Asked, Comment, Decision, Item, Question, Round, Show } from '@lib/types';
 import { Markdown } from './Markdown';
 import { Ring } from './Ring';
@@ -22,8 +22,11 @@ interface Draft { choice: number | null; other: string; images?: string[]; writi
 const pics = (d: Draft) => d.images ?? [];
 const said = (d: Draft) => d.other.trim().length > 0 || pics(d).length > 0;
 
-// The next question comes once your pick has landed: after the dot's settle (--dur-spring, 320ms), not across it.
-const ADVANCE_MS = 340;
+// The next question comes once your pick is seen to land: the dot is in its place halfway through its settle
+// (--dur-spring, 320ms), and the rest of the spring is not worth the wait on every answer.
+const ADVANCE_MS = 160;
+// How long the dots stay warm after the pointer leaves one: within it, the next dot's answer shows at once (app.css).
+const WARM_MS = 400;
 // How long the pointer rests on an option before its sound plays: crossing the list on the way somewhere stays silent.
 const REST_MS = 150;
 
@@ -169,7 +172,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
     if (d.touched && !d.writing && d.choice === oi) { clearTimeout(advanceTimer.current); set(q.id, { choice: null }); return; }
     set(q.id, { choice: oi, writing: false });
     // Picked with its key: the option gives as it would under the pointer, so the key is seen to land.
-    if (!clicked) { const el = document.querySelector(`.interview .opt[data-oi="${oi}"]`); el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); press(el); }
+    if (!clicked) { const el = document.querySelector(`.interview .opt[data-oi="${oi}"]`); el?.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); press(el); }
     if (!last && (clicked || !compared)) {
       clearTimeout(advanceTimer.current);
       advanceTimer.current = window.setTimeout(() => go(at + 1), ADVANCE_MS);
@@ -367,6 +370,18 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
 
   // Two-finger swipe on a trackpad: left for the next question, right for the one before. The question follows
   // the fingers a little, and one swipe moves one question however long the gesture runs on.
+  // Leaving a dot warms the row for a moment; reaching the next one within it keeps it warm.
+  const cooling = useRef<number | undefined>(undefined);
+  const warmDots = (e: React.PointerEvent<HTMLElement>) => {
+    if (!(e.target as Element).closest('.iv-step')) return;
+    const row = e.currentTarget;
+    clearTimeout(cooling.current);
+    if (e.type !== 'pointerout') return;
+    row.classList.add('warm');
+    cooling.current = window.setTimeout(() => row.classList.remove('warm'), WARM_MS);
+  };
+  useEffect(() => () => clearTimeout(cooling.current), []);
+
   const step = useRef((by: number, from = 0) => go(at + by, from));
   step.current = (by: number, from = 0) => go(at + by, from);
   const qRef = useRef<HTMLElement | null>(null);
@@ -382,9 +397,9 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
     const settle = () => {
       const el = qRef.current;
       if (el && !fired && el.style.transform) {
-        el.style.transition = 'transform var(--dur-settle) var(--ease-out)';
+        el.style.transition = reduced() ? 'none' : 'transform var(--dur-settle) var(--ease-out)';
         el.style.transform = 'translateX(0)';
-        window.setTimeout(() => { if (el.style.transform === 'translateX(0)') { el.style.transition = ''; el.style.transform = ''; } }, 220);
+        window.setTimeout(() => { if (el.style.transform === 'translateX(0)') { el.style.transition = ''; el.style.transform = ''; } }, dur('--dur-settle', 200) + 20);
       }
       acc = 0;
       fired = false;
@@ -487,7 +502,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
             The interview's name rides on the same line, quiet, so what it is about is where you look too. */}
         <div className="iv-head">
         {(qs.length > 1 || past.length > 0) && (
-          <nav className="iv-steps" aria-label="Questions">
+          <nav className="iv-steps" aria-label="Questions" onPointerOver={warmDots} onPointerOut={warmDots}>
             {/* The earlier rounds, all in one dot a little apart from this round's: pointing at it lists what you
                 answered, the latest round first. */}
             {past.length > 0 && (

@@ -412,7 +412,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     clearTimeout(pulseTimer.current);
     setPulse(null);
     requestAnimationFrame(() => setPulse(key));
-    pulseTimer.current = window.setTimeout(() => setPulse(null), 1400);
+    pulseTimer.current = window.setTimeout(() => setPulse(null), dur('--dur-flash', 1400));
   };
   useEffect(() => () => clearTimeout(pulseTimer.current), []);
   const toCard = (key: string) => {

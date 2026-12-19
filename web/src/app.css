@@ -25,12 +25,12 @@
 .bar-left, .bar-right { display: flex; align-items: center; gap: var(--space-16); min-width: 0; }
 .bar-left { flex: 1; }
 /* The item in front, by name, in the same place for every kind of item. It arrives with a tint in the item's colour
-   when the item changes and is still otherwise. Short of room, the project goes first, then the name shortens. */
+   when the item changes and never moves: on a decision the work is the one thing that does. Short of room, the project goes first, then the name shortens. */
 .bar-name {
   display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-8); height: calc(1.5em + 4px); line-height: 1.5; overflow: hidden;
   min-width: 0; margin: 0 calc(-1 * var(--space-6)); padding: 2px var(--space-6);
   border-radius: var(--radius-sm); font-size: var(--text-meta); color: var(--text-2);
-  animation: bt-rise var(--dur-swap) var(--ease-out), bt-tint 700ms var(--ease-out);
+  animation: bt-tint var(--dur-arrive) var(--ease-out);
 }
 /* One line high and wrapping: what does not fit beside the name drops out of sight whole, never cut in half. */
 .bar-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -45,10 +45,10 @@
 .bar-sentence.waiting { color: var(--ink); }
 /* A decision on hold: what you did, and the way back, in place of the item's name. Nothing
    floats over the next item. The shortcut reads as a key and is always there. */
-.bar-sentence.said { color: var(--text-2); gap: var(--space-8); animation: bt-rise var(--dur-settle) var(--ease-out); }
+.bar-sentence.said { color: var(--text-2); gap: var(--space-8); }
 .bar-sentence .bar-undo { font-weight: 600; color: var(--ink); }
-/* How many more are waiting: there when you look for it, landing with a rise when it changes. */
-.bar-count { font-variant-numeric: tabular-nums; animation: bt-rise var(--dur-settle) var(--ease-out); }
+/* How many more are waiting: there when you look for it, changing in place. */
+.bar-count { font-variant-numeric: tabular-nums; }
 /* A new version ready, or installed and waiting for a restart: a link with the gift the empty page shows it with. */
 .bar-update { animation: bt-rise var(--dur-settle) var(--ease-out); }
 .bar-key { margin-left: calc(-1 * var(--space-2)); padding: 1px var(--space-4); border-radius: var(--radius-sm); background: var(--hover); font-size: var(--text-micro); color: var(--muted); }
@@ -134,7 +134,9 @@
 }
 /* An option gives a hair under the press: it is the button you press most. Not the row you are writing in. */
 button.opt:active, .own-open:active { scale: 0.985; }
-.opt:hover, .own-open:hover { background: var(--hover); }
+/* Pointing at one shows at once, as its ring does; the fade is only for the option you leave. The four durations
+   are the transition's above, in its order, with the background's taken out. */
+.opt:hover, .own-open:hover { background: var(--hover); transition-duration: 0s, var(--dur-fast), var(--dur-fast), var(--dur-instant); }
 .opt.chosen { background: var(--surface); border-color: var(--border); box-shadow: 0 1px 2px rgba(30, 33, 38, 0.04); }
 /* The recommendation, preselected but not yet yours: the dashed ring and the word say so; the row itself stays bare. */
 .opt.assumed { background: transparent; border-color: transparent; box-shadow: none; }
@@ -209,7 +211,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .own-pic { position: relative; display: block; width: 96px; height: 64px; border: 1px solid var(--border-soft); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
 .own-pic img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
 .own-pic:not(.adding) { animation: own-pop var(--dur-spring) var(--ease-spring); }
-@keyframes own-pop { from { opacity: 0; scale: 0.9; } }
+@keyframes own-pop { from { opacity: 0; scale: calc(1 - 0.1 * var(--move)); } }
 .opt.own.kept .own-pic img { opacity: 0.6; }
 .own-pic-x {
   position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 18px; height: 18px; padding: 0;
@@ -242,8 +244,8 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-q { animation: qr-in-fwd var(--dur-base) var(--ease-out); }
 .iv-q.iv-back { animation-name: qr-in-back; }
 @supports (view-transition-name: none) { .iv-q { animation: none; } }
-@keyframes qr-in-fwd { from { opacity: 0; transform: translateX(8px); } }
-@keyframes qr-in-back { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes qr-in-fwd { from { opacity: 0; transform: translateX(calc(8px * var(--move))); } }
+@keyframes qr-in-back { from { opacity: 0; transform: translateX(calc(-8px * var(--move))); } }
 .iv-title { font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.25; letter-spacing: -0.012em; color: var(--ink); }
 .interview .q-body { margin: var(--space-12) 0 0; }
 /* Your comments on the question's words sit under them, in the reading measure, before the choices. They are the
@@ -395,7 +397,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-step { position: relative; }
 .iv-step-tip {
   position: absolute; top: calc(100% + 6px); left: -8px; z-index: 30; display: none; flex-direction: column; gap: var(--space-2);
-  opacity: 0; translate: 0 -3px; transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out), display var(--dur-fast) allow-discrete;
+  opacity: 0; translate: 0 calc(-3px * var(--move)); transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out), display var(--dur-fast) allow-discrete;
   width: max-content; max-width: 320px; padding: var(--space-8) var(--space-12); border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--surface); box-shadow: var(--shadow-card); text-align: left; white-space: normal; pointer-events: none;
 }
@@ -404,7 +406,10 @@ button.opt:active, .own-open:active { scale: 0.985; }
    counts as a hover and would leave it over the question. */
 @media (hover: hover) and (pointer: fine) {
   .iv-step:hover .iv-step-tip { display: flex; opacity: 1; translate: none; }
-  @starting-style { .iv-step:hover .iv-step-tip { opacity: 0; translate: 0 -3px; } }
+  @starting-style { .iv-step:hover .iv-step-tip { opacity: 0; translate: 0 calc(-3px * var(--move)); } }
+  /* Going along the dots, only the first one fades in: the next is there at once, and the one before it gone
+     (Interview.tsx sets .warm once a dot has been left, for a moment). */
+  .iv-steps.warm:has(.iv-step:hover) .iv-step-tip { transition: none; }
 }
 /* The earlier rounds' dot: quieter than this round's, and its list stops at the window's height, latest first. */
 .iv-step.earlier { opacity: 0.55; }
@@ -428,8 +433,6 @@ button.opt:active, .own-open:active { scale: 0.985; }
 
 /* ---- Rings */
 .ring { flex: none; display: block; }
-.ring-pulse { animation: qr-pulse 1.8s ease-in-out infinite; }
-@keyframes qr-pulse { 50% { opacity: 0.35; } }
 
 /* ---- Keys */
 .key {
@@ -568,7 +571,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
    said before, and the agent's answer. Pointing at one lights the other. */
 .asked-card { background: var(--linen); border-color: transparent; cursor: pointer; overflow: hidden; } /* clips its words while it eases open */
 .asked-card.hot { border-color: rgba(141, 165, 131, 0.8); }
-.asked-card.flash { animation: asked-flash 1.4s var(--ease-out); }
+.asked-card.flash { animation: asked-flash var(--dur-flash) var(--ease-out); }
 @keyframes asked-flash { 0%, 50% { border-color: var(--border-strong); box-shadow: var(--shadow-card); } }
 .asked-head { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 .asked-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-label); color: var(--muted); }
@@ -637,6 +640,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   left: 50%; right: auto; width: max-content; max-width: calc(100vw - 32px); translate: -50% 0;
   transition: transform var(--dur-settle) var(--ease-out), opacity var(--dur-settle) var(--ease-out), height var(--dur-settle) var(--ease-out);
 }
+/* With reduced motion a toast fades where it belongs, and so do the switch's knob and a card's chevron. */
+:root[data-motion="reduced"] [data-sonner-toaster] [data-sonner-toast].toast { transition: opacity var(--dur-settle) var(--ease-out); }
+:root[data-motion="reduced"] :is(.switch span, .asked-fold) { transition-duration: 1ms; }
 .toast {
   display: flex; align-items: center; gap: var(--space-14);
   padding: var(--space-10) var(--space-14); border-radius: var(--radius-lg); background: var(--ink); color: var(--surface);
@@ -656,8 +662,8 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   animation: cm-in var(--dur-fast) var(--ease-out);
 }
 .cm[data-state='closed'] { animation: cm-out var(--dur-instant) var(--ease-out) forwards; }
-@keyframes cm-in { from { opacity: 0; scale: 0.96; } to { opacity: 1; scale: 1; } }
-@keyframes cm-out { from { opacity: 1; } to { opacity: 0; scale: 0.98; } }
+@keyframes cm-in { from { opacity: 0; scale: calc(1 - 0.04 * var(--move)); } to { opacity: 1; scale: 1; } }
+@keyframes cm-out { from { opacity: 1; } to { opacity: 0; scale: calc(1 - 0.02 * var(--move)); } }
 .cm-item {
   position: relative; display: flex; align-items: center; gap: var(--space-8);
   height: var(--control); padding: 0 var(--space-8); border-radius: var(--radius-md);
@@ -742,7 +748,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .ama-meta { flex: none; white-space: nowrap; }
 .ama-when { flex: none; margin-left: auto; padding-left: var(--space-16); font-size: var(--text-meta); color: var(--faint); white-space: nowrap; }
 /* bt-rise, but to the row's own faded opacity rather than to full. */
-@keyframes ama-rise { from { opacity: 0; translate: 0 6px; } }
+@keyframes ama-rise { from { opacity: 0; translate: 0 calc(6px * var(--move)); } }
 .calm.again .amas li:not(.new) { animation: none; }
 
 /* ---- Settings (⌘,) */
@@ -794,16 +800,16 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 /* An agent at work: Bateson's dashed ring for something automatic. It turns once as the agent arrives and then holds
    still: the dashes already say it is at work, and a page with nothing waiting on you stays quiet until something changes. */
 .agents .ring-dashed { color: var(--ink); animation: check-spin 1.2s var(--ease-out), qr-arrive-ring var(--dur-arrive) var(--ease-out); }
-@keyframes qr-arrive-ring { from { opacity: 0; scale: 0.6; } }
-:root[data-motion="reduced"] .agents .ring-dashed { animation: none; }
+@keyframes qr-arrive-ring { from { opacity: 0; scale: calc(1 - 0.4 * var(--move)); } }
+:root[data-motion="reduced"] .agents .ring-dashed { animation: qr-arrive-ring var(--dur-arrive) var(--ease-out); } /* it arrives without its turn */
 /* Back on this page after the first time (Empty.tsx): nothing arrives again, it is simply there. */
 .calm.again :is(.calm-mark, .agents li) { animation: none; }
 .calm.again .agents .ring-dashed { animation: none; }
 
-/* The launch splash (Splash.tsx): the loose pixels of bateson's mark over the bare ground, until the ground lifts. */
+/* The launch splash (Splash.tsx): bateson's mark settling on the bare ground, in its place on the page, until the ground lifts. */
 .splash { position: fixed; inset: 0; z-index: 100; cursor: pointer; }
 .splash::before { content: ''; position: absolute; inset: 0; background: var(--work); transition: opacity var(--dur-arrive) var(--ease-out); }
-.splash-pixels { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--faint-2); animation: qr-fade var(--dur-arrive) var(--ease-out); }
+.splash-pixels { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--faint-2); }
 :is(.splash-lifting, .splash-leaving) { pointer-events: none; }
 :is(.splash-lifting, .splash-leaving)::before { opacity: 0; }
 .splash-leaving .splash-pixels { opacity: 0; animation: none; transition: opacity var(--dur-fast) var(--ease-out); }
@@ -883,30 +889,33 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 ::view-transition-group(*) { animation-duration: var(--dur-swap); animation-timing-function: var(--ease-out); }
 ::view-transition-old(*) { animation-duration: var(--dur-instant); animation-timing-function: var(--ease-out); }
 ::view-transition-new(*) { animation-duration: var(--dur-swap); animation-timing-function: var(--ease-out); }
+/* With reduced motion a swap is its fades: what changes size or place between the two is there at once. */
+:root[data-motion="reduced"]::view-transition-group(*) { animation-duration: 1ms; }
 /* The work: what you decided fades where it stands and is all but gone before the next thing rises in, so the two
    are never both there to read. */
 ::view-transition-old(work) { animation: swap-out var(--dur-instant) var(--ease-out) both; }
 ::view-transition-new(work) { animation: bt-rise var(--dur-swap) var(--ease-out) 40ms both; }
 @keyframes swap-out { to { opacity: 0; } }
-/* A question: out the way you are going, the next one in from the other side. --q-dir is 1 forward and -1 back;
+/* A question: out the way you are going, the next one in from the other side, the two crossing: they are apart
+   by their travel, so the next does not wait for the last to go. --q-dir is 1 forward and -1 back;
    --q-from is how far a swipe had already carried it (Interview.tsx). */
 ::view-transition-old(question) { animation: q-out var(--dur-instant) var(--ease-out) both; }
-::view-transition-new(question) { animation: q-in var(--dur-swap) var(--ease-out) 40ms both; }
+::view-transition-new(question) { animation: q-in var(--dur-swap) var(--ease-out) both; }
 @keyframes q-out {
   from { transform: translateX(var(--q-from, 0px)); }
-  to { opacity: 0; transform: translateX(calc(var(--q-from, 0px) - var(--q-dir, 1) * 14px)); }
+  to { opacity: 0; transform: translateX(calc(var(--q-from, 0px) - var(--q-dir, 1) * var(--move) * 14px)); }
 }
-@keyframes q-in { from { opacity: 0; transform: translateX(calc(var(--q-dir, 1) * 14px)); } }
+@keyframes q-in { from { opacity: 0; transform: translateX(calc(var(--q-dir, 1) * var(--move) * 14px)); } }
 /* The decision bar comes up from the foot of the window with the first item and goes back down after the last. */
 ::view-transition-new(decide):only-child { animation: decide-in var(--dur-swap) var(--ease-out) both; }
 ::view-transition-old(decide):only-child { animation: decide-out var(--dur-fast) var(--ease-out) both; }
-@keyframes decide-in { from { opacity: 0; transform: translateY(8px); } }
-@keyframes decide-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes decide-in { from { opacity: 0; transform: translateY(calc(8px * var(--move))); } }
+@keyframes decide-out { to { opacity: 0; transform: translateY(calc(8px * var(--move))); } }
 /* A picture at full size: it comes up a hair small and goes back the same way. */
 ::view-transition-new(zoomed):only-child { animation: zoom-in var(--dur-base) var(--ease-out) both; }
 ::view-transition-old(zoomed):only-child { animation: zoom-out var(--dur-fast) var(--ease-out) both; }
-@keyframes zoom-in { from { opacity: 0; scale: 0.98; } }
-@keyframes zoom-out { to { opacity: 0; scale: 0.98; } }
+@keyframes zoom-in { from { opacity: 0; scale: calc(1 - 0.02 * var(--move)); } }
+@keyframes zoom-out { to { opacity: 0; scale: calc(1 - 0.02 * var(--move)); } }
 
 /* ---- Every key (Keys.tsx, ?): a card over the page, the screen you are on first. It opens as a menu does. */
 .keys-sheet {

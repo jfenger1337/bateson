@@ -1,4 +1,5 @@
 // Full or reduced motion: the setting ("motion" in config.json), or the system's when the setting is "system".
+// Reduced is not none: what fades still fades, and nothing travels, turns or changes size (base.css, --move).
 // The answer goes on <html data-motion>, which base.css and app.css read, and reduced() answers the same for the
 // code that moves things itself (Splash, Pixel). index.html sets it before the first paint from the copy kept in
 // localStorage, so the launch splash already knows. "full" is for someone whose system asks for reduced motion
@@ -37,12 +38,12 @@ type Doc = Document & { startViewTransition?: (update: () => void) => { finished
 /**
  * A change of what is on screen, with the old leaving as the new arrives (the browser's view transition). `update`
  * makes the change and must have it on the page when it returns (flushSync). Where the browser has no view
- * transitions, with reduced motion, and under the launch splash, the change is made at once.
+ * transitions, and under the launch splash, the change is made at once. With reduced motion it is the fades alone.
  */
 export function swap(kind: Swap, update: () => void) {
   const doc = document as Doc;
   const root = document.documentElement;
-  if (!doc.startViewTransition || reduced() || document.hidden || document.querySelector('.splash')) { update(); return; }
+  if (!doc.startViewTransition || document.hidden || document.querySelector('.splash')) { update(); return; }
   root.dataset.swap = kind;
   const done = () => { if (root.dataset.swap === kind && now === running) delete root.dataset.swap; };
   const now = ++running;
