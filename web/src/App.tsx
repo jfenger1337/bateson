@@ -405,8 +405,8 @@ export function App() {
         <div className="bar-left">
           <Logo />
           {said ? (
-            <span className="bar-sentence said" role="status">
-              {said.label}
+            <span key={said.id} className="bar-sentence said" role="status">
+              <span>{said.label}</span>
               <button type="button" className="btn-link inline bar-undo" onClick={said.undo}>Undo</button>
               <span className="bar-key" aria-hidden>{MOD}Z</span>
             </span>

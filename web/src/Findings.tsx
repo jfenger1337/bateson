@@ -50,6 +50,7 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
     const root = document.documentElement.style;
     root.setProperty('--q-dir', n > at ? '1' : '-1');
     root.setProperty('--q-from', '0px');
+    root.setProperty('--q-slide', '0');
     swap('question', () => flushSync(() => { setDir(n > at ? 'fwd' : 'back'); setAt(n); }));
   };
   const later = (by = 1) => { clearTimeout(timer.current); timer.current = window.setTimeout(() => go(at + by), ADVANCE_MS); };

@@ -44,7 +44,14 @@
 .bar-sentence.waiting { color: var(--ink); }
 /* A decision on hold: what you did, and the way back, in place of the item's name. Nothing
    floats over the next item. The shortcut reads as a key and is always there. */
-.bar-sentence.said { color: var(--text-2); gap: var(--space-8); }
+.bar-sentence.said { gap: var(--space-8); }
+/* It is the answer to what you just did, so it is the one thing in the bar that arrives: its word, then the way
+   back, then the key, each a moment after the last, coming up into focus. Two colours: the sentence's grey, and
+   ink for the one thing you can press. */
+.bar-sentence.said > * { animation: said-in var(--dur-spring) var(--ease-out) both; }
+.bar-sentence.said > :nth-child(2) { animation-delay: 50ms; }
+.bar-sentence.said > :nth-child(3) { animation-delay: 100ms; }
+@keyframes said-in { from { opacity: 0; transform: translateY(calc(4px * var(--move))); filter: blur(calc(3px * var(--move))); } }
 .bar-sentence .bar-undo { font-weight: 600; color: var(--ink); }
 /* How many more are waiting: there when you look for it, changing in place. */
 .bar-count { font-variant-numeric: tabular-nums; }
@@ -133,7 +140,8 @@
 }
 /* An option gives a hair under the press: it is the button you press most. Not the row you are writing in. */
 button.opt:active, .own-open:active { scale: 0.985; }
-/* Pointing at one shows at once, as its ring does; the fade is only for the option you leave. The four durations
+/* Pointing at one shows at once, as its ring does; the fade is only for the option you leave. So it is with
+   everything you point at: where a hover has a transition, its duration is 0s while the pointer is there. The four durations
    are the transition's above, in its order, with the background's taken out. */
 .opt:hover, .own-open:hover { background: var(--hover); transition-duration: 0s, var(--dur-fast), var(--dur-fast), var(--dur-instant); }
 .opt.chosen { background: var(--surface); border-color: var(--border); box-shadow: 0 1px 2px rgba(30, 33, 38, 0.04); }
@@ -221,7 +229,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 
 .iv-steps { display: flex; align-items: center; gap: var(--space-2); flex: none; }
 .iv-step { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--faint); cursor: pointer; }
-.iv-step:hover { color: var(--muted); }
+.iv-step:hover { color: var(--muted); transition-duration: 0s; }
 .iv-step.here { color: var(--ink); }
 /* The dots are in the item's colour, each round a little apart from the next. The question you are on is in the
    colour's ink, a step stronger than the rest. */
@@ -325,7 +333,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
   overflow: hidden; cursor: pointer; opacity: 0.6; transition: opacity var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
   display: flex; align-items: center; justify-content: center; font-size: var(--text-micro); color: var(--muted);
 }
-.iv-thumb:hover { opacity: 1; }
+.iv-thumb:hover { opacity: 1; transition-duration: 0s; }
 .iv-thumb.here { opacity: 1; border-color: var(--ink); }
 .iv-thumb img { width: 100%; height: 100%; object-fit: cover; }
 /* Code starts at the top, at the panel's width, under its file name. */
@@ -389,7 +397,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-sum-a { grid-column: 2; grid-row: 2; font-size: var(--text-title); font-weight: 500; line-height: 1.4; }
 .iv-sum-a.none { color: var(--late); font-weight: 400; }
 .iv-sum-edit { grid-column: 3; grid-row: 1 / 3; align-self: center; font-size: var(--text-meta); color: var(--muted); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
-.iv-sum-row:hover .iv-sum-edit, .iv-sum-row:focus-visible .iv-sum-edit { opacity: 1; }
+.iv-sum-row:hover .iv-sum-edit, .iv-sum-row:focus-visible .iv-sum-edit { opacity: 1; transition-duration: 0s; }
 
 /* Pointing at a dot shows that question and your answer, under the dots in the bar, left-aligned with them. */
 .iv-step { position: relative; }
@@ -521,7 +529,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .note-where q { font-size: var(--text-meta); font-style: italic; color: var(--text-2); }
 .note-text { margin-top: var(--space-6); font-size: var(--text-body); line-height: 1.5; color: var(--ink); white-space: pre-wrap; }
 .note-remove { position: absolute; top: var(--space-8); right: var(--space-8); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
-.note-card:hover .note-remove, .note-remove:focus-visible { opacity: 1; }
+.note-card:hover .note-remove, .note-remove:focus-visible { opacity: 1; transition-duration: 0s; }
 .note-field { width: 100%; margin-top: var(--space-8); padding: 0; border: 0; background: transparent; font-size: var(--text-body); line-height: 1.5; color: var(--ink); resize: none; field-sizing: content; min-height: 60px; }
 .note-actions { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-12); margin-top: var(--space-8); }
 
@@ -581,6 +589,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 }
 .notes > .asked-mark { position: absolute; pointer-events: auto; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .notes > .asked-mark[hidden] { display: none; }
+.asked-mark:hover { transition-duration: 0s; }
 .asked-mark.hot, .asked-mark:hover { background: var(--ink); border-color: var(--ink); color: var(--surface); }
 /* What the agent did, at a glance: changed in green, answered in slate, kept in amber, no reply in grey. */
 .asked-state { padding: 1px var(--space-8); border-radius: var(--radius-full); font-size: var(--text-label); font-weight: 500; line-height: 1.5; }
@@ -870,7 +879,7 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 [data-theme='dark'] .switch.on span { background: var(--surface); }
 /* A light picture on the dark ground glares: it rests a step dimmer and comes to its true colours under the pointer. */
 [data-theme='dark'] .iv-preview-stage img { filter: brightness(0.86); transition: filter var(--dur-base) var(--ease-out); }
-[data-theme='dark'] .iv-preview-stage:hover img { filter: none; }
+[data-theme='dark'] .iv-preview-stage:hover img { filter: none; transition-duration: 0s; }
 
 /* ---- Swaps (lib/motion.ts swap): the old leaves as the new arrives, by the browser's view transition. What takes
    part is named only while a swap runs (data-swap on <html>), so nothing is lifted into a layer of its own the
@@ -894,16 +903,18 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 ::view-transition-old(work) { animation: swap-out var(--dur-instant) var(--ease-out) both; }
 ::view-transition-new(work) { animation: bt-rise var(--dur-swap) var(--ease-out) 40ms both; }
 @keyframes swap-out { to { opacity: 0; } }
-/* A question: out the way you are going, the next one in from the other side, the two crossing: they are apart
-   by their travel, so the next does not wait for the last to go. --q-dir is 1 forward and -1 back;
+/* A question after a swipe: out the way your fingers went, the next one in from the other side, the two crossing:
+   they are apart by their travel, so the next does not wait for the last to go. After a key or a click nothing
+   was dragged (--q-slide is 0): the question fades where it stands, and the next waits 40ms so the two are never
+   both there to read. --q-dir is 1 forward and -1 back;
    --q-from is how far a swipe had already carried it (Interview.tsx). */
 ::view-transition-old(question) { animation: q-out var(--dur-instant) var(--ease-out) both; }
-::view-transition-new(question) { animation: q-in var(--dur-swap) var(--ease-out) both; }
+::view-transition-new(question) { animation: q-in var(--dur-swap) var(--ease-out) calc((1 - var(--q-slide, 1)) * 40ms) both; }
 @keyframes q-out {
   from { transform: translateX(var(--q-from, 0px)); }
-  to { opacity: 0; transform: translateX(calc(var(--q-from, 0px) - var(--q-dir, 1) * var(--move) * 14px)); }
+  to { opacity: 0; transform: translateX(calc(var(--q-from, 0px) - var(--q-dir, 1) * var(--q-slide, 1) * var(--move) * 14px)); }
 }
-@keyframes q-in { from { opacity: 0; transform: translateX(calc(var(--q-dir, 1) * var(--move) * 14px)); } }
+@keyframes q-in { from { opacity: 0; transform: translateX(calc(var(--q-dir, 1) * var(--q-slide, 1) * var(--move) * 14px)); } }
 /* The decision bar comes up from the foot of the window with the first item and goes back down after the last. */
 ::view-transition-new(decide):only-child { animation: decide-in var(--dur-swap) var(--ease-out) both; }
 ::view-transition-old(decide):only-child { animation: decide-out var(--dur-fast) var(--ease-out) both; }

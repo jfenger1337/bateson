@@ -144,13 +144,15 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   };
 
   // `from`: how far a swipe had carried the question already, so it leaves from where the fingers left it.
-  const go = (i: number, from = 0) => {
+  // `swiped`: only then does it slide; after a key or a click it fades in place (app.css, "Swaps").
+  const go = (i: number, from = 0, swiped = false) => {
     clearTimeout(advanceTimer.current);
     const n = Math.max(0, Math.min(qs.length - 1, i));
     if (n === at) return;
     const root = document.documentElement.style;
     root.setProperty('--q-dir', n > at ? '1' : '-1');
     root.setProperty('--q-from', `${from}px`);
+    root.setProperty('--q-slide', swiped ? '1' : '0');
     swap('question', () => flushSync(() => {
       settleNote();
       setPicked(null);
@@ -382,8 +384,8 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   };
   useEffect(() => () => clearTimeout(cooling.current), []);
 
-  const step = useRef((by: number, from = 0) => go(at + by, from));
-  step.current = (by: number, from = 0) => go(at + by, from);
+  const step = useRef((by: number, from = 0, swiped = false) => go(at + by, from, swiped));
+  step.current = (by: number, from = 0, swiped = false) => go(at + by, from, swiped);
   const qRef = useRef<HTMLElement | null>(null);
 
   // The question's height, for the drop above it (app.css).
@@ -429,7 +431,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
         fired = true;
         const from = Math.max(-40, Math.min(40, -acc * 0.25));
         if (qRef.current) { qRef.current.style.transition = ''; qRef.current.style.transform = ''; }
-        step.current(acc > 0 ? 1 : -1, from);
+        step.current(acc > 0 ? 1 : -1, from, true);
       }
     };
     window.addEventListener('wheel', onWheel, { passive: false });
