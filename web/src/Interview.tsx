@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, filesBase as filesOf, pastedBase as pastedOf } from './lib/api';
 import { flushSync } from 'react-dom';
-import { dur, easeHeight, easeNote, press, reduced, swap } from './lib/motion';
+import { easeHeight, easeNote, press, reduced, swap } from './lib/motion';
 import type { Anchor, Answer, Asked, Comment, Decision, Item, Question, Round, Show } from '@lib/types';
 import { Markdown } from './Markdown';
 import { Ring } from './Ring';
@@ -143,15 +143,13 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
     }).catch(() => {});
   };
 
-  // `from`: how far a swipe had carried the question already, so it leaves from where the fingers left it.
   // `swiped`: only then does it slide; after a key or a click it fades in place (app.css, "Swaps").
-  const go = (i: number, from = 0, swiped = false) => {
+  const go = (i: number, swiped = false) => {
     clearTimeout(advanceTimer.current);
     const n = Math.max(0, Math.min(qs.length - 1, i));
     if (n === at) return;
     const root = document.documentElement.style;
     root.setProperty('--q-dir', n > at ? '1' : '-1');
-    root.setProperty('--q-from', `${from}px`);
     root.setProperty('--q-slide', swiped ? '1' : '0');
     swap('question', () => flushSync(() => {
       settleNote();
@@ -370,8 +368,8 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
     return () => { reg.delete('qr-note'); reg.delete('qr-note-active'); };
   }, [notes, noting, hotNote, q?.id]);
 
-  // Two-finger swipe on a trackpad: left for the next question, right for the one before. The question follows
-  // the fingers a little, and one swipe moves one question however long the gesture runs on.
+  // Two-finger swipe on a trackpad: left for the next question, right for the one before. The question holds
+  // still until the swipe has turned it, and one swipe moves one question however long the gesture runs on.
   // Leaving a dot warms the row for a moment; reaching the next one within it keeps it warm.
   const cooling = useRef<number | undefined>(undefined);
   const warmDots = (e: React.PointerEvent<HTMLElement>) => {
@@ -384,9 +382,8 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   };
   useEffect(() => () => clearTimeout(cooling.current), []);
 
-  const step = useRef((by: number, from = 0, swiped = false) => go(at + by, from, swiped));
-  step.current = (by: number, from = 0, swiped = false) => go(at + by, from, swiped);
-  const qRef = useRef<HTMLElement | null>(null);
+  const step = useRef((by: number) => go(at + by, true));
+  step.current = (by: number) => go(at + by, true);
 
   // The question's height, for the drop above it (app.css).
   const pageRef = usePageHeight<HTMLElement>();
@@ -395,17 +392,6 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
     let acc = 0;
     let fired = false;
     let idle: number | undefined;
-    // A swipe let go short of the next question: the question eases back to where it was.
-    const settle = () => {
-      const el = qRef.current;
-      if (el && !fired && el.style.transform) {
-        el.style.transition = reduced() ? 'none' : 'transform var(--dur-settle) var(--ease-out)';
-        el.style.transform = 'translateX(0)';
-        window.setTimeout(() => { if (el.style.transform === 'translateX(0)') { el.style.transition = ''; el.style.transform = ''; } }, dur('--dur-settle', 200) + 20);
-      }
-      acc = 0;
-      fired = false;
-    };
     // A sideways scroll over something that scrolls sideways itself (a long line of code, an answer being typed)
     // is that thing's, not a turn to the next question.
     const scrollsSideways = (t: EventTarget | null) => {
@@ -418,23 +404,17 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
     };
     const onWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || scrollsSideways(e.target)) return;
-      e.preventDefault();
       clearTimeout(idle);
-      idle = window.setTimeout(settle, 180);
+      idle = window.setTimeout(() => { acc = 0; fired = false; }, 180);
       if (fired) return;
       acc += e.deltaX;
-      if (qRef.current) {
-        qRef.current.style.transition = 'none';
-        qRef.current.style.transform = `translateX(${Math.max(-40, Math.min(40, -acc * 0.25))}px)`;
-      }
       if (Math.abs(acc) > 90) {
         fired = true;
-        const from = Math.max(-40, Math.min(40, -acc * 0.25));
-        if (qRef.current) { qRef.current.style.transition = ''; qRef.current.style.transform = ''; }
-        step.current(acc > 0 ? 1 : -1, from, true);
+        step.current(acc > 0 ? 1 : -1);
       }
     };
-    window.addEventListener('wheel', onWheel, { passive: false });
+    // Passive: WebKit does not scroll a page that may not bounce (base.css) while a listener could cancel the scroll.
+    window.addEventListener('wheel', onWheel, { passive: true });
     return () => { window.removeEventListener('wheel', onWheel); clearTimeout(idle); };
   }, []);
 
@@ -551,7 +531,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
           <span className="iv-name" title={item.title}>{item.title}</span>
         </div>
       {(
-      <section key={q.id} ref={qRef} className={`iv-q iv-${dir}`}>
+      <section key={q.id} className={`iv-q iv-${dir}`}>
         <div className="iv-text">
         {replied && <Replies asked={replied.comments} round={replied.n} opened={opened} onToggle={(k) => setOpened((o) => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n; })} />}
         {/* The question's words: select any of them to comment (data-comments lets the right-click menu offer it). */}

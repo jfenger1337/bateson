@@ -134,8 +134,8 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-/* The app frame fills the viewport and never scrolls; no page-level bounce either. */
-html, body { overscroll-behavior-y: none; }
+/* The app frame fills the viewport and never scrolls; no page-level bounce either, up or sideways. */
+html, body { overscroll-behavior: none; }
 #root { isolation: isolate; }
 body {
   position: relative;

@@ -49,7 +49,6 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
     if (n === at) return;
     const root = document.documentElement.style;
     root.setProperty('--q-dir', n > at ? '1' : '-1');
-    root.setProperty('--q-from', '0px');
     root.setProperty('--q-slide', '0');
     swap('question', () => flushSync(() => { setDir(n > at ? 'fwd' : 'back'); setAt(n); }));
   };

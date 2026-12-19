@@ -110,7 +110,7 @@
 /* Code at one size across the app: 0.875em inline (14px in 16px text), 13px in blocks, diffs and excerpts. */
 /* Weight 400: Plex Mono ships 400 and 500 only, so the prose's 450 would pick the bold one. */
 .prose code { font-family: var(--mono); font-size: 0.875em; font-weight: 400; padding: 0.1em 0.35em; border-radius: var(--radius-sm); background: var(--tint); }
-.prose pre { padding: var(--space-14) var(--space-16); border-radius: var(--radius); background: var(--linen); overflow-x: auto; }
+.prose pre { padding: var(--space-14) var(--space-16); border-radius: var(--radius); background: var(--linen); overflow-x: auto; overscroll-behavior-x: none; }
 .prose pre code { padding: 0; background: none; font-size: 0.8125em; line-height: 1.6; }
 .prose blockquote { margin-left: 0; padding-left: var(--space-16); border-left: 2px solid var(--border-strong); color: var(--text-2); }
 .prose table { border-collapse: collapse; font-family: var(--sans); font-size: var(--text-body); }
@@ -299,11 +299,11 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .with-preview .iv-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 .with-preview .iv-q { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .with-preview .iv-text {
-  flex: 1 1 0; min-height: 33%; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--space-12) var(--space-32) 0;
+  flex: 1 1 0; min-height: 33%; overflow-y: auto; overscroll-behavior: none; padding: 0 var(--space-12) var(--space-32) 0;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-32)), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-32)), transparent);
 }
-.with-preview .options { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding-top: var(--space-16); }
+.with-preview .options { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: none; padding-top: var(--space-16); }
 
 /* A question about something you can look at: the question on the left, the thing itself beside it. The two
    panes fill the window between the bar and the decision bar; the page itself does not scroll, and the question
@@ -323,7 +323,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-preview {
   min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-16);
 }
-.iv-preview-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--space-16); overflow: auto; }
+.iv-preview-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--space-16); overflow: auto; overscroll-behavior: none; }
 .iv-preview-stage img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; border-radius: var(--radius); }
 .iv-preview-stage img[src$='.svg'] { min-width: 96px; min-height: 96px; }
 /* Several things: one large, and a strip of thumbnails to pick from. */
@@ -550,7 +550,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .fd-sev { font-weight: 500; color: var(--text-2); }
 .fd-sev.fd-high { color: #8A4A32; }
 .findings .iv-title { font-size: var(--text-heading); line-height: 1.25; }
-.fd-code { margin-top: var(--space-20); padding: var(--space-8) 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow-x: auto; }
+.fd-code { margin-top: var(--space-20); padding: var(--space-8) 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow-x: auto; overscroll-behavior-x: none; }
 .fd-line { display: grid; grid-template-columns: 48px 1fr; font-family: var(--mono); font-size: var(--text-meta); line-height: 20px; }
 .fd-line::before { content: attr(data-n); padding-right: var(--space-12); text-align: right; font-size: var(--text-micro); color: var(--faint-3); user-select: none; -webkit-user-select: none; }
 /* font: inherit, or the browser's own code { font-family: monospace } puts the line in the system's mono, not Plex. */
@@ -700,6 +700,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   .asks .iv-text { overflow: visible; min-height: 0; padding-bottom: var(--space-16); -webkit-mask-image: none; mask-image: none; }
   .asks .options { overflow: visible; }
   .iv-preview { order: -1; height: 40vh; }
+  .iv-preview-stage { overscroll-behavior: auto; } /* the page scrolls on from it */
   .iv-preview.fit { height: auto; max-height: 40vh; padding-top: 0; }
 }
 @media (max-width: 760px) {
@@ -904,13 +905,11 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 /* A question after a swipe: out the way your fingers went, the next one in from the other side, the two crossing:
    they are apart by their travel, so the next does not wait for the last to go. After a key or a click nothing
    was dragged (--q-slide is 0): the question fades where it stands, and the next waits 40ms so the two are never
-   both there to read. --q-dir is 1 forward and -1 back;
-   --q-from is how far a swipe had already carried it (Interview.tsx). */
+   both there to read. --q-dir is 1 forward and -1 back. */
 ::view-transition-old(question) { animation: q-out var(--dur-instant) var(--ease-out) both; }
 ::view-transition-new(question) { animation: q-in var(--dur-swap) var(--ease-out) calc((1 - var(--q-slide, 1)) * 40ms) both; }
 @keyframes q-out {
-  from { transform: translateX(var(--q-from, 0px)); }
-  to { opacity: 0; transform: translateX(calc(var(--q-from, 0px) - var(--q-dir, 1) * var(--q-slide, 1) * var(--move) * 14px)); }
+  to { opacity: 0; transform: translateX(calc(-1 * var(--q-dir, 1) * var(--q-slide, 1) * var(--move) * 14px)); }
 }
 @keyframes q-in { from { opacity: 0; transform: translateX(calc(var(--q-dir, 1) * var(--q-slide, 1) * var(--move) * 14px)); } }
 /* The decision bar comes up from the foot of the window with the first item and goes back down after the last. */
@@ -932,7 +931,7 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
   animation: qr-fade var(--dur-fast) var(--ease-out);
 }
 .keys-card {
-  width: 100%; max-width: 520px; max-height: 100%; overflow-y: auto; padding: var(--space-16) var(--space-20) var(--space-20);
+  width: 100%; max-width: 520px; max-height: 100%; overflow-y: auto; overscroll-behavior: none; padding: var(--space-16) var(--space-20) var(--space-20);
   border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-menu);
   animation: cm-in var(--dur-fast) var(--ease-out);
 }
