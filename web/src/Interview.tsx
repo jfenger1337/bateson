@@ -583,7 +583,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
                 />
                 <div className="note-actions">
                   <button className="btn-quiet sm" onClick={() => setNoting(null)}>Cancel</button>
-                  <button className="btn-primary sm" onClick={saveNote} disabled={!noting.text.trim()}>{noting.id ? 'Save' : 'Add'} <span className="key on-ink">⏎</span></button>
+                  <button className="btn-primary sm" onClick={saveNote} disabled={!noting.text.trim()}>{noting.id ? 'Save' : 'Add'} <span className="key">⏎</span></button>
                 </div>
               </div>
             )}
@@ -740,11 +740,11 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
               // The last question sends the round. If an earlier one is still open, sending takes you to it instead:
               // the bar does not spell it out, the question itself is where you answer it.
               <button className="btn-primary" onClick={send} aria-disabled={!open && !answered(q.id)}>
-                {qs.length === 1 ? 'Send answer' : `Send ${qs.length} answers`} <span className="key on-ink">⏎</span>
+                {qs.length === 1 ? 'Send answer' : `Send ${qs.length} answers`} <span className="key">⏎</span>
               </button>
             ) : (
               <button className="btn-primary" onClick={next} aria-disabled={!q || !answered(q.id)}>
-                Next <span className="key on-ink">⏎</span>
+                Next <span className="key">⏎</span>
               </button>
             )}
           </div>

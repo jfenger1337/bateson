@@ -263,9 +263,9 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
             <button className="btn-ghost" onClick={() => onLater(item)}>Later <span className="key">L</span></button>
             {at > 0 && <button className="btn-pill lg" onClick={() => go(at - 1)}>Back <span className="key">←</span></button>}
             {reviewing ? (
-              <button className="btn-primary" onClick={send}>Send <span className="key on-ink">⏎</span></button>
+              <button className="btn-primary" onClick={send}>Send <span className="key">⏎</span></button>
             ) : (
-              <button className="btn-primary" onClick={next}>Next <span className="key on-ink">⏎</span></button>
+              <button className="btn-primary" onClick={next}>Next <span className="key">⏎</span></button>
             )}
           </div>
         </div>

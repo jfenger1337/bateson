@@ -615,7 +615,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
               />
               <div className="note-actions">
                 <button className="btn-quiet sm" onClick={() => setDraft(null)}>Cancel</button>
-                <button className="btn-primary sm" onClick={save} disabled={!draft.text.trim()}>{draft.send ? 'Send back' : draft.id ? 'Save' : 'Add'} <span className="key on-ink">⏎</span></button>
+                <button className="btn-primary sm" onClick={save} disabled={!draft.text.trim()}>{draft.send ? 'Send back' : draft.id ? 'Save' : 'Add'} <span className="key">⏎</span></button>
               </div>
             </div>
           )}
@@ -644,7 +644,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => startComment(picked.anchor)}
         >
-          Comment <span className="key on-ink">C</span>
+          Comment <span className="key">C</span>
         </button>
       )}
 
@@ -677,13 +677,13 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
             <button className="btn-ghost" onClick={() => onLater(item)}>Later <span className="key">L</span></button>
             {noted ? (
               <button className="btn-primary" onClick={sendBack}>
-                Send back <span className="key on-ink">S</span>
+                Send back <span className="key">S</span>
               </button>
             ) : (
               <>
                 <button className="btn-pill lg" onClick={sendBack}>Send back <span className="key">S</span></button>
                 <button className="btn-primary" onClick={approve}>
-                  Approve <span className="key on-ink">A</span>
+                  Approve <span className="key">A</span>
                 </button>
               </>
             )}

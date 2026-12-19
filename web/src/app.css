@@ -436,7 +436,6 @@ button.opt:active, .own-open:active { scale: 0.985; }
   display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 var(--space-4);
   border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--mono); font-size: var(--text-micro); line-height: 1; color: var(--muted);
 }
-.key.on-ink { border-color: rgba(255, 255, 255, 0.28); color: rgba(255, 255, 255, 0.78); }
 /* Hints stay out of sight until you hold ⌘. They fade in place and never take or give up room, so nothing
    moves when they appear: in a row they keep their slot, on a button they float just above it. */
 .key { visibility: hidden; opacity: 0; transition: opacity var(--dur-fast) var(--ease-out), visibility 0s linear var(--dur-fast); }
@@ -645,7 +644,6 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 }
 .toast .toast-undo { color: var(--surface); gap: var(--space-6); display: inline-flex; align-items: center; text-decoration: none; }
 .toast .toast-undo:hover { color: var(--surface); text-decoration: underline; }
-.toast .key { border-color: rgba(255, 255, 255, 0.28); color: rgba(255, 255, 255, 0.78); }
 
 /* ---- The right-click menu (Menu.tsx, components/ui/context-menu.tsx). A card that floats: 12 on the outside,
    6 on a row, the menu shadow. It opens from where you clicked (Radix's transform origin) and scales in a hair,
@@ -812,8 +810,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 /* Dark, when <html data-theme="dark">: the Appearance setting, or the system's look when that is "system"
    (lib/theme.ts). bateson's own: Bateson has no dark side yet, so these live here and not in base.css. The
    palette starts from Zen Linen's dark half (21st.dev): near-black grounds, a warm off-white for ink, no
-   accent hue. Ink and surface swap, so the dark button becomes the light one and everything drawn "on ink"
-   (a toast, a key cap) is drawn on light. */
+   accent hue. Ink and surface swap, so the dark button becomes the light one, and a toast is drawn on light. */
 [data-theme='dark'] {
   color-scheme: dark;
   --work: #141414;
@@ -857,7 +854,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 [data-theme='dark'] .is-kept .asked-state { color: #D0A084; }
 [data-theme='dark'] .is-answered .asked-state { color: #A9BBD3; }
 [data-theme='dark']::highlight(qr-note-active), [data-theme='dark'] ::highlight(qr-note-active) { background-color: #7D651C; }
-[data-theme='dark'] .key.on-ink, [data-theme='dark'] .toast .key { border-color: rgba(20, 20, 20, 0.3); color: rgba(20, 20, 20, 0.75); }
+/* On a tinted ground --surface is the darker of the two here: the chosen segment and the warning's button take a
+   lighter fill, so they stand above it as they do in light. */
+[data-theme='dark'] .seg-item.on, [data-theme='dark'] .set-warn .btn-pill:not(:hover) { background: #333230; }
 /* The knob is the opposite of its track: light on the grey one, dark on the lit one. */
 [data-theme='dark'] .switch span { background: var(--ink); }
 [data-theme='dark'] .switch.on span { background: var(--surface); }
