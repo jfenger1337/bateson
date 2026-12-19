@@ -1,4 +1,4 @@
-<img src="docs/logo.svg" width="78" height="78" alt="">
+<img src="docs/logo.svg" width="87" height="87" alt="">
 
 # bateson
 
