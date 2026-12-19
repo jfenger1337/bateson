@@ -165,27 +165,26 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .opt-rec { display: inline-block; padding: 1px var(--space-8); border-radius: var(--radius-full); background: var(--highlight); font-size: var(--text-label); font-weight: 500; color: var(--ink); vertical-align: 1px; }
 .opt-desc { font-size: var(--text-meta); line-height: 1.5; color: var(--muted); }
 .opt.chosen .opt-desc { color: var(--text-2); }
-/* An interview sets its choices a size over the question's words (--iv-opt over --iv-text): the words are what
-   the agent read, the choices are what you act on, so the eye goes to them first. The reason under the
-   recommended one stays in the words' size, a step under the choice it explains. */
-.interview { --iv-text: 16px; --iv-opt: 17px; --iv-leading: 1.55; }
+/* An interview reads in one size (--iv-text): the question's words, a choice's name, its description and the
+   reason under the recommended one. The question is what you read first, so nothing under it is larger or
+   heavier than it has to be to be told apart. */
+.interview { --iv-text: 16px; --iv-leading: 1.55; }
 .interview .iv-text .prose, .interview .opt-label, .interview .opt-desc, .interview .own-field { font-size: var(--iv-text); line-height: var(--iv-leading); }
-.interview .opt-label, .interview .opt-desc, .interview .own-field { font-size: var(--iv-opt); }
-/* A choice's name is ink and semibold. The question's words, a choice's description and the reason under the
-   recommendation are the warm grey a step below (--text-2): the names read down the list at a glance, and
-   the words around them stay legible without competing. Hints (Write your own, a label) are greyer still. The
-   reading text is a notch over regular (450), because regular looks thin under antialiased smoothing on a
-   bright ground, so a choice's name is semibold to stay clear of it. */
-.interview .iv-text .prose { font-weight: 450; color: var(--text-2); }
-.interview .opt-why .prose { color: var(--text-2); }
+/* The question's words are the body's ink, a choice's name ink and medium, and what explains a choice (its
+   description, the reason under the recommendation) the grey below (--muted): the eye goes from the question to
+   its words to the names, and reads the explanations when it wants them. Hints (Write your own) are that grey
+   too. The reading text is a notch over regular (450), because regular looks thin under antialiased smoothing
+   on a bright ground. */
+.interview .iv-text .prose { font-weight: 450; color: var(--ink-body); }
+.interview .opt-why .prose { color: var(--muted); }
 /* The rings and their letters are a step darker than elsewhere: they are how you tell the choices apart. */
 .interview .opt-ring { color: var(--text-2); }
 .interview .ring-letter { fill: var(--text-2); font-size: 11px; }
 .interview .opt-text { gap: var(--space-4); }
 /* Recommended sits on its own line above the choice's name, so it is the first thing you read in that choice. */
 .interview .opt-text > .opt-rec { align-self: flex-start; }
-.interview .opt-desc, .interview .opt.chosen .opt-desc { font-weight: 450; color: var(--text-2); }
-.interview .opt-label { font-weight: 600; }
+.interview .opt-desc, .interview .opt.chosen .opt-desc { font-weight: 450; color: var(--muted); }
+.interview .opt-label { font-weight: 500; }
 .interview .opt-label.muted { font-weight: 450; }
 .opt-key { align-self: center; margin-left: var(--space-12); }
 
