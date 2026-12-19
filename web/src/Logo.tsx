@@ -1,22 +1,14 @@
-// bateson's logo, as on bateson.app: the mark (two rings, then the dot, lower and a little bigger) and the
-// wordmark, both with an inked edge and the letters a little off their line. The filters roughen the edges; the
-// paths are the site's. Drawn in currentColor, so it takes the ink of either theme.
+// bateson's logo in the app: the wordmark alone, as on bateson.app, with an inked edge and the letters a little off
+// their line. The mark is not beside it: the app shows the mark where it means something (Empty.tsx). The filter
+// roughens the edges; the paths are the site's. Drawn in currentColor, so it takes the ink of either theme.
 
 export function Logo() {
   return (
     <span className="logo" role="img" aria-label="bateson">
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
         <defs>
-          <filter id="bt-rough" x="-20%" y="-40%" width="140%" height="180%"><feTurbulence type="fractalNoise" baseFrequency="0.1" numOctaves="2" seed="4" result="noise" /><feDisplacementMap in="SourceGraphic" in2="noise" scale="1.3" xChannelSelector="R" yChannelSelector="G" /></filter>
           <filter id="bt-rough-word" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.11" numOctaves="2" seed="4" result="noise" /><feDisplacementMap in="SourceGraphic" in2="noise" scale="1.1" xChannelSelector="R" yChannelSelector="G" /></filter>
         </defs>
-      </svg>
-      <svg className="logo-mark" width="34" height="16" viewBox="3 11 32 15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-        <g filter="url(#bt-rough)">
-          <circle cx="8" cy="16" r="3.1" />
-          <circle cx="19" cy="16" r="3.1" />
-          <circle cx="30" cy="21" r="4" fill="currentColor" stroke="none" />
-        </g>
       </svg>
       <svg className="logo-word" width="78" height="16" viewBox="-1 -13.44 72.61 14.97" fill="currentColor" aria-hidden>
         <g filter="url(#bt-rough-word)">
