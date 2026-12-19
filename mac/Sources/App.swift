@@ -15,6 +15,7 @@ let savedPort = UserDefaults.standard.integer(forKey: "port")
 let port = ProcessInfo.processInfo.environment["BATESON_PORT"].flatMap { Int($0) } ?? (savedPort > 0 ? savedPort : 4848)
 let serverURL = URL(string: "http://localhost:\(port)/")!
 let summaryURL = URL(string: "http://localhost:\(port)/api/summary")!
+let eventsURL = URL(string: "http://localhost:\(port)/api/events")!
 let helloURL = URL(string: "http://localhost:\(port)/api/hello")!
 // The queue's folder, found as the port is: BATESON_HOME from a shell, else the one saved at install, else ~/.bateson.
 // With no server to ask, the app reads server.error there: why the server cannot start (server/server.mjs).
@@ -84,8 +85,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   var notified = Set<String>()
   var showing = Set<String>()
   var firstPoll = true
-  // Polls in a row the server did not answer: after a few, the count is not shown as if it still held.
+  // Tries in a row the server did not answer: after a few, the count is not shown as if it still held.
   var misses = 0
+  // What the menubar and the Dock say now, nil until they have said anything. macOS tells every open app of each
+  // write to the Dock count, the same number again included, so it is written only when it changes.
+  var said: (count: Int, blocked: Bool)?
   var hotKey: EventHotKeyRef?
   var hotKeyName = ""
   // Whether the window's page was last loaded with the key, and so given its token. One loaded without it (the server
@@ -108,8 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     center.delegate = self
     // .badge too: without it macOS keeps the Dock count hidden, though the app sets it.
     center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
-    Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.poll() }
-    poll()
+    listen()
     show()
   }
 
@@ -319,24 +322,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     status.menu = menu
   }
 
-  func poll() {
-    // Asked every two seconds, so an answer that takes longer is not waited for: the requests would pile up.
-    keyed(summaryURL, cachePolicy: .reloadIgnoringLocalCacheData, timeout: 4) { [weak self] request in
-      let signed = request.value(forHTTPHeaderField: "Authorization") != nil
-      URLSession.shared.dataTask(with: request) { [weak self] data, _, _ in
-        guard let data, let s = try? JSONDecoder().decode(Summary.self, from: data) else {
-          DispatchQueue.main.async { self?.missed() }
-          return
+  /// The server's live updates, as the page has them: the count is asked for when they connect and at each change.
+  /// The app listens itself because WebKit stops running the page a few seconds after the window is hidden, which is
+  /// when a notification matters. The server also says when a wait lapses, and pings every 25 seconds, so a
+  /// connection quiet for a minute is dead. When it ends, or the count does not come, it connects again in two seconds.
+  func listen() {
+    keyed(eventsURL, cachePolicy: .reloadIgnoringLocalCacheData) { [weak self] request in
+      Task { @MainActor in
+        if let (updates, response) = try? await URLSession.shared.bytes(for: request) {
+          if (response as? HTTPURLResponse)?.statusCode == 200 {
+            do {
+              for try await line in updates.lines where line == "data: change" || line.hasPrefix("data: hello") { try await self?.poll() }
+            } catch { /* the server went, or did not say the count */ }
+          }
+          updates.task.cancel()
         }
-        DispatchQueue.main.async {
-          guard let self else { return }
-          self.misses = 0
-          self.apply(s)
-          // The server has shown it holds the key: a page loaded without it is loaded again, signed in.
-          if signed && !self.keyedLoad && self.downPage == nil { self.reload() }
-        }
-      }.resume()
+        self?.missed()
+        try? await Task.sleep(for: .seconds(2))
+        self?.listen()
+      }
     }
+  }
+
+  func poll() async throws {
+    let request = await withCheckedContinuation { done in
+      keyed(summaryURL, cachePolicy: .reloadIgnoringLocalCacheData, timeout: 4) { done.resume(returning: $0) }
+    }
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let s = try JSONDecoder().decode(Summary.self, from: data)
+    misses = 0
+    apply(s)
+    // The server has shown it holds the key: a page loaded without it is loaded again, signed in.
+    if request.value(forHTTPHeaderField: "Authorization") != nil && !keyedLoad && downPage == nil { reload() }
   }
 
   // The server has not answered for ten seconds (longer than a restart takes): the last count may no longer be true,
@@ -344,6 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   func missed() {
     misses += 1
     guard misses == 5 else { return }
+    said = nil
     status.button?.image = ringImage(filled: false)
     status.button?.title = ""
     countItem.title = "The server is not answering"
@@ -362,10 +380,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
   func apply(_ s: Summary) {
     let blocked = !s.waiting.isEmpty
-    status.button?.image = ringImage(filled: blocked)
-    status.button?.title = s.count > 0 ? " \(s.count)" : ""
-    countItem.title = s.count == 0 ? "Nothing is waiting" : s.count == 1 ? "1 waiting" : "\(s.count) waiting"
-    NSApp.dockTile.badgeLabel = s.count > 0 ? "\(s.count)" : nil
+    if said == nil || said! != (s.count, blocked) {
+      said = (s.count, blocked)
+      status.button?.image = ringImage(filled: blocked)
+      status.button?.title = s.count > 0 ? " \(s.count)" : ""
+      countItem.title = s.count == 0 ? "Nothing is waiting" : s.count == 1 ? "1 waiting" : "\(s.count) waiting"
+      NSApp.dockTile.badgeLabel = s.count > 0 ? "\(s.count)" : nil
+    }
     let mode = s.config?.blocked ?? "notify"
     if let key = s.config?.hotkey, key != hotKeyName { setHotKey(key) }
     // Appearance from settings: the window (and the ground behind the page) takes the chosen look, or the system's.
