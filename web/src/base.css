@@ -24,7 +24,8 @@
   --linen-selected: #EAE9E5;
   --surface: #FFFFFF;
   --ink: #1E2126;
-  --ink-body: #24262B;    /* body copy inside the work */
+  /* Text is three greys and no more: ink for what you read and act on, --text-2 for what supports it, --muted
+     for what explains or labels. */
   --text-2: #46433D;     /* warm, like the paper: a cool grey on warm ground reads as dirty */
   --muted: #5F5B54;      /* 4.5:1 on every ground it sits on, the selected sidebar row included */
   --faint: #87837B;       /* from here down: not for text you read (rings, gutters, separators) */
@@ -87,11 +88,7 @@
   --text-meta: 13px;
   --text-body: 14px;
   --text-title: 15px;     /* a row's title */
-  --text-lg: 16px;
-  --text-subhead: 18px;
-  --text-heading-sm: 22px; /* a page heading on a phone, a card's heading */
   --text-heading: 24px;
-  --text-display: 28px;   /* the one question on a sign-in or setup page */
   /* The work, in Newsreader: title 28 at the desk, the size of an interview question, and 24 on a phone. */
   --work-title: 28px;
   --work-lg: 22px;

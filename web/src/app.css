@@ -90,7 +90,7 @@
 
 /* ---- The work's prose */
 /* Reading text in the plain sans: the serif stays for headings, where it reads well large. */
-.prose { font-family: var(--sans); font-size: 16px; line-height: 1.65; color: var(--ink-body); }
+.prose { font-family: var(--sans); font-size: var(--work-xs); line-height: 1.65; color: var(--ink); }
 .prose > * + * { margin-top: 1em; }
 /* A paragraph break is a full line of air, well apart from the 10px between lines inside a paragraph: at 0.75em,
    one sentence per paragraph read as a column of equal lines. A heading has more room above than below, so it
@@ -128,7 +128,7 @@
 .questions { list-style: none; margin: var(--space-40) 0 0; padding: 0; display: flex; flex-direction: column; }
 .q { padding: var(--space-28) 0 var(--space-32); border-top: 1px solid var(--border-soft); scroll-margin: 80px 0 120px; }
 .q:first-child { border-top: 0; padding-top: 0; }
-.q-body { margin: var(--space-8) 0 0 40px; font-size: var(--work-sm); color: var(--ink-body); }
+.q-body { margin: var(--space-8) 0 0 40px; font-size: var(--work-xs); color: var(--ink); }
 .q-body > * + * { margin-top: 0.6em; }
 
 .options { margin: var(--space-16) 0 0 28px; display: flex; flex-direction: column; gap: var(--space-2); }
@@ -176,18 +176,18 @@ button.opt:active, .own-open:active { scale: 0.985; }
 /* An interview reads in one size (--iv-text): the question's words, a choice's name, its description and the
    reason under the recommended one. The question is what you read first, so nothing under it is larger or
    heavier than it has to be to be told apart. */
-.interview { --iv-text: 16px; --iv-leading: 1.55; }
+.interview { --iv-text: var(--work-xs); --iv-leading: 1.55; }
 .interview .iv-text .prose, .interview .opt-label, .interview .opt-desc, .interview .own-field { font-size: var(--iv-text); line-height: var(--iv-leading); }
 /* The question's words are the body's ink, a choice's name ink and medium, and what explains a choice (its
    description, the reason under the recommendation) the grey below (--muted): the eye goes from the question to
    its words to the names, and reads the explanations when it wants them. Hints (Write your own) are that grey
    too. The reading text is a notch over regular (450), because regular looks thin under antialiased smoothing
    on a bright ground. */
-.interview .iv-text .prose { font-weight: 450; color: var(--ink-body); }
+.interview .iv-text .prose { font-weight: 450; color: var(--ink); }
 .interview .opt-why .prose { color: var(--muted); }
 /* The rings and their letters are a step darker than elsewhere: they are how you tell the choices apart. */
 .interview .opt-ring { color: var(--text-2); }
-.interview .ring-letter { fill: var(--text-2); font-size: 11px; }
+.interview .ring-letter { fill: var(--text-2); font-size: var(--text-micro); }
 .interview .opt-text { gap: var(--space-4); }
 /* Recommended sits on its own line above the choice's name, so it is the first thing you read in that choice. */
 .interview .opt-text > .opt-rec { align-self: flex-start; }
@@ -318,7 +318,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
    reading width and the example sits beside it at about its own size. Pictures, recordings and live pages keep the wide pane. */
 .page.interview.with-preview:has(.iv-preview.fit) { --main-w: 1432px; grid-template-columns: minmax(440px, 720px) minmax(320px, 680px); }
 .with-preview .iv-main { min-width: 0; min-height: 0; padding: 0 var(--space-16) var(--space-24) var(--space-14); margin-left: calc(-1 * var(--space-14)); }
-.with-preview .iv-title { font-size: 28px; line-height: 1.2; }
+.with-preview .iv-title { font-size: var(--work-title); line-height: 1.2; }
 .with-preview .q-body { margin-top: var(--space-8); }
 .iv-preview {
   min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-16);
@@ -551,10 +551,10 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .fd-sev.fd-high { color: #8A4A32; }
 .findings .iv-title { font-size: var(--text-heading); line-height: 1.25; }
 .fd-code { margin-top: var(--space-20); padding: var(--space-8) 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow-x: auto; }
-.fd-line { display: grid; grid-template-columns: 48px 1fr; font-family: var(--mono); font-size: 13px; line-height: 20px; }
+.fd-line { display: grid; grid-template-columns: 48px 1fr; font-family: var(--mono); font-size: var(--text-meta); line-height: 20px; }
 .fd-line::before { content: attr(data-n); padding-right: var(--space-12); text-align: right; font-size: var(--text-micro); color: var(--faint-3); user-select: none; -webkit-user-select: none; }
 /* font: inherit, or the browser's own code { font-family: monospace } puts the line in the system's mono, not Plex. */
-.fd-line code { font: inherit; padding-right: var(--space-16); white-space: pre; color: var(--ink-body); }
+.fd-line code { font: inherit; padding-right: var(--space-16); white-space: pre; color: var(--ink); }
 .fd-line.here { background: var(--highlight); }
 .fd-line.here::before { color: var(--ink); }
 .findings .fd-code + .q-body { margin-top: var(--space-20); }
@@ -564,7 +564,6 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .fd-fix + .fd-marks { margin-top: var(--space-20); }
 .fd-fix { margin-top: var(--space-20); padding: var(--space-12) var(--space-16); border-radius: var(--radius-lg); background: var(--linen); }
 .fd-fix-head { margin-bottom: var(--space-6); font-size: var(--text-label); color: var(--muted); }
-.fd-fix .prose { font-size: var(--work-sm); }
 .fd-dismissed { width: 100%; }
 .fd-reason { margin-top: var(--space-4); font-weight: 400; font-size: var(--text-body); color: var(--text-2); outline: none; }
 .fd-reason::placeholder { color: var(--placeholder); }
@@ -607,7 +606,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .asked-was q { font-style: italic; }
 .asked-was s { text-decoration-color: color-mix(in srgb, var(--muted) 70%, transparent); }
 .asked-mine { margin-top: var(--space-4); font-size: var(--text-body); font-weight: 500; line-height: 1.5; color: var(--ink); white-space: pre-wrap; }
-.asked-reply { margin-top: var(--space-8); padding-top: var(--space-8); border-top: 1px solid var(--border-soft); font-size: var(--text-meta); line-height: 1.5; color: var(--ink-body); white-space: pre-wrap; }
+.asked-reply { margin-top: var(--space-8); padding-top: var(--space-8); border-top: 1px solid var(--border-soft); font-size: var(--text-meta); line-height: 1.5; color: var(--ink); white-space: pre-wrap; }
 ::highlight(qr-asked) { text-decoration: underline dotted rgba(138, 90, 63, 0.55); text-underline-offset: 4px; }
 .tally-btn { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; cursor: pointer; }
 .tally-btn:hover { text-decoration-color: currentColor; }
@@ -618,7 +617,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .diff-path { padding: var(--space-10) var(--space-14); border-bottom: 1px solid var(--border-soft); background: var(--linen); font-size: var(--text-label); color: var(--ink); }
 .diff-status { margin-left: var(--space-8); color: var(--muted); }
 .diff-gap { height: 12px; background: var(--linen); border-block: 1px solid var(--border-soft); }
-.dl { display: grid; grid-template-columns: 44px 44px 1fr; grid-template-areas: 'o n c'; font-family: var(--mono); font-size: 13px; line-height: 20px; }
+.dl { display: grid; grid-template-columns: 44px 44px 1fr; grid-template-areas: 'o n c'; font-family: var(--mono); font-size: var(--text-meta); line-height: 20px; }
 /* A line off screen is not laid out until it comes near: each line is a grid with two numbers drawn beside it, and
    a diff of 16,000 lines took 8s to appear with every one laid out at once, 2s like this. A line not yet seen
    counts as one line high; once seen, it keeps the height it had (auto). */
@@ -628,7 +627,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .dl::after { content: attr(data-n); grid-area: n; }
 /* font: inherit keeps Plex (see .fd-line code). A line too long for the column wraps under its own text, past the
    + or −, so it does not read as the next line. */
-.dl code { font: inherit; grid-area: c; padding: 0 var(--space-16) 0 calc(var(--space-4) + 14px); text-indent: -14px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-body); }
+.dl code { font: inherit; grid-area: c; padding: 0 var(--space-16) 0 calc(var(--space-4) + 14px); text-indent: -14px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 .dl code::before { display: inline-block; width: 14px; text-indent: 0; color: var(--faint); user-select: none; -webkit-user-select: none; content: ' '; }
 .dl-add { background: rgba(141, 165, 131, 0.16); }
 .dl-add code::before { content: '+'; color: var(--hue-ink); }
@@ -753,7 +752,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .amas .ring { flex: none; align-self: center; color: var(--faint); }
 .ama-title { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ama-meta { flex: none; white-space: nowrap; }
-.ama-when { flex: none; margin-left: auto; padding-left: var(--space-16); font-size: var(--text-meta); color: var(--faint); white-space: nowrap; }
+.ama-when { flex: none; margin-left: auto; padding-left: var(--space-16); font-size: var(--text-meta); color: var(--muted); white-space: nowrap; }
 /* bt-rise, but to the row's own faded opacity rather than to full. */
 @keyframes ama-rise { from { opacity: 0; translate: 0 calc(6px * var(--move)); } }
 .calm.again .amas li:not(.new) { animation: none; }
@@ -765,7 +764,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 @media (max-width: 800px) { .set-back { margin-left: calc(-1 * var(--space-8)); } }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-24); padding: var(--space-16) 0; border-top: 1px solid var(--border-soft); }
 .set-text { min-width: 0; }
-.set-title { font-size: var(--text-title); color: var(--ink); }
+.set-title { font-size: var(--text-title); font-weight: 500; color: var(--ink); }
 .set-hint { margin-top: var(--space-2); font-size: var(--text-meta); line-height: 1.45; color: var(--muted); max-width: 44ch; }
 .set-control { flex: none; }
 .set-file { display: block; margin-top: var(--space-32); padding: 0; border: 0; background: none; font-size: var(--text-label); color: var(--muted); cursor: pointer; }
@@ -836,7 +835,6 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
   --linen-selected: #262626;
   --surface: #1C1C1C;
   --ink: #E8E3DA;
-  --ink-body: #DDD8CF;
   --text-2: #B5B0A7;
   --muted: #99948C;      /* 5:1 on the selected sidebar row, more elsewhere */
   --faint: #8E8A83;
