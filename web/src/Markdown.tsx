@@ -92,7 +92,30 @@ export function markdownHtml(text: string, files?: string, used?: Set<string>) {
   return keepLocal(DOMPurify.sanitize(marked.parse(text, { async: false }) as string, FORBID), files, used);
 }
 
-export function Markdown({ text, className, files }: { text: string; className?: string; files?: string }) {
-  const html = useMemo(() => markdownHtml(text, files), [text, files]);
+/**
+ * An interview's summary: each h2 and what follows it, up to the next, as one section, so its topic can stand in the
+ * margin beside its lines (app.css). The one headed "Please check" is marked, as the thing to read first. The words
+ * and their order stay as they were, so a comment's offsets mean the same with or without the sections. Without an h2
+ * (a summary sent before there were topics) nothing changes.
+ */
+function inTopics(html: string) {
+  const box = document.createElement('template');
+  box.innerHTML = html;
+  let lines: HTMLElement | null = null;
+  for (const node of [...box.content.childNodes]) {
+    if (node.nodeName === 'H2') {
+      const section = document.createElement('section');
+      section.className = /^please check\W*$/i.test(node.textContent?.trim() ?? '') ? 'topic topic-check' : 'topic';
+      lines = document.createElement('div');
+      lines.className = 'topic-lines';
+      node.replaceWith(section);
+      section.append(node, lines);
+    } else lines?.append(node);
+  }
+  return box.innerHTML;
+}
+
+export function Markdown({ text, className, files, topics }: { text: string; className?: string; files?: string; topics?: boolean }) {
+  const html = useMemo(() => { const h = markdownHtml(text, files); return topics ? inTopics(h) : h; }, [text, files, topics]);
   return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />;
 }

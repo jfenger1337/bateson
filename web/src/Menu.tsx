@@ -78,7 +78,7 @@ export function AppMenu({ children, theme, onTheme, onSettings, onKeys, later, u
         {text && (
           <>
             <ContextMenuLabel title={text}>“{preview}”</ContextMenuLabel>
-            {range && <ContextMenuItem shortcut="C" onSelect={() => comment(range)}>Comment</ContextMenuItem>}
+            {range && <ContextMenuItem onSelect={() => comment(range)}>Comment</ContextMenuItem>}
             <ContextMenuItem shortcut={`${MOD}C`} onSelect={() => copy(spotRef.current.text)}>Copy</ContextMenuItem>
             <ContextMenuSeparator />
           </>

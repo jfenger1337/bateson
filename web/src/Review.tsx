@@ -7,6 +7,7 @@ import { Markdown, markdownHtml } from './Markdown';
 import { Diff } from './Diff';
 import { isTyping, Reach } from './App';
 import { keyOf } from './lib/keys';
+import { PICK_LABEL, useTypeToComment } from './lib/typeToComment';
 import { anchorFrom, clip, rangeAt } from './lib/anchors';
 import { stateLabel, stateOf } from './lib/asked';
 import { dur, ease, easeHeight, easeNote, reduced } from '@/lib/motion';
@@ -143,7 +144,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     return anchor.quote?.trim() ? anchor : null;
   }, []);
 
-  // A selection inside the work offers a comment, just above it.
+  // A selection inside the work offers a comment, just above it: type, or press it.
   useEffect(() => {
     const onUp = () => {
       window.setTimeout(() => {
@@ -202,6 +203,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     setPicked(null);
     return true;
   }, [openDraft]);
+  useTypeToComment(!!picked, () => !!picked && startComment(picked.anchor), () => setPicked(null));
 
   // Comment, from the right-click menu (Menu.tsx): on the selection as it was when the menu opened, since clicking
   // a row in the menu can clear it.
@@ -315,7 +317,10 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
       if (p === 'end') return bodyRef.current;
       // A change can run over several blocks: its reply goes under the first. Your own note goes under the last it quotes.
       const n = p[isAsked(key) ? 0 : p.length - 1].endContainer;
-      return (n.nodeType === 1 ? n as Element : n.parentElement)?.closest<HTMLElement>(BLOCK) ?? bodyRef.current;
+      const b = (n.nodeType === 1 ? n as Element : n.parentElement)?.closest<HTMLElement>(BLOCK) ?? bodyRef.current;
+      // A summary's topic beside its lines: a note right under it would lie over them, so it goes under them all.
+      const topic = b?.nodeName === 'H2' ? b.closest<HTMLElement>('.topic') : null;
+      return topic && getComputedStyle(topic).display === 'grid' ? topic : b;
     };
     const groups = new Map<HTMLElement, HTMLElement[]>();
     for (const el of cards) {
@@ -350,10 +355,14 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     const t = box.top;
     for (const [b, els] of groups) {
       let y = b.getBoundingClientRect().bottom - t + GAP;
-      // A reply starts where the words above it do, so under a bullet it is indented as the bullet is.
-      const inset = Math.max(0, Math.round(b.getBoundingClientRect().left - box.left));
+      // A reply starts where the words above it do, so under a bullet it is indented as the bullet is. A note on a
+      // summary's line starts where the lines do, beside the topic and not under it.
+      const lines = b.closest('.topic-lines')?.getBoundingClientRect();
       for (const el of els) {
-        if (isAsked(el.dataset.slot!)) { el.style.left = `${inset}px`; el.style.maxWidth = `calc(100% - ${inset}px)`; }
+        const left = isAsked(el.dataset.slot!) ? b.getBoundingClientRect().left : lines?.left ?? box.left;
+        const inset = Math.max(0, Math.round(left - box.left));
+        el.style.left = inset ? `${inset}px` : '';
+        el.style.maxWidth = lines ? `${Math.round(lines.right - left)}px` : inset ? `calc(100% - ${inset}px)` : '';
         el.style.top = `${Math.round(y)}px`;
         y += el.offsetHeight + GAP;
       }
@@ -550,8 +559,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
       }
       if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       const key = keyOf(e);
-      if (key === 'c' && picked) { e.preventDefault(); startComment(picked.anchor); }
-      else if (key === 'c' && pointed && !draft) { e.preventDefault(); commentOn(pointed.el); }
+      if (key === 'c' && pointed && !draft) { e.preventDefault(); commentOn(pointed.el); }
       else if (key === 'a') { e.preventDefault(); approve(); }
       else if (key === 's') { e.preventDefault(); sendBack(); }
       else if (key === 'l' || key === 'L') { e.preventDefault(); onLater(item); }
@@ -565,6 +573,8 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   const fromFindings = prev?.bodyType === 'findings';
   // The summary after an interview round you commented on: each comment is on a question's words, which are not here.
   const fromRound = prev?.bodyType === 'questions';
+  // An interview's last version, what was decided: its topics stand in the margin.
+  const summary = v.bodyType === 'markdown' && item.history.some((h) => h.bodyType === 'questions');
   const after = fromFindings ? 'findings' : fromRound ? 'round' : 'work';
 
   return (
@@ -574,7 +584,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
         {v.note && <p className="note">{v.note}</p>}
 
         <div ref={bodyRef} data-comments className={`body body-${v.bodyType}`} onMouseMove={onBodyMove} onClick={onBodyClick} onMouseLeave={() => setHot(null)}>
-          {v.bodyType === 'markdown' && <Markdown className="prose" text={v.body as string} files={filesBase} />}
+          {v.bodyType === 'markdown' && <Markdown className="prose" text={v.body as string} files={filesBase} topics={summary} />}
           {v.bodyType === 'text' && <div className="prose plain">{v.body as string}</div>}
           {v.bodyType === 'diff' && <Diff text={v.body as string} fresh={freshLines} />}
         </div>
@@ -612,7 +622,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
                 key={c.id ?? k}
                 data-slot={key}
                 ref={easeHeight}
-                className={`asked-card thread is-${st}${isOpen ? ' open' : ''}${hot === key ? ' hot' : ''}${pulse === key ? ' flash' : ''}`}
+                className={`thread is-${st}${isOpen ? ' open' : ''}${hot === key ? ' hot' : ''}${pulse === key ? ' flash' : ''}`}
                 role="group"
                 aria-label={`Your ${fromFindings ? 'finding' : 'comment'} ${num} on version ${prev!.n}: ${label}`}
                 onMouseEnter={() => setHot(key)}
@@ -752,14 +762,14 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
         </button>
       )}
 
-      {picked && !draft && (
+      {picked && !unsaved && (
         <button
           className="pick-btn drop-in"
-          style={{ left: Math.min(picked.x, window.innerWidth - 140), top: picked.y }}
+          style={{ left: Math.min(picked.x, window.innerWidth - 160), top: picked.y }}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => startComment(picked.anchor)}
         >
-          Comment <span className="key">C</span>
+          {PICK_LABEL}
         </button>
       )}
 

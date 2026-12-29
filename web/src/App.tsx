@@ -324,6 +324,8 @@ export function App() {
         if (e.key === 'Escape' || e.key === '?') setKeysOpen(false);
         return;
       }
+      // With words selected, ? is the first letter of a comment on them (typeToComment.ts).
+      if (document.querySelector('.pick-btn')) return;
       if (e.key !== '?' || e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
       e.preventDefault(); e.stopImmediatePropagation();
       setKeysOpen(true);

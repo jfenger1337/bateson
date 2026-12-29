@@ -57,7 +57,7 @@ After sending, do what the command's last line says: end your turn where their a
 - "Your recommendation, accepted" is a decision, and includes everything your recommendation said.
 - A written answer means your options missed. Read it closely: it often opens a branch, or shows the question was framed wrong.
 - A round can come back early, with only some questions answered (they pressed Send now). The rest are still open, not accepted: recompute the frontier from the answers you got, and ask the open ones again in the next round, reworded where those answers changed them.
-- A round can come back with comments on passages of its questions: they selected words in a question and said what is wrong, out of date or missing. They still answered, so every answer was given to the question as you wrote it. Correct your understanding first. Then check every question of the round against each comment: an answer to a question that rested on what was wrong is not settled, so ask that question again in the next round, its body saying in one sentence what you corrected. Answers the comments do not touch stand. If nothing needed asking again, the summary has one line per comment saying what you now take as true. Whatever you send next answers each comment by its number, as the response says: `--done "1: Q2 asked again as Q6"`, `--not "1: why it changes nothing"`, or `--answered "1: the answer"`. They see each reply next to their comment.
+- A round can come back with comments on passages of its questions: they selected words in a question and said what is wrong, out of date or missing. They still answered, so every answer was given to the question as you wrote it. Correct your understanding first. Then check every question of the round against each comment: an answer to a question that rested on what was wrong is not settled, so ask that question again in the next round, its body saying in one sentence what you corrected, and with `"again"` set to its old id (`"again": "Q2"`), so they see the old wording beside the new. Answers the comments do not touch stand. If nothing needed asking again, the summary has one line per comment saying what you now take as true. Whatever you send next answers each comment by its number, as the response says: `--done "1: Q2 asked again as Q6"`, `--not "1: why it changes nothing"`, or `--answered "1: the answer"`. They see each reply next to their comment, on a page before the first question.
 
 ## Early answers
 
@@ -73,7 +73,35 @@ bateson send --item <id> --title "<what we decided>" --stdin --type markdown <<'
 EOF_SUM
 ```
 
-Write only what they decided, as a plain list, one full sentence each, with no bold labels. Then a short list of what you will do once they approve. Leave out the reasoning, the background and what nobody decided: they check it line by line, and each line should be one they can say yes or no to. Most fit in ten lines.
+Write only what they decided, one full sentence per line, as plain bullets under a `## ` heading for each topic:
+
+```markdown
+## Pages
+
+- There are two pages, one for the license and one for the events.
+- The rules are on the pages. There is no spec file.
+
+## License
+
+- Existing containers keep working, with no end date.
+
+## Please check
+
+- On pages where a member types card details, the client's own scripts stop running.
+
+## Once you approve
+
+- I rewrite the design page, as a draft for you to read first.
+```
+
+bateson puts each heading in the margin beside its lines, so they can find the part they want to check.
+
+- A topic is one or two plain words, two to five topics in all, in the order the decisions depend on each other. Every decision goes under exactly one. With fewer than five decisions, use a single topic, `## Decided`.
+- `## Please check`, in those words, is for something they have not answered: a detail you got wrong earlier, or a consequence they may not have seen. bateson tints it. Leave it out when there is nothing.
+- `## Once you approve` comes last: what you will do, a few lines.
+- No bold labels in the lines, and no nested bullets.
+
+Leave out the reasoning, the background and what nobody decided: they check it line by line, and each line should be one they can say yes or no to. Most fit in ten lines.
 
 Sent back means corrections: apply them and send it again. Do not act on the interview until it is approved.
 

@@ -122,6 +122,19 @@
    800px column a line ran past 100. Tables, code and pictures keep the full width. Read at the interview's weight,
    450, for the same reason it gives there. */
 .page.review .prose { font-weight: 450; }
+/* An interview's summary: each topic in the margin and its lines beside it, so you find the part you want to check
+   without reading the rest (Markdown.tsx inTopics). The lines stop 40px short of the column, room for a reply's number. */
+.topic { display: grid; grid-template-columns: 168px minmax(0, 560px); column-gap: var(--space-32); padding: var(--space-24) 0; border-top: 1px solid var(--border); line-height: 1.5; }
+.prose > .topic { margin-top: 0; }
+.prose .topic > h2 { align-self: start; margin: 0; font-size: var(--work-md); }
+.prose .topic-lines { margin-top: 0; }
+.topic-lines > * + * { margin-top: var(--space-14); }
+.prose .topic-lines > ul { margin: 0; padding: 0; list-style: none; }
+.prose .topic-lines > * + ul { margin-top: var(--space-14); }
+.prose .topic-lines > :is(ul, ol) > li + li { margin-top: var(--space-14); }
+/* The one to read first: the tint of a recommendation, running a little past the column on both sides. */
+.prose > .topic-check { margin-inline: calc(-1 * var(--space-20)); padding-inline: var(--space-20); border-top: 0; border-radius: var(--radius-lg); background: rgba(127, 152, 189, 0.16); }
+.topic-check + .topic { border-top: 0; }
 .page.review .prose > :is(p, ul, ol, blockquote, dl, h1, h2, h3, h4, h5, h6), .page.review .prose.plain { max-width: 68ch; }
 
 /* ---- An interview round */
@@ -258,9 +271,15 @@ button.opt:active, .own-open:active { scale: 0.985; }
    review's note cards (Review.tsx), here in the flow of the page rather than laid over it. */
 .iv-notes { display: flex; flex-direction: column; gap: var(--space-8); max-width: 68ch; margin-top: var(--space-16); }
 .iv-notes .note-card { position: relative; }
-/* Your comments on the round before, above each question of this one: a line each, the agent's reply first. */
-.iv-replies { display: flex; flex-direction: column; gap: var(--space-6); max-width: 68ch; margin-bottom: var(--space-24); }
-.iv-replies-head { font-size: var(--text-label); color: var(--muted); }
+/* Your comments on the round before, on a page ahead of the first question: yours on the left, the reply beside it. */
+.iv-replies-list { margin: var(--space-32) 0 0; padding: 0; list-style: none; }
+.iv-reply { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-32); padding: var(--space-20) 0; border-top: 1px solid var(--border); font-size: var(--iv-text); line-height: var(--iv-leading); overflow-wrap: anywhere; }
+.iv-reply p { white-space: pre-wrap; }
+.iv-reply-mine { color: var(--muted); }
+.iv-reply-on { margin-bottom: var(--space-4); font-size: var(--text-meta); font-style: italic; }
+.iv-reply-said { color: var(--ink); }
+.iv-reply-again { margin-top: var(--space-10); font-family: var(--serif); font-size: var(--work-md); line-height: 1.35; }
+.iv-reply-again s { color: var(--muted); }
 /* A long question keeps every word, so the page does the work: paragraphs and bullets get room so the detail
    does not run together.
    The words keep a reading measure while the choices use the full column. */
@@ -454,8 +473,8 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .corner-gear { position: fixed; left: var(--space-4); bottom: var(--space-8); z-index: 21; visibility: hidden; opacity: 0; }
 :root.keys .decide-sentence { opacity: 0; }
 :root.keys .corner-gear { visibility: visible; opacity: 1; transition: opacity var(--dur-fast) var(--ease-out); }
-:where(.btn-primary, .btn-pill, .btn-ghost, .btn-quiet, .pick-btn, .toast-undo) { position: relative; }
-button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, button.btn-quiet > .key, button.pick-btn > .key, button.toast-undo > .key {
+:where(.btn-primary, .btn-pill, .btn-ghost, .btn-quiet, .toast-undo) { position: relative; }
+button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, button.btn-quiet > .key, button.toast-undo > .key {
   position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
   border-color: var(--border-strong); background: var(--surface); color: var(--text-2);
 }
@@ -536,7 +555,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .note-actions { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-12); margin-top: var(--space-8); }
 
 .pick-btn {
-  position: fixed; z-index: 30; display: inline-flex; align-items: center; gap: var(--space-8); height: 30px; padding: 0 var(--space-6) 0 var(--space-10);
+  position: fixed; z-index: 30; display: inline-flex; align-items: center; gap: var(--space-8); height: 30px; padding: 0 var(--space-10);
   border: 0; border-radius: var(--radius); background: var(--ink); color: var(--surface); font-size: var(--text-meta); cursor: pointer;
 }
 .pick-btn:hover { background: var(--ink-hover); }
@@ -617,14 +636,12 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .reply-box:focus-within { border-color: var(--ink); }
 .reply-field { flex: 1; min-width: 0; min-height: 32px; max-height: 40vh; padding: 5px 0; /* off-scale: one line as tall as the button */ border: 0; outline: none; resize: none; field-sizing: content; background: transparent; font: inherit; color: var(--ink); }
 .reply-field::placeholder { color: var(--placeholder); }
-.note-card.asked-card { background: var(--linen); border-color: transparent; cursor: pointer; overflow: hidden; }
 .thread.open.hot { border-color: var(--faint-3); }
-.asked-card.flash { animation: asked-flash var(--dur-flash) var(--ease-out); }
+.thread.flash { animation: asked-flash var(--dur-flash) var(--ease-out); }
 @keyframes asked-flash { 0%, 50% { border-color: var(--ink); } }
-.asked-head { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 .asked-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-label); color: var(--muted); }
 /* The number after a passage, the same as on its card. */
-.asked-n, .asked-mark {
+.asked-mark {
   display: inline-grid; place-items: center; flex: none; min-width: 20px; height: 20px; padding: 0 5px;
   border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--surface);
   font-size: var(--text-micro); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink);
@@ -638,16 +655,8 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .is-done .asked-state { color: #4E6346; }
 .is-kept .asked-state { color: #8A5A3F; }
 .is-answered .asked-state { color: #3F5470; }
-.asked-gist { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-meta); color: var(--text-2); }
-/* On a narrow window: a chevron on the top line, down while folded, up once open. */
-.asked-fold { flex: none; margin-left: auto; width: 8px; height: 8px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-2px) rotate(45deg); transition: transform var(--dur-fast) var(--ease-out); }
-.asked-card:not(.folded) .asked-fold { transform: translateY(2px) rotate(-135deg); }
-.asked-card.folded { padding-block: var(--space-8); }
 .asked-was { margin-top: var(--space-8); font-size: var(--text-meta); line-height: 1.45; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .asked-was q { font-style: italic; }
-.asked-was s { text-decoration-color: color-mix(in srgb, var(--muted) 70%, transparent); }
-.asked-mine { margin-top: var(--space-4); font-size: var(--text-body); font-weight: 500; line-height: 1.5; color: var(--ink); white-space: pre-wrap; }
-.asked-reply { margin-top: var(--space-8); padding-top: var(--space-8); border-top: 1px solid var(--border-soft); font-size: var(--text-meta); line-height: 1.5; color: var(--ink); white-space: pre-wrap; }
 ::highlight(qr-asked) { text-decoration: underline dotted rgba(138, 90, 63, 0.55); text-underline-offset: 4px; }
 .tally-btn { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; cursor: pointer; }
 .tally-btn:hover { text-decoration-color: currentColor; }
@@ -687,9 +696,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   left: 50%; right: auto; width: max-content; max-width: calc(100vw - 32px); translate: -50% 0;
   transition: transform var(--dur-settle) var(--ease-out), opacity var(--dur-settle) var(--ease-out), height var(--dur-settle) var(--ease-out);
 }
-/* With reduced motion a toast fades where it belongs, and so do the switch's knob and a card's chevron. */
+/* With reduced motion a toast fades where it belongs, and so does the switch's knob. */
 :root[data-motion="reduced"] [data-sonner-toaster] [data-sonner-toast].toast { transition: opacity var(--dur-settle) var(--ease-out); }
-:root[data-motion="reduced"] :is(.switch span, .asked-fold) { transition-duration: 1ms; }
+:root[data-motion="reduced"] .switch span { transition-duration: 1ms; }
 .toast {
   display: flex; align-items: center; gap: var(--space-14);
   padding: var(--space-10) var(--space-14); border-radius: var(--radius-lg); background: var(--ink); color: var(--surface);
@@ -748,7 +757,11 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   .work { padding: var(--space-24) var(--space-16) 200px; }
   .bar { padding: 0 var(--space-16); }
   .work-title { font-size: var(--text-heading); }
+  .topic { display: block; padding: var(--space-20) 0; }
+  .prose .topic-lines { margin-top: var(--space-8); }
+  .prose > .topic-check { margin-inline: calc(-1 * var(--space-10)); padding-inline: var(--space-10); }
   .iv-title { font-size: var(--text-heading); }
+  .iv-reply { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
   .q-body { margin-left: 32px; }
   .options { margin-left: 0; }
   .opt-key { display: none; }
