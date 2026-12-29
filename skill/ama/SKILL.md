@@ -73,7 +73,35 @@ bateson send --item <id> --title "<what we decided>" --stdin --type markdown <<'
 EOF_SUM
 ```
 
-Write only what they decided, as a plain list, one full sentence each, with no bold labels. Then a short list of what you will do once they approve. Leave out the reasoning, the background and what nobody decided: they check it line by line, and each line should be one they can say yes or no to. Most fit in ten lines.
+Write only what they decided, one full sentence per line, as plain bullets under a `## ` heading for each topic:
+
+```markdown
+## Pages
+
+- There are two pages, one for the license and one for the events.
+- The rules are on the pages. There is no spec file.
+
+## License
+
+- Existing containers keep working, with no end date.
+
+## Please check
+
+- On pages where a member types card details, the client's own scripts stop running.
+
+## Once you approve
+
+- I rewrite the design page, as a draft for you to read first.
+```
+
+bateson puts each heading in the margin beside its lines, so they can find the part they want to check.
+
+- A topic is one or two plain words, two to five topics in all, in the order the decisions depend on each other. Every decision goes under exactly one. With fewer than five decisions, use a single topic, `## Decided`.
+- `## Please check`, in those words, is for something they have not answered: a detail you got wrong earlier, or a consequence they may not have seen. bateson tints it. Leave it out when there is nothing.
+- `## Once you approve` comes last: what you will do, a few lines.
+- No bold labels in the lines, and no nested bullets.
+
+Leave out the reasoning, the background and what nobody decided: they check it line by line, and each line should be one they can say yes or no to. Most fit in ten lines.
 
 Sent back means corrections: apply them and send it again. Do not act on the interview until it is approved.
 

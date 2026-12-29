@@ -300,7 +300,10 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
       if (p === 'title') return titleRef.current;
       if (p === 'end') return bodyRef.current;
       const n = p[p.length - 1].endContainer;
-      return (n.nodeType === 1 ? n as Element : n.parentElement)?.closest<HTMLElement>(BLOCK) ?? bodyRef.current;
+      const b = (n.nodeType === 1 ? n as Element : n.parentElement)?.closest<HTMLElement>(BLOCK) ?? bodyRef.current;
+      // A summary's topic beside its lines: a note right under it would lie over them, so it goes under them all.
+      const topic = b?.nodeName === 'H2' ? b.closest<HTMLElement>('.topic') : null;
+      return topic && getComputedStyle(topic).display === 'grid' ? topic : b;
     };
     const groups = new Map<HTMLElement, HTMLElement[]>();
     for (const el of cards) {
@@ -335,6 +338,9 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     const t = box.top;
     for (const [b, els] of groups) {
       let y = b.getBoundingClientRect().bottom - t + GAP;
+      // A note on a summary's line starts where the lines do, beside the topic and not under it.
+      const lines = b.closest('.topic-lines')?.getBoundingClientRect();
+      for (const el of els) { el.style.left = lines ? `${Math.round(lines.left - box.left)}px` : ''; el.style.maxWidth = lines ? `${Math.round(lines.width)}px` : ''; }
       for (const el of els) { el.style.top = `${Math.round(y)}px`; y += el.offsetHeight + GAP; }
     }
     // Each reply's number, in the margin right of the passage it is about: the same number as on its card.
@@ -348,9 +354,9 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
       // blocks: its block is the next one, not the whole column, so its number sits by the words like the others.
       const n = p[0].startContainer;
       let at: Node | null = n.nodeType === 1 ? n.childNodes[p[0].startOffset] ?? n : n;
-      while (at && at.nodeType !== 1 && at.parentElement?.classList.contains('prose')) at = at.nextSibling;
+      while (at && at.nodeType !== 1 && at.parentElement?.matches('.prose, .topic-lines')) at = at.nextSibling;
       let b = !at ? n.parentElement! : at.nodeType === 1 ? at as Element : at.parentElement!;
-      while (b.parentElement && b.parentElement !== root && !b.parentElement.classList.contains('prose')) b = b.parentElement;
+      while (b.parentElement && b.parentElement !== root && !b.parentElement.matches('.prose, .topic, .topic-lines')) b = b.parentElement;
       // No room in the margin (a phone, where the words run to the edge): no number, rather than one over the last
       // words of the line. The card under the passage carries the same number, and opens when you tap it.
       const right = b.getBoundingClientRect().right;
@@ -495,6 +501,8 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   const fromFindings = prev?.bodyType === 'findings';
   // The summary after an interview round you commented on: each comment is on a question's words, which are not here.
   const fromRound = prev?.bodyType === 'questions';
+  // An interview's last version, what was decided: its topics stand in the margin.
+  const summary = v.bodyType === 'markdown' && item.history.some((h) => h.bodyType === 'questions');
   const after = fromFindings ? 'findings' : fromRound ? 'round' : 'work';
 
   return (
@@ -504,7 +512,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
         {v.note && <p className="note">{v.note}</p>}
 
         <div ref={bodyRef} data-comments className={`body body-${v.bodyType}`} onMouseMove={onBodyMove} onMouseLeave={() => setHot(null)}>
-          {v.bodyType === 'markdown' && <Markdown className="prose" text={v.body as string} files={filesBase} />}
+          {v.bodyType === 'markdown' && <Markdown className="prose" text={v.body as string} files={filesBase} topics={summary} />}
           {v.bodyType === 'text' && <div className="prose plain">{v.body as string}</div>}
           {v.bodyType === 'diff' && <Diff text={v.body as string} fresh={freshLines} />}
         </div>

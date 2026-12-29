@@ -122,6 +122,19 @@
    800px column a line ran past 100. Tables, code and pictures keep the full width. Read at the interview's weight,
    450, for the same reason it gives there. */
 .page.review .prose { font-weight: 450; }
+/* An interview's summary: each topic in the margin and its lines beside it, so you find the part you want to check
+   without reading the rest (Markdown.tsx inTopics). The lines stop 40px short of the column, room for a reply's number. */
+.topic { display: grid; grid-template-columns: 168px minmax(0, 560px); column-gap: var(--space-32); padding: var(--space-24) 0; border-top: 1px solid var(--border); line-height: 1.5; }
+.prose > .topic { margin-top: 0; }
+.prose .topic > h2 { align-self: start; margin: 0; font-size: var(--work-md); }
+.prose .topic-lines { margin-top: 0; }
+.topic-lines > * + * { margin-top: var(--space-14); }
+.prose .topic-lines > ul { margin: 0; padding: 0; list-style: none; }
+.prose .topic-lines > * + ul { margin-top: var(--space-14); }
+.prose .topic-lines > :is(ul, ol) > li + li { margin-top: var(--space-14); }
+/* The one to read first: the tint of a recommendation, running a little past the column on both sides. */
+.prose > .topic-check { margin-inline: calc(-1 * var(--space-20)); padding-inline: var(--space-20); border-top: 0; border-radius: var(--radius-lg); background: rgba(127, 152, 189, 0.16); }
+.topic-check + .topic { border-top: 0; }
 .page.review .prose > :is(p, ul, ol, blockquote, dl, h1, h2, h3, h4, h5, h6), .page.review .prose.plain { max-width: 68ch; }
 
 /* ---- An interview round */
@@ -707,6 +720,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   .work { padding: var(--space-24) var(--space-16) 200px; }
   .bar { padding: 0 var(--space-16); }
   .work-title { font-size: var(--text-heading); }
+  .topic { display: block; padding: var(--space-20) 0; }
+  .prose .topic-lines { margin-top: var(--space-8); }
+  .prose > .topic-check { margin-inline: calc(-1 * var(--space-10)); padding-inline: var(--space-10); }
   .iv-title { font-size: var(--text-heading); }
   .q-body { margin-left: 32px; }
   .options { margin-left: 0; }
