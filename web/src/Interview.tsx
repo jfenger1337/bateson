@@ -504,7 +504,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
           <span className="iv-name" title={item.title}>{item.title}</span>
         </div>
       {replied && at < 0 && (
-        <Replies key="replies" asked={replied.comments} round={replied.n} dir={dir} before={past.find((r) => r.n === replied.n)?.questions ?? []} now={qs} />
+        <Replies key="replies" asked={replied.comments} n={item.version.n} dir={dir} />
       )}
       {q && d && (
       <section key={q.id} className={`iv-q iv-${dir}`}>
@@ -771,39 +771,22 @@ function Unanswered({ q }: { q: Question }) {
   );
 }
 
-/** Your comments on the round before, each beside the agent's reply, on a page ahead of the first question. A question
- *  asked again because of one (`again`) shows as it was and as it is now. */
-function Replies({ asked, round, dir, before, now }: { asked: Asked[]; round: number; dir: 'fwd' | 'back'; before: Question[]; now: Question[] }) {
+/** The agent's replies to your comments on the round before, on a page ahead of the first question. One reply stands
+ *  alone: you know what you wrote. With several, the first line of each comment says which one a reply is to. */
+function Replies({ asked, n, dir }: { asked: Asked[]; n: number; dir: 'fwd' | 'back' }) {
+  const one = asked.length === 1;
   return (
     <section className={`iv-q iv-replies iv-${dir}`}>
       <h1 className="iv-title">
-        {asked.length === 1 ? 'Your comment' : `Your ${asked.length} comments`} on round {round}{asked.every((c) => c.reply) && ', answered'}
+        {one && asked[0].reply?.addressed ? `Your comment changed round ${n}`
+          : `${one ? 'Your comment' : `Your ${asked.length} comments`}${asked.every((c) => c.reply) ? ', answered' : ''}`}
       </h1>
-      <ul className="iv-replies-list">
-        {asked.map((c, k) => {
-          const id = c.anchor.question;
-          // Two comments on one question: how it changed shows once, with the last of them.
-          const again = id && !asked.slice(k + 1).some((x) => x.anchor.question === id) ? now.filter((x) => x.again === id) : [];
-          const was = before.find((x) => x.id === id)?.title;
-          return (
-            <li key={c.id ?? k} className="iv-reply">
-              <div className="iv-reply-mine">
-                {c.anchor.quote && <p className="iv-reply-on"><q>{clip(c.anchor.quote)}</q></p>}
-                <p>{c.text}</p>
-              </div>
-              <div className="iv-reply-said">
-                <p>{c.reply?.text ?? 'No reply'}</p>
-                {again.length > 0 && (
-                  <div className="iv-reply-again">
-                    {was && !again.some((x) => x.title === was) && <p><s>{was}</s></p>}
-                    {again.map((x) => <p key={x.id}>{x.title}</p>)}
-                  </div>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {asked.map((c, k) => (
+        <div key={c.id ?? k} className="iv-reply">
+          {!one && <p className="iv-reply-mine" title={c.text}>{c.text}</p>}
+          <p className="iv-reply-said">{c.reply?.text ?? 'No reply'}</p>
+        </div>
+      ))}
     </section>
   );
 }

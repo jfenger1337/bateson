@@ -72,8 +72,6 @@ The queue is plain files in `~/.bateson/` (or `$BATESON_HOME`). This is the cont
 { "questions": [ { "id": "Q1", "title": "...", "body": "markdown", "options": [ { "label": "...", "description": "..." } ], "recommended": 0 } ] }
 ```
 
-A question that asks one of the round before again carries `"again"`, that question's id there (`"again": "Q2"`): the app shows its old wording beside the new, with the comment that led to it.
-
 ## body.json (findings)
 
 ```json

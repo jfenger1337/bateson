@@ -274,15 +274,11 @@ button.opt:active, .own-open:active { scale: 0.985; }
    review's note cards (Review.tsx), here in the flow of the page rather than laid over it. */
 .iv-notes { display: flex; flex-direction: column; gap: var(--space-8); max-width: 68ch; margin-top: var(--space-16); }
 .iv-notes .note-card { position: relative; }
-/* Your comments on the round before, on a page ahead of the first question: yours on the left, the reply beside it. */
-.iv-replies-list { margin: var(--space-32) 0 0; padding: 0; list-style: none; }
-.iv-reply { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-32); padding: var(--space-20) 0; border-top: 1px solid var(--border); font-size: var(--iv-text); line-height: var(--iv-leading); overflow-wrap: anywhere; }
-.iv-reply p { white-space: pre-wrap; }
-.iv-reply-mine { color: var(--muted); }
-.iv-reply-on { margin-bottom: var(--space-4); font-size: var(--text-meta); font-style: italic; }
-.iv-reply-said { color: var(--ink); }
-.iv-reply-again { margin-top: var(--space-10); font-family: var(--serif); font-size: var(--work-md); line-height: 1.35; }
-.iv-reply-again s { color: var(--muted); }
+/* The replies to your comments on the round before, on a page ahead of the first question. */
+.iv-reply { max-width: 68ch; margin-top: var(--space-28); font-size: var(--iv-text); line-height: var(--iv-leading); overflow-wrap: anywhere; }
+.iv-title + .iv-reply { margin-top: var(--space-20); }
+.iv-reply-mine { margin-bottom: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-body); color: var(--muted); }
+.iv-reply-said { white-space: pre-wrap; color: var(--ink); }
 /* A long question keeps every word, so the page does the work: paragraphs and bullets get room so the detail
    does not run together.
    The words keep a reading measure while the choices use the full column. */
@@ -742,7 +738,6 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   .prose .topic-lines { margin-top: var(--space-8); }
   .prose > .topic-check { margin-inline: calc(-1 * var(--space-10)); padding-inline: var(--space-10); }
   .iv-title { font-size: var(--text-heading); }
-  .iv-reply { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
   .q-body { margin-left: 32px; }
   .options { margin-left: 0; }
   .opt-key { display: none; }
