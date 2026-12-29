@@ -69,7 +69,6 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   const rail = asked.length > 0 && !narrow && !onCode;
   // The one that is open. In the margin the first starts open; under the words it would push them apart.
   const [open, setOpen] = useState<string | null>(() => (rail ? 'a0' : null));
-  const [oldShown, setOldShown] = useState<string | null>(null);
   // Comments whose passage is nowhere in this version: their card quotes it.
   const [lost, setLost] = useState<Set<string>>(() => new Set());
   // Replies being written, by the comment they are to. Kept like the comments, and sent with them.
@@ -110,7 +109,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
       const at = c.reply?.addressed && c.anchor.kind === 'text' ? locate(old, c.anchor.quote, c.anchor.start, c.anchor.end) : null;
       if (at) links.current.set(`a${k}`, toRanges(changes.at(at[0], at[1])));
     });
-    // A reply that changed nothing sits under the passage it is about, which keeps a dotted underline.
+    // A reply that changed nothing goes by the passage it is about.
     const now = root.textContent ?? '';
     asked.forEach((c, k) => {
       if (links.current.get(`a${k}`)?.length || c.anchor.kind !== 'text') return;
@@ -119,8 +118,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     });
     setLost(new Set(asked.flatMap((c, k) => (c.anchor.kind === 'text' && !links.current.get(`a${k}`)?.length && !homes.current.get(`a${k}`)?.length ? [`a${k}`] : []))));
     reg.set('qr-new', new H(...toRanges(changes.changed)));
-    reg.set('qr-asked', new H(...[...homes.current.values()].flat()));
-    return () => { reg.delete('qr-new'); reg.delete('qr-asked'); };
+    return () => { reg.delete('qr-new'); };
   }, [prev, v]);
 
   useLayoutEffect(() => {
@@ -128,10 +126,8 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     const H = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
     if (!reg || !H) return;
     const lit = hot ?? pulse ?? open;
-    const done = !!lit && stateOf(asked[Number(lit.slice(1))]) === 'done';
-    reg.set('qr-new-hot', new H(...(lit && done ? passageOf(lit) : [])));
-    reg.set('qr-asked-hot', new H(...(lit && !done ? passageOf(lit) : [])));
-    return () => { reg.delete('qr-new-hot'); reg.delete('qr-asked-hot'); };
+    reg.set('qr-new-hot', new H(...(lit ? passageOf(lit) : [])));
+    return () => { reg.delete('qr-new-hot'); };
   }, [hot, pulse, open, prev, v]);
 
   // A selected passage of the work, as an anchor for a comment; null when the range is not in the work.
@@ -389,26 +385,6 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     }
     // The margin can run on past the words: the page is as long as the longer of the two.
     page.style.minHeight = foot ? `${foot}px` : '';
-    // Each reply's number, right after the last line of its passage, past any words that follow on that line: the
-    // same number as on its card, which can stand further down when another is open above it.
-    const taken: { top: number; left: number }[] = [];
-    for (const m of notes.querySelectorAll<HTMLElement>('[data-mark]')) {
-      const p = placeOf(m.dataset.mark!);
-      const rects = Array.isArray(p) ? [...p[0].getClientRects()].filter((x) => x.width > 1) : [];
-      const last = rects[rects.length - 1];
-      if (!last || !Array.isArray(p)) { m.hidden = true; continue; }
-      const n = p[0].endContainer;
-      const b = (n.nodeType === 1 ? n as HTMLElement : n.parentElement)?.closest<HTMLElement>(BLOCK);
-      let right = last.right;
-      if (b) for (const x of blockRange(b).getClientRects()) if (x.top < last.bottom - 4 && x.bottom > last.top + 4) right = Math.max(right, x.right);
-      const top = Math.round(last.top - t + (last.height - 20) / 2);
-      let left = right + 8 - box.left;
-      while (taken.some((x) => Math.abs(x.top - top) < 20 && Math.abs(x.left - left) < 24)) left += 24;
-      taken.push({ top, left });
-      m.hidden = false;
-      m.style.top = `${top}px`;
-      m.style.left = `${Math.round(left)}px`;
-    }
   }, [placeOf, release, rail, open]);
 
   useLayoutEffect(layout);
@@ -484,20 +460,10 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
       }));
     }));
   };
-  const toPassage = (key: string) => {
-    const p = placeOf(key);
-    const r = p === 'title' ? titleRef.current?.getBoundingClientRect() : p === 'end' ? null : p[0].getBoundingClientRect();
-    if (!r) return;
-    glide(r.top, r.bottom);
-    flash(key);
-  };
-  // What the agent did with each comment on the version before, counted, each count a way to step through them.
-  const tally = (['done', 'answered', 'kept', 'none'] as const).map((st) => ({ st, keys: asked.flatMap((c, k) => (stateOf(c) === st ? [`a${k}`] : [])) })).filter((x) => x.keys.length);
-  const stepped = useRef<Record<string, number>>({});
-  const step = (st: string, keys: string[]) => {
-    const i = ((stepped.current[st] ?? -1) + 1) % keys.length;
-    stepped.current[st] = i;
-    toCard(keys[i]);
+  // Going through the answers one by one, from the bar at the foot.
+  const step = () => {
+    const at = open ? Number(open.slice(1)) : -1;
+    toCard(`a${(at + 1) % asked.length}`);
   };
 
   // Your reply to an answer: a comment on the passage as it reads now, that says which comment it goes on from.
@@ -607,11 +573,13 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
             const key = `a${k}`;
             const st = stateOf(c);
             const label = stateLabel(st, after);
-            const num = fromFindings ? c.id : String(k + 1);
-            const about = fromFindings ? c.title ?? c.anchor.quote : c.anchor.kind === 'text' ? c.anchor.quote : null;
-            // What a change replaced is a click away. What a comment is about is quoted only where the page cannot show it.
-            const replaced = st === 'done' && !fromFindings && !fromRound && !!about;
-            const quoted = !replaced && !!about && (fromFindings || fromRound || onCode || lost.has(key));
+            // One line on what it is about, only where the page beside it cannot show that.
+            const about = fromFindings ? c.title ?? c.anchor.quote
+              : c.anchor.file ? `${c.anchor.file}${c.anchor.line ? `:${c.anchor.line}` : ''}`
+                : fromRound ? c.title ?? c.anchor.quote
+                  : lost.has(key) && c.anchor.quote ? `“${clip(c.anchor.quote)}”` : null;
+            // Said only when the agent did not do as asked: a change shows in the text, and an answer reads as one.
+            const refused = st === 'kept' || st === 'none' ? label : null;
             const isOpen = open === key;
             const mine = replyOf(c);
             const text = typing[c.id];
@@ -622,61 +590,39 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
                 key={c.id ?? k}
                 data-slot={key}
                 ref={easeHeight}
-                className={`thread is-${st}${isOpen ? ' open' : ''}${hot === key ? ' hot' : ''}${pulse === key ? ' flash' : ''}`}
+                className={`thread${isOpen ? ' open' : ''}${hot === key ? ' hot' : ''}${pulse === key ? ' flash' : ''}`}
                 role="group"
-                aria-label={`Your ${fromFindings ? 'finding' : 'comment'} ${num} on version ${prev!.n}: ${label}`}
+                aria-label={`Your ${fromFindings ? `finding ${c.id}` : `comment ${k + 1}`} on version ${prev!.n}: ${label}`}
                 onMouseEnter={() => setHot(key)}
                 onMouseLeave={() => setHot(null)}
               >
                 {!isOpen ? (
                   <button className="thread-line" aria-expanded="false" onClick={() => (rail ? setOpen(key) : replyIn(key))}>
-                    <span className="thread-head">{(rail || fromFindings) && <span className="thread-n">{num}</span>}<span className="asked-state">{label}</span></span>
-                    <span className="thread-gist">{said ? `You: ${said}` : c.reply?.text ?? c.text}</span>
-                    {!rail && <span className="thread-do">{said ? 'Edit' : 'Reply'}</span>}
+                    <span className="thread-gist">{!said && refused && <span className="thread-refused">{refused}. </span>}{said ? `You: ${said}` : c.reply?.text ?? c.text}</span>
+                    {!rail && <span className="thread-link">{said ? 'Edit' : 'Reply'}</span>}
                   </button>
                 ) : (
                   <>
-                    <div className="thread-head">
-                      {(rail || fromFindings) && <span className="thread-n">{num}</span>}
-                      <span className="asked-state">{label}</span>
-                      {c.anchor.file && <span className="rec asked-file">{c.anchor.file}{c.anchor.line ? `:${c.anchor.line}` : ''}</span>}
-                      {fromRound && c.title && <span className="asked-file">{c.title}</span>}
-                      {!rail && <button className="thread-link thread-close" onClick={() => setOpen(null)}>Close</button>}
-                    </div>
-                    {c.anchor.kind === 'item' && !fromFindings && <p className="asked-was">On the whole piece</p>}
-                    {quoted && <p className="asked-was"><q>{clip(about!)}</q></p>}
-                    <dl className="thread-talk">
-                      {c.text && <div><dt>You</dt><dd className="thread-you">{c.text}</dd></div>}
-                      {(c.reply || replaced) && (
-                        <div>
-                          <dt>Agent</dt>
-                          <dd>
-                            {c.reply?.text}{' '}
-                            {replaced && <button className="thread-link" aria-expanded={oldShown === key} onClick={() => setOldShown(oldShown === key ? null : key)}>{oldShown === key ? 'Hide old text' : 'Show old text'}</button>}
-                            {replaced && oldShown === key && <s className="thread-old">{about}</s>}
-                          </dd>
-                        </div>
-                      )}
-                      {mine && !writing && (
-                        <div>
-                          <dt>You</dt>
-                          <dd className="thread-you">
-                            <mark>{mine.text}</mark>
-                            <span className="thread-acts">
-                              <button className="thread-link" onClick={() => { setTyping((t) => ({ ...t, [c.id]: mine.text })); replyIn(key); }}>Edit</button>
-                              <button className="thread-link" onClick={() => setComments((cs) => cs.filter((x) => x.id !== mine.id))}>Remove</button>
-                            </span>
-                          </dd>
-                        </div>
-                      )}
-                    </dl>
+                    {!rail && <button className="thread-link thread-close" onClick={() => setOpen(null)}>Close</button>}
+                    {about && <p className="thread-about">{about}</p>}
+                    {c.text && <p className="thread-you">{c.text}</p>}
+                    {(c.reply || refused) && <p>{refused && <span className="thread-refused">{refused}. </span>}{c.reply?.text}</p>}
+                    {mine && !writing && (
+                      <div className="thread-mine">
+                        <p className="thread-you">{mine.text}</p>
+                        <span className="thread-acts">
+                          <button className="thread-link" onClick={() => { setTyping((t) => ({ ...t, [c.id]: mine.text })); replyIn(key); }}>Edit</button>
+                          <button className="thread-link" onClick={() => setComments((cs) => cs.filter((x) => x.id !== mine.id))}>Remove</button>
+                        </span>
+                      </div>
+                    )}
                     {writing && (
                       <div className="reply-box">
                         <textarea
                           className="reply-field"
                           rows={1}
                           placeholder="Reply"
-                          aria-label={`Reply to ${fromFindings ? 'finding' : 'comment'} ${num}`}
+                          aria-label={`Reply to ${fromFindings ? `finding ${c.id}` : `comment ${k + 1}`}`}
                           value={text ?? ''}
                           onChange={(e) => { const t = e.target.value; if (t || mine) setTyping((x) => ({ ...x, [c.id]: t })); else stopTyping(c.id); }}
                           onKeyDown={(e) => {
@@ -685,7 +631,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
                             if (e.key === 'Escape') { if (mine) stopTyping(c.id); e.currentTarget.blur(); }
                           }}
                         />
-                        <button className="btn-primary sm" disabled={!text?.trim()} onClick={() => addReply(c.id)}>{mine ? 'Save' : 'Add'}</button>
+                        {text?.trim() && <button className="thread-link" onClick={() => addReply(c.id)}>{mine ? 'Save' : 'Add'}</button>}
                       </div>
                     )}
                   </>
@@ -693,20 +639,6 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
               </div>
             );
           })}
-          {rail && !fromFindings && !fromRound && asked.map((c, k) => (
-            <button
-              key={`m${k}`}
-              data-mark={`a${k}`}
-              hidden
-              className={`asked-mark is-${stateOf(c)}${(hot ?? pulse ?? open) === `a${k}` ? ' hot' : ''}`}
-              onClick={() => toCard(`a${k}`)}
-              onMouseEnter={() => setHot(`a${k}`)}
-              onMouseLeave={() => setHot(null)}
-              aria-label={`Comment ${k + 1}: show the reply`}
-            >
-              {k + 1}
-            </button>
-          ))}
           {comments.filter((c) => c.id !== draft?.id && !c.replyTo).map((c) => (
             <div
               key={c.id}
@@ -777,25 +709,13 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
         <div className="decide-in">
           <p className="decide-sentence">
             <Reach item={item} />
-            {tally.length > 0 && (
-              <span className="asked-tally">
-                {asked.length === 1 ? 'Your comment' : `Your ${asked.length} ${fromFindings ? 'findings' : 'comments'}`} on {fromRound ? `round ${prev!.n}` : `v${prev!.n}`}:{' '}
-                {tally.map((x, i) => (
-                  <span key={x.st}>
-                    {i > 0 && ', '}
-                    <button className={`tally-btn is-${x.st}`} onClick={() => step(x.st, x.keys)} title="Go to the next one">
-                      {x.keys.length} {x.st === 'none' ? 'without a reply' : stateLabel(x.st, after).toLowerCase()}
-                    </button>
-                  </span>
-                ))}
-                .{' '}
-              </span>
+            {asked.length > 0 && (
+              <>
+                <button className="tally-btn" onClick={step} title="Go to the next one">{asked.length === 1 ? '1 answer' : `${asked.length} answers`}</button>
+                {comments.length > 0 && ', '}
+              </>
             )}
-            {comments.length
-              ? `${counted(comments)}. Sending back gives the agent exactly ${comments.length === 1 ? 'this' : 'these'}.`
-              : onCode
-                ? 'Select anything to comment on it, or click the title to comment on the whole piece.'
-                : null}
+            {comments.length > 0 ? `${counted(comments)} to send` : onCode && !asked.length && 'Select anything to comment on it, or click the title to comment on the whole piece.'}
           </p>
           <div className="decide-actions">
             <button className="btn-quiet" onClick={() => onDecide(item, { decision: 'drop' })} title="The agent stops and leaves its changes">Drop <span className="key">⇧D</span></button>
