@@ -90,7 +90,11 @@ export function proseChanges(prev: string, next: string): ProseChanges {
     while (k >= 0 && (ma[k] < 0 || !/\S/.test(a[k]))) k--;
     let n = i + 1;
     while (n < a.length && (ma[n] < 0 || !/\S/.test(a[n]))) n++;
-    const before = k >= 0 && !/^[.!?]$/.test(a[k]);
+    const breaks = (from: number, to: number) => a.slice(from, to).some((x) => x.includes('\n'));
+    // Nor when it is on a line above, a heading over a list say. A line rewritten whole has its new words to show it.
+    const above = k >= 0 && breaks(k + 1, i);
+    if (above && n < a.length && breaks(i + 1, n) && mb.slice(ma[k] + 1, ma[n]).some((x, j) => x < 0 && /\S/.test(b[ma[k] + 1 + j]))) return;
+    const before = k >= 0 && !above && !/^[.!?]$/.test(a[k]);
     if (before || n >= a.length) { if (k >= 0) hit.add(sentenceAt(bs[ma[k]])); }
     else hit.add(sentenceAt(bs[ma[n]]));
   });

@@ -519,9 +519,8 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 :root.own-selection :is(textarea, input)::selection { background: var(--highlight); }
 ::highlight(qr-selection) { background-color: color-mix(in srgb, var(--highlight) 75%, transparent); color: var(--ink); }
 /* What changed is underlined; the passage of the open comment, or the one you point at, is filled. */
-::highlight(qr-new) { text-decoration: underline 1.5px rgba(116, 143, 104, 0.75); text-underline-offset: 4px; }
+::highlight(qr-new) { text-decoration: underline 1px rgba(116, 143, 104, 0.6); text-underline-offset: 4px; }
 ::highlight(qr-new-hot) { background-color: rgba(141, 165, 131, 0.38); color: var(--ink); }
-::highlight(qr-asked-hot) { background-color: rgba(110, 132, 160, 0.26); color: var(--ink); }
 ::highlight(qr-note) { background-color: var(--highlight); color: var(--ink); }
 ::highlight(qr-note-active) { background-color: #EACF72; color: var(--ink); }
 ::highlight(qr-pointed) { background-color: color-mix(in srgb, var(--highlight) 60%, transparent); color: var(--ink); }
@@ -611,53 +610,33 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .thread-line { display: block; width: 100%; padding: var(--space-10) var(--space-14); border: 0; background: none; font: inherit; text-align: left; color: var(--text-2); cursor: pointer; }
 .thread-line:hover { background: var(--hover); }
 .thread-line:focus-visible { outline-offset: -2px; }
-.thread-head { display: flex; align-items: baseline; gap: var(--space-8); min-width: 0; }
-.thread-n { font-size: var(--text-meta); font-weight: 600; font-variant-numeric: tabular-nums; }
 .thread-gist { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 /* Under its passage: one line, level with the words, that opens to a card. */
 .review:not(.with-margin) .thread:not(.open) { border-radius: var(--radius-md); }
 .review:not(.with-margin) .thread-line { display: flex; align-items: baseline; gap: var(--space-8); padding: var(--space-4) 0; }
-.review:not(.with-margin) .thread-line .thread-head { flex: none; }
 .review:not(.with-margin) .thread-line:hover { background: none; color: var(--ink); }
 .review:not(.with-margin) .thread-gist { display: block; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
-.thread-talk { display: flex; flex-direction: column; gap: var(--space-10); margin: var(--space-8) 0 0; }
-.thread-talk > div { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--space-10); align-items: baseline; }
-.thread-talk dt { font-size: var(--text-label); color: var(--muted); }
-.thread-talk dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.thread-you { font-weight: 500; }
-.thread-you mark { padding: 1px var(--space-2); border-radius: var(--radius-xs); background: var(--highlight); color: inherit; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.thread-old { display: block; margin-top: var(--space-4); font-size: var(--text-meta); color: var(--muted); }
-.thread-link, .thread-do { padding: 0; border: 0; background: none; font: inherit; font-size: var(--text-meta); font-weight: 400; color: var(--muted); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; cursor: pointer; }
-.thread-do { flex: none; color: var(--ink); }
-.thread-link:hover { color: var(--ink); text-decoration-color: currentColor; }
-.thread-close { margin-left: auto; }
-.thread-acts { display: flex; gap: var(--space-12); margin-top: var(--space-4); }
-.reply-box { display: flex; align-items: flex-end; gap: var(--space-8); margin-top: var(--space-12); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-10); border: 1px solid var(--border-input); border-radius: var(--radius); }
-.reply-box:focus-within { border-color: var(--ink); }
-.reply-field { flex: 1; min-width: 0; min-height: 32px; max-height: 40vh; padding: 5px 0; /* off-scale: one line as tall as the button */ border: 0; outline: none; resize: none; field-sizing: content; background: transparent; font: inherit; color: var(--ink); }
-.reply-field::placeholder { color: var(--placeholder); }
-.thread.open.hot { border-color: var(--faint-3); }
+/* Your words and the agent's, told apart by weight alone. */
+.thread.open > * + * { margin-top: var(--space-8); }
+.thread p { color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.thread p.thread-you { font-weight: 500; color: var(--ink); }
+.thread p.thread-about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-label); color: var(--muted); }
+.thread-refused { font-weight: 500; color: #8A5A3F; }
+.thread-link { flex: none; padding: 0; border: 0; background: none; font: inherit; font-size: var(--text-meta); color: var(--muted); cursor: pointer; }
+.thread-link:hover, .thread-line:hover .thread-link { color: var(--ink); }
+.thread-close { float: right; margin-left: var(--space-12); }
+.thread-close + * { margin-top: 0 !important; }
+.thread-mine { display: flex; align-items: baseline; gap: var(--space-12); }
+.thread-mine > p { flex: 1; min-width: 0; }
+.thread-acts { display: flex; gap: var(--space-10); }
+/* Shown when you point at the comment or tab to them; always where there is no pointer to point with. */
+@media (hover: hover) { .thread:not(:hover, :focus-within) .thread-acts { opacity: 0; } }
+/* The reply is a line to write on, not a box in a box. */
+.thread.open > .reply-box { display: flex; align-items: baseline; gap: var(--space-12); margin-top: var(--space-10); padding-top: var(--space-10); border-top: 1px solid var(--border-soft); }
+.reply-field { flex: 1; min-width: 0; min-height: 21px; max-height: 40vh; padding: 0; border: 0; outline: none; resize: none; field-sizing: content; background: transparent; font: inherit; font-weight: 500; color: var(--ink); }
+.reply-field::placeholder { font-weight: 400; color: var(--placeholder); }
 .thread.flash { animation: asked-flash var(--dur-flash) var(--ease-out); }
 @keyframes asked-flash { 0%, 50% { border-color: var(--ink); } }
-.asked-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-label); color: var(--muted); }
-/* The number after a passage, the same as on its card. */
-.asked-mark {
-  display: inline-grid; place-items: center; flex: none; min-width: 20px; height: 20px; padding: 0 5px;
-  border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--surface);
-  font-size: var(--text-micro); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink);
-}
-.notes > .asked-mark { position: absolute; pointer-events: auto; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-.notes > .asked-mark[hidden] { display: none; }
-.asked-mark:hover { transition-duration: 0s; }
-.asked-mark.hot, .asked-mark:hover { background: var(--ink); border-color: var(--ink); color: var(--surface); }
-/* What the agent did, at a glance: changed in green, answered in slate, kept in amber, no reply in grey. */
-.asked-state { flex: none; font-size: var(--text-meta); font-weight: 600; line-height: 1.5; color: var(--muted); }
-.is-done .asked-state { color: #4E6346; }
-.is-kept .asked-state { color: #8A5A3F; }
-.is-answered .asked-state { color: #3F5470; }
-.asked-was { margin-top: var(--space-8); font-size: var(--text-meta); line-height: 1.45; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.asked-was q { font-style: italic; }
-::highlight(qr-asked) { text-decoration: underline dotted rgba(138, 90, 63, 0.55); text-underline-offset: 4px; }
 .tally-btn { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; cursor: pointer; }
 .tally-btn:hover { text-decoration-color: currentColor; }
 
@@ -918,9 +897,7 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 [data-theme='dark'] .hue-moss, [data-theme='dark'] .dl-add { --hue-ink: #A9C09F; }
 [data-theme='dark'] .hue-ochre { --hue-ink: #D6BB74; }
 [data-theme='dark'] .fd-sev.fd-high { color: #DDA084; }
-[data-theme='dark'] .is-done .asked-state { color: #A9C09F; }
-[data-theme='dark'] .is-kept .asked-state { color: #D0A084; }
-[data-theme='dark'] .is-answered .asked-state { color: #A9BBD3; }
+[data-theme='dark'] .thread-refused { color: #D0A084; }
 [data-theme='dark']::highlight(qr-note-active), [data-theme='dark'] ::highlight(qr-note-active) { background-color: #7D651C; }
 /* On a tinted ground --surface is the darker of the two here: the chosen segment and the warning's button take a
    lighter fill, so they stand above it as they do in light. */

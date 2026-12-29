@@ -111,7 +111,7 @@ A version sent after a send-back answers every comment on the version before it,
   { "comment": 3, "addressed": false, "answered": true, "text": "Yes, the FAQ says so in section 3.8." } ]
 ```
 
-The CLI writes it from `--done "1: ..."`, `--not "2: ..."` and `--answered "3: ..."` (a comment that asked a question: answered, nothing changed), and refuses a revision that leaves a comment unanswered. The app shows the revision with what is new since the version before marked, and each comment with its answer in the margin beside it (one line under its passage on a narrow window or a diff), where you can reply to it. What changed is underlined, and the open comment's passage is tinted. After a round, the comments and their answers are a page of their own before the first question of the next round, or show under the summary, each with the question it was in.
+The CLI writes it from `--done "1: ..."`, `--not "2: ..."` and `--answered "3: ..."` (a comment that asked a question: answered, nothing changed), and refuses a revision that leaves a comment unanswered. The app shows the revision with what is new since the version before marked, and each comment with its answer in the margin beside it (one line under its passage on a narrow window or a diff), where you can reply to it. What changed is underlined, and the open comment's passage is tinted. An answer that changed nothing against the comment says so. After a round, the comments and their answers are a page of their own before the first question of the next round, or show under the summary, each with the question it was in.
 
 ## config.json
 
