@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { filesBase as filesOf } from './lib/api';
 import { keptKey, useKept } from './lib/kept';
-import type { Anchor, Comment, Decision, Item } from '@lib/types';
+import type { Anchor, Asked, Comment, Decision, Item } from '@lib/types';
 import { locate, newLines, proseChanges } from './changes';
 import { Markdown, markdownHtml } from './Markdown';
 import { Diff } from './Diff';
@@ -15,7 +15,9 @@ import { dur, ease, easeHeight, easeNote, reduced } from '@/lib/motion';
 // Comment on the work. Select any passage and comment on it; on code the comment also records the file and line.
 // On writing, pointing at a bullet or paragraph puts a mark beside it that comments on the whole of it. Each note
 // sits under the block it is about, in the reading column; a commented passage takes the highlighter (CSS Custom
-// Highlight API, so the work's DOM is untouched). On a revision, each reply to a comment sits under the change it made.
+// Highlight API, so the work's DOM is untouched). On a revision, your comments on the version before stand in the
+// margin beside the change each made, with the agent's answer and a field to reply in; one is open at a time. Where
+// there is no margin (a narrow window, a diff) each is one line under its passage.
 
 interface Picked { anchor: Anchor; x: number; y: number }
 /** The block of writing under the pointer, and where its mark goes. */
@@ -26,8 +28,7 @@ type Place = Range[] | 'title' | 'end';
 const BLOCK = 'p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, table, .dl, .plain';
 const POINTABLE = 'p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, table';
 const GAP = 10;
-// Narrower than this, a reply under its passage is folded to one line until you open it: the reading column has
-// no margin beside it, so open replies would push the text apart.
+// Narrower than this there is no room for a margin beside the words.
 const NARROW = window.matchMedia('(max-width: 1000px)');
 function useNarrow() {
   const [narrow, setNarrow] = useState(NARROW.matches);
@@ -64,9 +65,14 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   // A reply jumped to: its card and its passage light up for a moment.
   const [pulse, setPulse] = useState<string | null>(null);
   const narrow = useNarrow();
-  // The replies opened on a narrow window. Jumping to one opens it too.
-  const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
-  const unfold = (key: string, open = true) => setUnfolded((u) => { const n = new Set(u); if (open) n.add(key); else n.delete(key); return n; });
+  // The replies stand in the margin beside writing; under their passage on a narrow window and on code.
+  const rail = asked.length > 0 && !narrow && !onCode;
+  // The one that is open. In the margin the first starts open; under the words it would push them apart.
+  const [open, setOpen] = useState<string | null>(() => (rail ? 'a0' : null));
+  // Comments whose passage is nowhere in this version: their card quotes it.
+  const [lost, setLost] = useState<Set<string>>(() => new Set());
+  // Replies being written, by the comment they are to. Kept like the comments, and sent with them.
+  const [typing, setTyping] = useKept<Record<string, string>>(`${keptKey(item)}:replies`, () => ({}));
   const pulseTimer = useRef<number | undefined>(undefined);
 
   // Where a reply is in this version: the change it made, else the passage it is about.
@@ -103,26 +109,26 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
       const at = c.reply?.addressed && c.anchor.kind === 'text' ? locate(old, c.anchor.quote, c.anchor.start, c.anchor.end) : null;
       if (at) links.current.set(`a${k}`, toRanges(changes.at(at[0], at[1])));
     });
-    // A reply that changed nothing sits under the passage it is about, which keeps a dotted underline.
+    // A reply that changed nothing goes by the passage it is about.
     const now = root.textContent ?? '';
     asked.forEach((c, k) => {
       if (links.current.get(`a${k}`)?.length || c.anchor.kind !== 'text') return;
       const at = locate(now, c.anchor.quote, c.anchor.start, c.anchor.end);
       if (at) homes.current.set(`a${k}`, toRanges([at]));
     });
+    setLost(new Set(asked.flatMap((c, k) => (c.anchor.kind === 'text' && !links.current.get(`a${k}`)?.length && !homes.current.get(`a${k}`)?.length ? [`a${k}`] : []))));
     reg.set('qr-new', new H(...toRanges(changes.changed)));
-    reg.set('qr-asked', new H(...[...homes.current.values()].flat()));
-    return () => { reg.delete('qr-new'); reg.delete('qr-asked'); };
+    return () => { reg.delete('qr-new'); };
   }, [prev, v]);
 
   useLayoutEffect(() => {
     const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
     const H = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
     if (!reg || !H) return;
-    const lit = hot ?? pulse;
+    const lit = hot ?? pulse ?? open;
     reg.set('qr-new-hot', new H(...(lit ? passageOf(lit) : [])));
     return () => { reg.delete('qr-new-hot'); };
-  }, [hot, pulse]);
+  }, [hot, pulse, open, prev, v]);
 
   // A selected passage of the work, as an anchor for a comment; null when the range is not in the work.
   const anchorOf = useCallback((range: Range) => {
@@ -219,8 +225,9 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     const c = { id: Math.random().toString(36).slice(2, 9), anchor: draft.anchor, text: draft.text.trim() };
     if (draft.send) {
       // Added as well as sent, so an Undo brings the review back with the note on it.
-      const all = [...comments, c].sort(byPosition);
+      const all = [...withReplies(comments), c].sort(byPosition);
       setComments(all);
+      setTyping({});
       setDraft(null);
       onDecide(item, { decision: 'send-back', comments: all });
       return;
@@ -237,7 +244,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     const H = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
     if (!root || !reg || !H) return;
     const ranges = (list: Anchor[]) => list.map((a) => rangeAt(root, a)).filter((r): r is Range => !!r);
-    reg.set('qr-note', new H(...ranges(comments.filter((c) => c.id !== active).map((c) => c.anchor))));
+    reg.set('qr-note', new H(...ranges(comments.filter((c) => c.id !== active && !c.replyTo).map((c) => c.anchor))));
     const hotNotes = [...comments.filter((c) => c.id === active).map((c) => c.anchor), ...(draft ? [draft.anchor] : [])];
     reg.set('qr-note-active', new H(...ranges(hotNotes)));
     reg.set('qr-pointed', new H(...(markHot && pointed && !draft ? [blockRange(pointed.el)] : [])));
@@ -257,7 +264,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
       return r ? [r] : 'end';
     };
     if (key === 'draft') return draft ? at(draft.anchor) : 'end';
-    if (key.startsWith('a')) {
+    if (isAsked(key)) {
       const r = passageOf(key);
       return r.length ? r : asked[Number(key.slice(1))]?.anchor.kind === 'item' ? 'title' : 'end';
     }
@@ -297,11 +304,15 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   const layout = useCallback(() => {
     const notes = notesRef.current;
     if (!notes) { release(); return; }
-    const cards = [...notes.querySelectorAll<HTMLElement>('[data-slot]')];
-    const blockOf = (p: Place): HTMLElement | null => {
+    const all = [...notes.querySelectorAll<HTMLElement>('[data-slot]')];
+    // In the margin the replies take no room among the words, so only your own notes are laid out under them.
+    const beside = rail ? all.filter((el) => isAsked(el.dataset.slot!)) : [];
+    const cards = all.filter((el) => !beside.includes(el));
+    const blockOf = (p: Place, key: string): HTMLElement | null => {
       if (p === 'title') return titleRef.current;
       if (p === 'end') return bodyRef.current;
-      const n = p[p.length - 1].endContainer;
+      // A change can run over several blocks: its reply goes under the first. Your own note goes under the last it quotes.
+      const n = p[isAsked(key) ? 0 : p.length - 1].endContainer;
       const b = (n.nodeType === 1 ? n as Element : n.parentElement)?.closest<HTMLElement>(BLOCK) ?? bodyRef.current;
       // A summary's topic beside its lines: a note right under it would lie over them, so it goes under them all.
       const topic = b?.nodeName === 'H2' ? b.closest<HTMLElement>('.topic') : null;
@@ -309,7 +320,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     };
     const groups = new Map<HTMLElement, HTMLElement[]>();
     for (const el of cards) {
-      const b = blockOf(placeOf(el.dataset.slot!));
+      const b = blockOf(placeOf(el.dataset.slot!), el.dataset.slot!);
       if (b) groups.set(b, [...(groups.get(b) ?? []), el]);
     }
     release(groups);
@@ -340,38 +351,41 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     const t = box.top;
     for (const [b, els] of groups) {
       let y = b.getBoundingClientRect().bottom - t + GAP;
-      // A note on a summary's line starts where the lines do, beside the topic and not under it.
+      // A reply starts where the words above it do, so under a bullet it is indented as the bullet is. A note on a
+      // summary's line starts where the lines do, beside the topic and not under it.
       const lines = b.closest('.topic-lines')?.getBoundingClientRect();
-      for (const el of els) { el.style.left = lines ? `${Math.round(lines.left - box.left)}px` : ''; el.style.maxWidth = lines ? `${Math.round(lines.width)}px` : ''; }
-      for (const el of els) { el.style.top = `${Math.round(y)}px`; y += el.offsetHeight + GAP; }
+      for (const el of els) {
+        const left = isAsked(el.dataset.slot!) ? b.getBoundingClientRect().left : lines?.left ?? box.left;
+        const inset = Math.max(0, Math.round(left - box.left));
+        el.style.left = inset ? `${inset}px` : '';
+        el.style.maxWidth = lines ? `${Math.round(lines.right - left)}px` : inset ? `calc(100% - ${inset}px)` : '';
+        el.style.top = `${Math.round(y)}px`;
+        y += el.offsetHeight + GAP;
+      }
     }
-    // Each reply's number, in the margin right of the passage it is about: the same number as on its card.
-    const root = bodyRef.current;
-    const taken: { top: number; left: number }[] = [];
-    for (const m of notes.querySelectorAll<HTMLElement>('[data-mark]')) {
-      const p = placeOf(m.dataset.mark!);
-      const first = Array.isArray(p) ? p[0].getClientRects()[0] : undefined;
-      if (!root || !first || !Array.isArray(p)) { m.hidden = true; continue; }
-      // A passage that starts on a paragraph's edge starts in the prose itself, or in the line break between two
-      // blocks: its block is the next one, not the whole column, so its number sits by the words like the others.
-      const n = p[0].startContainer;
-      let at: Node | null = n.nodeType === 1 ? n.childNodes[p[0].startOffset] ?? n : n;
-      while (at && at.nodeType !== 1 && at.parentElement?.matches('.prose, .topic-lines')) at = at.nextSibling;
-      let b = !at ? n.parentElement! : at.nodeType === 1 ? at as Element : at.parentElement!;
-      while (b.parentElement && b.parentElement !== root && !b.parentElement.matches('.prose, .topic, .topic-lines')) b = b.parentElement;
-      // No room in the margin (a phone, where the words run to the edge): no number, rather than one over the last
-      // words of the line. The card under the passage carries the same number, and opens when you tap it.
-      const right = b.getBoundingClientRect().right;
-      if (right + 12 + 20 > box.right) { m.hidden = true; continue; }
-      const top = Math.round(first.top - t + (first.height - 20) / 2);
-      let left = right + 12 - box.left;
-      while (taken.some((x) => Math.abs(x.top - top) < 20 && Math.abs(x.left - left) < 24)) left += 24;
-      taken.push({ top, left });
-      m.hidden = false;
-      m.style.top = `${top}px`;
-      m.style.left = `${Math.round(left)}px`;
+    // The replies in the margin: each level with its passage, in the order of the passages. The open one keeps its
+    // place, and those above and below give way to it.
+    const page = notes.parentElement!;
+    let foot = 0;
+    if (beside.length) {
+      const top = (key: string) => {
+        const p = placeOf(key);
+        const at = p === 'title' ? titleRef.current : p === 'end' ? bodyRef.current : p[0].getClientRects()[0];
+        return at ? (at instanceof Element ? at.getBoundingClientRect() : at).top - t - 11 : 0; // off-scale: the card's first line on the passage's
+      };
+      const set = beside.map((el) => ({ el, h: el.offsetHeight, y: Math.max(0, top(el.dataset.slot!)) })).sort((a, b) => a.y - b.y);
+      const down = (from: number) => { for (let i = from + 1; i < set.length; i++) set[i].y = Math.max(set[i].y, set[i - 1].y + set[i - 1].h + GAP); };
+      const on = Math.max(0, set.findIndex((x) => x.el.dataset.slot === open));
+      for (let i = on - 1; i >= 0; i--) set[i].y = Math.min(set[i].y, set[i + 1].y - set[i].h - GAP);
+      set[0].y = Math.max(0, set[0].y);
+      down(0);
+      for (const x of set) { x.el.style.top = `${Math.round(x.y)}px`; x.el.style.left = x.el.style.maxWidth = ''; }
+      const last = set[set.length - 1];
+      foot = Math.round(last.y + last.h);
     }
-  }, [placeOf, release]);
+    // The margin can run on past the words: the page is as long as the longer of the two.
+    page.style.minHeight = foot ? `${foot}px` : '';
+  }, [placeOf, release, rail, open]);
 
   useLayoutEffect(layout);
   // A note that opens is focused only once it is in its place, and the view glides to it. Focused as it mounted
@@ -398,14 +412,22 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   });
   useEffect(() => () => { still.current = true; release(); }, [release]);
 
-  // Pointing at a changed passage lights the reply it answers.
-  const onBodyMove = (e: React.MouseEvent) => {
-    if (!links.current.size) return;
-    let found: string | null = null;
-    for (const [key, ranges] of links.current) {
-      if (ranges.some((r) => [...r.getClientRects()].some((b) => e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom))) { found = key; break; }
+  // Pointing at a passage lights the reply it answers, and a click on it opens that reply.
+  const under = (e: React.MouseEvent) => {
+    for (let k = 0; k < asked.length; k++) {
+      if (passageOf(`a${k}`).some((r) => [...r.getClientRects()].some((b) => e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom))) return `a${k}`;
     }
+    return null;
+  };
+  const onBodyMove = (e: React.MouseEvent) => {
+    if (!asked.length) return;
+    const found = under(e);
     if (found !== hot) setHot(found);
+  };
+  const onBodyClick = (e: React.MouseEvent) => {
+    if (window.getSelection()?.toString() || (e.target as Element).closest('a, button')) return;
+    const found = under(e);
+    if (found) toCard(found);
   };
 
   // Jumping between a reply's card and its passage: the view glides to it, and both light up for a moment.
@@ -426,7 +448,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   const toCard = (key: string) => {
     const card = notesRef.current?.querySelector<HTMLElement>(`[data-slot="${key}"]`);
     if (!card) return;
-    unfold(key);
+    setOpen(key);
     // Measured once it has opened (it eases to its height) and the room under its passage has grown to fit it.
     requestAnimationFrame(() => requestAnimationFrame(() => {
       // Only its height's easing (easeHeight), not the CSS ones: a flash still running would hold the glide for 1.4s.
@@ -438,37 +460,52 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
       }));
     }));
   };
-  const toPassage = (key: string) => {
-    const p = placeOf(key);
-    const r = p === 'title' ? titleRef.current?.getBoundingClientRect() : p === 'end' ? null : p[0].getBoundingClientRect();
-    if (!r) return;
-    glide(r.top, r.bottom);
-    flash(key);
+  // Going through the answers one by one, from the bar at the foot.
+  const step = () => {
+    const at = open ? Number(open.slice(1)) : -1;
+    toCard(`a${(at + 1) % asked.length}`);
   };
-  // What the agent did with each comment on the version before, counted, each count a way to step through them.
-  const tally = (['done', 'answered', 'kept', 'none'] as const).map((st) => ({ st, keys: asked.flatMap((c, k) => (stateOf(c) === st ? [`a${k}`] : [])) })).filter((x) => x.keys.length);
-  const stepped = useRef<Record<string, number>>({});
-  const step = (st: string, keys: string[]) => {
-    const i = ((stepped.current[st] ?? -1) + 1) % keys.length;
-    stepped.current[st] = i;
-    toCard(keys[i]);
+
+  // Your reply to an answer: a comment on the passage as it reads now, that says which comment it goes on from.
+  const replyAnchor = (k: number): Anchor => {
+    const root = bodyRef.current;
+    const c = asked[k];
+    const p = placeOf(`a${k}`);
+    if (p === 'title') return whole;
+    if (root && Array.isArray(p) && p[0].toString().trim()) return anchorFrom(root, p[0], p[0].toString());
+    // Its passage is gone: the words it was on, with no place in this version.
+    const { quote, file, line } = c.anchor;
+    return quote ? { kind: 'text', quote, ...(file ? { file, line } : {}) } : whole;
   };
+  const replyOf = (c: Asked) => comments.find((x) => x.replyTo === c.id);
+  const stopTyping = (id: string) => setTyping((t) => { const n = { ...t }; delete n[id]; return n; });
+  /** `list` with what is written in the reply fields put in: a reply not added yet, or one being changed. */
+  const withReplies = (list: Comment[], only?: string) => asked.reduce((cs, c, k) => {
+    const text = typing[c.id]?.trim();
+    if (!text || (only && c.id !== only)) return cs;
+    if (cs.some((x) => x.replyTo === c.id)) return cs.map((x) => (x.replyTo === c.id ? { ...x, text } : x));
+    return [...cs, { id: Math.random().toString(36).slice(2, 9), anchor: replyAnchor(k), text, replyTo: c.id }];
+  }, list).sort(byPosition);
+  const addReply = (id: string) => { if (typing[id]?.trim()) { setComments(withReplies(comments, id)); stopTyping(id); } };
+  const replyIn = (key: string) => { setOpen(key); requestAnimationFrame(() => notesRef.current?.querySelector<HTMLElement>(`[data-slot="${key}"] .reply-field`)?.focus({ preventScroll: true })); };
 
   const whole: Anchor = { kind: 'item' };
   const commentOn = (el: HTMLElement) => { const root = bodyRef.current; if (root) startComment(anchorFrom(root, blockRange(el), blockRange(el).toString())); };
   // The comments as they would be sent: a note written but not added yet (the box still open, perhaps unfocused)
   // counts, so sending back never leaves it behind.
+  // So does a reply still in its field.
   const withDraft = (): Comment[] => {
     const text = draft?.text.trim();
-    if (!draft || !text) return comments;
-    if (draft.id && comments.some((x) => x.id === draft.id)) return comments.map((x) => (x.id === draft.id ? { ...x, text } : x));
-    return [...comments, { id: Math.random().toString(36).slice(2, 9), anchor: draft.anchor, text }].sort(byPosition);
+    const list = withReplies(comments);
+    if (!draft || !text) return list;
+    if (draft.id && list.some((x) => x.id === draft.id)) return list.map((x) => (x.id === draft.id ? { ...x, text } : x));
+    return [...list, { id: Math.random().toString(36).slice(2, 9), anchor: draft.anchor, text }].sort(byPosition);
   };
   // With nothing written yet, Send back asks what should change first.
   const sendBack = () => {
     const all = withDraft();
     // The note is added as well as sent, so an Undo brings the review back with it on.
-    if (all.length) { setComments(all); setDraft(null); onDecide(item, { decision: 'send-back', comments: all }); }
+    if (all.length) { setComments(all); setDraft(null); setTyping({}); onDecide(item, { decision: 'send-back', comments: all }); }
     else if (!draft) startComment(whole, true);
   };
   // An approval carries no comments, so once you have written one (added, or still in the box) Approve becomes
@@ -507,12 +544,12 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   const after = fromFindings ? 'findings' : fromRound ? 'round' : 'work';
 
   return (
-    <article className={`page review arrive ${onCode ? 'on-code' : 'on-prose'}`}>
+    <article className={`page review arrive ${onCode ? 'on-code' : 'on-prose'}${rail ? ' with-margin' : ''}`}>
       <div className="review-main">
         <h1 ref={titleRef} className="work-title commentable" onClick={() => startComment(whole)} title="Comment on the whole piece">{item.title}</h1>
         {v.note && <p className="note">{v.note}</p>}
 
-        <div ref={bodyRef} data-comments className={`body body-${v.bodyType}`} onMouseMove={onBodyMove} onMouseLeave={() => setHot(null)}>
+        <div ref={bodyRef} data-comments className={`body body-${v.bodyType}`} onMouseMove={onBodyMove} onClick={onBodyClick} onMouseLeave={() => setHot(null)}>
           {v.bodyType === 'markdown' && <Markdown className="prose" text={v.body as string} files={filesBase} topics={summary} />}
           {v.bodyType === 'text' && <div className="prose plain">{v.body as string}</div>}
           {v.bodyType === 'diff' && <Diff text={v.body as string} fresh={freshLines} />}
@@ -536,62 +573,73 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
             const key = `a${k}`;
             const st = stateOf(c);
             const label = stateLabel(st, after);
-            const num = fromFindings ? c.id : String(k + 1);
-            // The passage first, as one muted line, then what you said, then the agent's answer.
-            const about = fromFindings ? c.title ?? c.anchor.quote : c.anchor.kind === 'text' ? c.anchor.quote : null;
-            const mine = c.text;
-            const folded = narrow && !unfolded.has(key);
+            // One line on what it is about, only where the page beside it cannot show that.
+            const about = fromFindings ? c.title ?? c.anchor.quote
+              : c.anchor.file ? `${c.anchor.file}${c.anchor.line ? `:${c.anchor.line}` : ''}`
+                : fromRound ? c.title ?? c.anchor.quote
+                  : lost.has(key) && c.anchor.quote ? `“${clip(c.anchor.quote)}”` : null;
+            // Said only when the agent did not do as asked: a change shows in the text, and an answer reads as one.
+            const refused = st === 'kept' || st === 'none' ? label : null;
+            const isOpen = open === key;
+            const mine = replyOf(c);
+            const text = typing[c.id];
+            const writing = text !== undefined || !mine;
+            const said = text?.trim() || mine?.text;
             return (
               <div
                 key={c.id ?? k}
                 data-slot={key}
                 ref={easeHeight}
-                className={`note-card asked-card is-${st}${folded ? ' folded' : ''}${hot === key ? ' hot' : ''}${pulse === key ? ' flash' : ''}`}
-                aria-label={`Your ${fromFindings ? 'finding' : 'comment'} ${num} on version ${prev!.n}: ${label}`}
-                aria-expanded={narrow ? !folded : undefined}
+                className={`thread${isOpen ? ' open' : ''}${hot === key ? ' hot' : ''}${pulse === key ? ' flash' : ''}`}
+                role="group"
+                aria-label={`Your ${fromFindings ? `finding ${c.id}` : `comment ${k + 1}`} on version ${prev!.n}: ${label}`}
                 onMouseEnter={() => setHot(key)}
                 onMouseLeave={() => setHot(null)}
-                onClick={(e) => {
-                  if (window.getSelection()?.toString() || (e.target as Element).closest('a')) return;
-                  // Folded, a click opens it; open on a narrow window, its top line folds it again.
-                  if (folded) unfold(key);
-                  else if (narrow && (e.target as Element).closest('.asked-head')) unfold(key, false);
-                  else toPassage(key);
-                }}
-                title={folded ? 'Open the reply' : fromFindings || fromRound ? undefined : 'Show the passage'}
               >
-                <p className="asked-head">
-                  <span className="asked-n">{num}</span>
-                  <span className="asked-state">{label}</span>
-                  {fromFindings && c.anchor.file && <span className="rec asked-file">{c.anchor.file}{c.anchor.line ? `:${c.anchor.line}` : ''}</span>}
-                  {fromRound && c.title && <span className="asked-file">{c.title}</span>}
-                  {/* Folded: the reply's first words, else what you said, on the one line there is. */}
-                  {folded && <span className="asked-gist">{c.reply?.text ?? mine}</span>}
-                  {narrow && <span className="asked-fold" aria-hidden="true" />}
-                </p>
-                {!folded && (c.anchor.kind === 'item' && !fromFindings
-                  ? <p className="asked-was">On the whole piece</p>
-                  : about && <p className="asked-was">{st === 'done' && !fromFindings ? <s>{clip(about)}</s> : <q>{clip(about)}</q>}</p>)}
-                {!folded && mine && <p className="asked-mine">{mine}</p>}
-                {!folded && c.reply && <p className="asked-reply">{c.reply.text}</p>}
+                {!isOpen ? (
+                  <button className="thread-line" aria-expanded="false" onClick={() => (rail ? setOpen(key) : replyIn(key))}>
+                    <span className="thread-gist">{!said && refused && <span className="thread-refused">{refused}. </span>}{said ? `You: ${said}` : c.reply?.text ?? c.text}</span>
+                    {!rail && <span className="thread-link">{said ? 'Edit' : 'Reply'}</span>}
+                  </button>
+                ) : (
+                  <>
+                    {!rail && <button className="thread-link thread-close" onClick={() => setOpen(null)}>Close</button>}
+                    {about && <p className="thread-about">{about}</p>}
+                    {c.text && <p className="thread-you">{c.text}</p>}
+                    {(c.reply || refused) && <p>{refused && <span className="thread-refused">{refused}. </span>}{c.reply?.text}</p>}
+                    {mine && !writing && (
+                      <div className="thread-mine">
+                        <p className="thread-you">{mine.text}</p>
+                        <span className="thread-acts">
+                          <button className="thread-link" onClick={() => { setTyping((t) => ({ ...t, [c.id]: mine.text })); replyIn(key); }}>Edit</button>
+                          <button className="thread-link" onClick={() => setComments((cs) => cs.filter((x) => x.id !== mine.id))}>Remove</button>
+                        </span>
+                      </div>
+                    )}
+                    {writing && (
+                      <div className="reply-box">
+                        <textarea
+                          className="reply-field"
+                          rows={1}
+                          placeholder="Reply"
+                          aria-label={`Reply to ${fromFindings ? `finding ${c.id}` : `comment ${k + 1}`}`}
+                          value={text ?? ''}
+                          onChange={(e) => { const t = e.target.value; if (t || mine) setTyping((x) => ({ ...x, [c.id]: t })); else stopTyping(c.id); }}
+                          onKeyDown={(e) => {
+                            // As in a note: ⏎ adds it, shift ⏎ starts a new line. Esc leaves the field, and gives up a change to a reply.
+                            if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); addReply(c.id); }
+                            if (e.key === 'Escape') { if (mine) stopTyping(c.id); e.currentTarget.blur(); }
+                          }}
+                        />
+                        {text?.trim() && <button className="thread-link" onClick={() => addReply(c.id)}>{mine ? 'Save' : 'Add'}</button>}
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             );
           })}
-          {!fromFindings && !fromRound && v.bodyType !== 'diff' && asked.map((c, k) => (
-            <button
-              key={`m${k}`}
-              data-mark={`a${k}`}
-              hidden
-              className={`asked-mark is-${stateOf(c)}${hot === `a${k}` || pulse === `a${k}` ? ' hot' : ''}`}
-              onClick={() => toCard(`a${k}`)}
-              onMouseEnter={() => setHot(`a${k}`)}
-              onMouseLeave={() => setHot(null)}
-              aria-label={`Comment ${k + 1}: show the reply`}
-            >
-              {k + 1}
-            </button>
-          ))}
-          {comments.filter((c) => c.id !== draft?.id).map((c) => (
+          {comments.filter((c) => c.id !== draft?.id && !c.replyTo).map((c) => (
             <div
               key={c.id}
               data-slot={c.id}
@@ -661,25 +709,13 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
         <div className="decide-in">
           <p className="decide-sentence">
             <Reach item={item} />
-            {tally.length > 0 && (
-              <span className="asked-tally">
-                {asked.length === 1 ? 'Your comment' : `Your ${asked.length} ${fromFindings ? 'findings' : 'comments'}`} on {fromRound ? `round ${prev!.n}` : `v${prev!.n}`}:{' '}
-                {tally.map((x, i) => (
-                  <span key={x.st}>
-                    {i > 0 && ', '}
-                    <button className={`tally-btn is-${x.st}`} onClick={() => step(x.st, x.keys)} title="Go to the next one">
-                      {x.keys.length} {x.st === 'none' ? 'without a reply' : stateLabel(x.st, after).toLowerCase()}
-                    </button>
-                  </span>
-                ))}
-                .{' '}
-              </span>
+            {asked.length > 0 && (
+              <>
+                <button className="tally-btn" onClick={step} title="Go to the next one">{asked.length === 1 ? '1 answer' : `${asked.length} answers`}</button>
+                {comments.length > 0 && ', '}
+              </>
             )}
-            {comments.length
-              ? `${comments.length} comment${comments.length === 1 ? '' : 's'}. Sending back gives the agent exactly these.`
-              : onCode
-                ? 'Select anything to comment on it, or click the title to comment on the whole piece.'
-                : null}
+            {comments.length > 0 ? `${counted(comments)} to send` : onCode && !asked.length && 'Select anything to comment on it, or click the title to comment on the whole piece.'}
           </p>
           <div className="decide-actions">
             <button className="btn-quiet" onClick={() => onDecide(item, { decision: 'drop' })} title="The agent stops and leaves its changes">Drop <span className="key">⇧D</span></button>
@@ -758,4 +794,13 @@ function blockRange(el: HTMLElement): Range {
 
 function byPosition(a: Comment, b: Comment) {
   return (a.anchor.start ?? -1) - (b.anchor.start ?? -1);
+}
+
+/** Whether a slot holds one of your comments on the version before (a0, a1, ...), and not a note of your own, whose id is random. */
+const isAsked = (key: string) => /^a\d{1,3}$/.test(key);
+
+/** What is ready to send: "1 comment", "2 replies", "1 comment and 2 replies". */
+function counted(cs: Comment[]) {
+  const replies = cs.filter((c) => c.replyTo).length, notes = cs.length - replies;
+  return [notes && `${notes} comment${notes === 1 ? '' : 's'}`, replies && `${replies} ${replies === 1 ? 'reply' : 'replies'}`].filter(Boolean).join(' and ');
 }

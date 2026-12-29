@@ -31,7 +31,8 @@ export interface Anchor {
   /** On an interview round: the question whose words the passage is in (its title and body). */
   question?: string;
 }
-export interface Comment { id: string; anchor: Anchor; text: string }
+/** `replyTo`: this answers the agent's reply to a comment on the version before, by that comment's id (a kept finding's: "F1"). */
+export interface Comment { id: string; anchor: Anchor; text: string; replyTo?: string }
 /** `answered`: the comment asked a question, and the reply answers it; nothing needed to change (`addressed` is false). */
 export interface Reply { comment: number | string; addressed: boolean; answered?: boolean; text: string }
 

@@ -14,6 +14,7 @@ import { SETTINGS, writeHooks, stableNode, commandPath, quoted } from '../lib/cl
 import { AGENTS } from '../lib/agent.ts';
 import { WSL } from '../lib/update.ts';
 import { windowProfile } from '../lib/window.ts';
+import { isOurServer } from '../lib/key.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOME = os.homedir();
@@ -213,7 +214,7 @@ if (WIN) {
   // the update halfway.
   const updating = args.has('--updating');
   if (login || uninstall || installed?.loginItem || running) {
-    if (!updating) stopWindowsServer();
+    if (!updating) await stopWindowsServer();
     if (uninstall) {
       try { execFileSync('reg', ['delete', RUN_KEY, '/v', RUN_VALUE, '/f'], { stdio: 'ignore' }); log('removed the login item'); } catch { /* there was none */ }
     } else {
@@ -235,7 +236,7 @@ if (WIN) {
   const running = fs.existsSync(path.join(ROOT, 'server.pid'));
   const updating = args.has('--updating');
   if (login || uninstall || installed?.loginItem || running) {
-    if (!updating) stopWindowsServer();
+    if (!updating) await stopWindowsServer();
     if (uninstall) {
       try { execFileSync(REG, ['delete', RUN_KEY, '/v', WSL_VALUE, '/f'], { stdio: 'ignore' }); log('removed the login item'); } catch { /* there was none */ }
     } else {
@@ -373,9 +374,9 @@ function linkTarget(link: string) {
 
 /**
  * Stop the server an earlier --login started on Windows or in WSL: ask keepalive.ts to stop, with the server under it, and
- * wait for it to go (scripts/keepalive.ts says why it is a file).
+ * wait for it to go (scripts/keepalive.ts says why it is a file). It is said to have stopped only when nothing answers.
  */
-function stopWindowsServer() {
+async function stopWindowsServer() {
   const root = ROOT;
   const pid = path.join(root, 'server.pid');
   if (!fs.existsSync(pid)) return;
@@ -389,11 +390,14 @@ function stopWindowsServer() {
   fs.writeFileSync(path.join(root, 'server.stop'), '');
   const until = Date.now() + 5000;
   while (fs.existsSync(pid) && Date.now() < until) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
-  if (fs.existsSync(pid)) {
-    // Nothing answered: what was running is gone, and left its note behind.
+  const stopped = !fs.existsSync(pid);
+  if (!stopped) {
+    // The keepalive is gone and left its note behind, or could not stop its server.
     fs.rmSync(pid, { force: true });
     fs.rmSync(path.join(root, 'server.stop'), { force: true });
-  } else log('stopped the running server');
+  }
+  if (await isOurServer()) log(`the server still answers on http://localhost:${PORT} and could not be stopped: end the node process that runs ${path.join('server', 'server.mjs')}`);
+  else if (stopped) log('stopped the running server');
 }
 
 console.log(uninstall ? 'bateson uninstalled.' : 'bateson installed. New Claude Code sessions pick up the hooks and the skills.\nOut of the box, agents bring you questions and decisions only. Run /setup-bateson in Claude Code to choose what else comes to you.');

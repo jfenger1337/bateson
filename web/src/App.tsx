@@ -305,6 +305,14 @@ export function App() {
     return () => { hide(); window.removeEventListener('keydown', on); window.removeEventListener('keyup', off); window.removeEventListener('blur', hide); };
   }, []);
 
+  // Whether the page is scrolled, on the root: the bar has a line under it only then (app.css).
+  useEffect(() => {
+    const mark = () => document.documentElement.toggleAttribute('data-scrolled', window.scrollY > 0);
+    mark();
+    window.addEventListener('scroll', mark, { passive: true });
+    return () => window.removeEventListener('scroll', mark);
+  }, []);
+
   // ⌘, (Ctrl+, on Windows) opens settings; the Mac app's menu sends the same through an event.
   useEffect(() => {
     const open = () => setSettings((v) => !v);

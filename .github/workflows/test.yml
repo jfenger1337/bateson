@@ -88,7 +88,14 @@ jobs:
           node scripts/install.mjs --uninstall
           if ($LASTEXITCODE) { exit 1 }
           Start-Sleep 2
-          try { Invoke-WebRequest http://localhost:4848/api/health -UseBasicParsing | Out-Null; throw 'the server is still running' } catch [System.Net.WebException], [System.Net.Http.HttpRequestException] { }
+          try {
+            Invoke-WebRequest http://localhost:4848/api/health -UseBasicParsing | Out-Null
+            # It happened once and could not be made to happen again: say what is running and who started it.
+            netstat -ano | Select-String ':4848'
+            Get-CimInstance Win32_Process -Filter "name='node.exe'" | Format-List ProcessId, ParentProcessId, CreationDate, CommandLine
+            Get-Content "$env:USERPROFILE\.bateson\server.log" -ErrorAction SilentlyContinue
+            throw 'the server is still running'
+          } catch [System.Net.WebException], [System.Net.Http.HttpRequestException] { }
           if (Test-Path "$env:USERPROFILE\.local\bin\bateson.cmd") { throw 'the command is still there' }
           if (Test-Path "$env:USERPROFILE\.claude\skills\bateson") { throw 'the skill is still there' }
           if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').bateson) { throw 'the login item is still there' }
