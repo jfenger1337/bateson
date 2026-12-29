@@ -13,7 +13,6 @@ import { usePageHeight } from './lib/fit';
 import { useSwipe, type Way } from './lib/swipe';
 import { keyOf } from './lib/keys';
 import { anchorFrom, clip, rangeAt } from './lib/anchors';
-import { stateLabel, stateOf } from './lib/asked';
 
 // One question at a time. Choosing moves you on; the recommendation is preselected (dashed) until you touch it.
 
@@ -42,11 +41,15 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   const [drafts, setDrafts] = useKept<Record<string, Draft>>(`${kk}:drafts`, () =>
     Object.fromEntries(qs.map((q) => [q.id, { choice: q.recommended ?? null, other: '', writing: false, touched: false }])),
   );
-  const [kept, setAt] = useKept(`${kk}:at`, () => 0);
+  // Your comments on the round before, each with the agent's reply in this one. They are read once, before the
+  // questions, so they are a page of their own ahead of the first: `at` is -1 there.
+  const replied = item.previous?.bodyType === 'questions' ? item.previous : null;
+  const first = replied ? -1 : 0;
+  const [kept, setAt] = useKept<number>(`${kk}:at`, () => first);
   // The questions you moved on from: a recommendation you went past counts as given, one you never reached does not.
   const [passed, setPassed] = useKept<string[]>(`${kk}:passed`, () => []);
   // Kept from before the answers screen went, a place past the last question means the last one.
-  const at = Math.min(kept, Math.max(0, qs.length - 1));
+  const at = Math.max(first, Math.min(kept, Math.max(0, qs.length - 1)));
   const [dir, setDir] = useState<'fwd' | 'back'>('fwd');
   // The option under the pointer or the focus: the preview shows what it would look like.
   const [peek, setPeek] = useState<string | null>(null);
@@ -67,10 +70,6 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   // The comment under the pointer: its passage lights up.
   const [hotNote, setHotNote] = useState<string | null>(null);
   const saidRef = useRef<HTMLDivElement | null>(null);
-  // Your comments on the round before, each with the agent's reply in this one: one line each above every question
-  // of the round, opened with a click.
-  const replied = item.previous?.bodyType === 'questions' ? item.previous : null;
-  const [opened, setOpened] = useState<Set<number>>(() => new Set());
 
   const answered = (id: string) => {
     const d = drafts[id];
@@ -81,7 +80,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   const given = (id: string) => answered(id) && (drafts[id].touched || passed.includes(id));
   const givenCount = qs.filter((x) => given(x.id)).length;
   // Send now is offered once something is given and something is not: with everything given, Send does it.
-  const early = givenCount > 0 && givenCount < qs.length;
+  const early = at >= 0 && givenCount > 0 && givenCount < qs.length;
   const last = at === qs.length - 1;
   const q = qs[at] as (typeof qs)[number] | undefined;
   const d = q ? drafts[q.id] : null;
@@ -160,11 +159,11 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   };
   const go = (i: number) => {
     clearTimeout(advanceTimer.current);
-    const n = Math.max(0, Math.min(qs.length - 1, i));
+    const n = Math.max(first, Math.min(qs.length - 1, i));
     if (n === at) return;
     swap('question', () => flushSync(() => { leaveFor(n); turnTo(n); }));
   };
-  const way = (n: number): Way | undefined => (n < 0 || n >= qs.length ? undefined
+  const way = (n: number): Way | undefined => (n < first || n >= qs.length ? undefined
     : { kind: 'page', part: 'question', turn: () => go(n), show: () => turnTo(n), back: () => setAt(at), done: () => leaveFor(n) });
   useSwipe('page', { next: way(at + 1), prev: way(at - 1) });
   useSwipe('picture', zoom ? { prev: { kind: 'over', el: () => document.querySelector('.zoomed'), turn: () => setZoom(null), done: () => setZoomNow(null) } } : null);
@@ -323,8 +322,9 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   };
 
 
-  // Enter: accept what is chosen here and go on; on the last question, send.
+  // Enter: accept what is chosen here and go on; on the last question, send. On the replies, start the round.
   const next = () => {
+    if (at < 0) { go(0); return; }
     if (!q || !answered(q.id)) return;
     if (last) send(); else go(at + 1);
   };
@@ -423,8 +423,8 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   });
 
 
-  if (!q || !d) return null;
-  const open = qs.find((x) => x.id !== q.id && !answered(x.id));
+  if (at >= 0 && (!q || !d)) return null;
+  const open = qs.find((x) => x.id !== q?.id && !answered(x.id));
   // What this question is about, when the agent sent it along: shown beside the question, which moves to the left.
   // An option with its own picture takes the panel while it is pointed at or chosen.
   // With the panel off in Settings (`preview`), nothing is looked at: every question is centred, and sounds still play.
@@ -436,12 +436,12 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   const attached: Show[] = !panel ? [] : item.version.files.filter((f) => /\.(png|jpe?g|gif|webp|svg|mp4|webm|mov|m4v)$/i.test(f) && !/^show\d+-/.test(f))
     .map((f) => (/\.(mp4|webm|mov|m4v)$/i.test(f) ? { video: f } : { image: f }));
   const preview = !q ? null : active != null ? optShows[active] : look(q.show) ?? (attached.length ? attached : null);
-  const qSound = q.show?.find(isSound);
-  const qSoundKey = `${q.id}:q`;
+  const qSound = q?.show?.find(isSound);
+  const qSoundKey = `${q?.id}:q`;
   // A live page starts again each time it is shown, so pointing at an option plays that option from the start.
   const live = !!preview?.some((p) => 'url' in p);
-  const here = notes.filter((c) => c.anchor.question === q.id);
-  const noteHere = !!noting && noting.anchor.question === q.id;
+  const here = q ? notes.filter((c) => c.anchor.question === q.id) : [];
+  const noteHere = !!q && !!noting && noting.anchor.question === q.id;
   const noteCount = notes.length + (noting?.text.trim() && !noting.id ? 1 : 0);
   const notesOn = (id: string) => notes.filter((c) => c.anchor.question === id).length;
   // A question with something to look at has the panel beside it; one with nothing keeps the normal layout.
@@ -494,15 +494,17 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
             })}
             </span>
             {/* The dots say where you are by shape; this says it in words. */}
-            {qs.length > 1 && <span className="iv-count">{at + 1} of {qs.length}</span>}
+            {at < 0 ? <span className="iv-count">Before round {item.version.n}</span> : qs.length > 1 && <span className="iv-count">{at + 1} of {qs.length}</span>}
           </nav>
         )}
           <span className="iv-name" title={item.title}>{item.title}</span>
         </div>
-      {(
+      {replied && at < 0 && (
+        <Replies key="replies" asked={replied.comments} round={replied.n} dir={dir} before={past.find((r) => r.n === replied.n)?.questions ?? []} now={qs} />
+      )}
+      {q && d && (
       <section key={q.id} className={`iv-q iv-${dir}`}>
         <div className="iv-text">
-        {replied && <Replies asked={replied.comments} round={replied.n} opened={opened} onToggle={(k) => setOpened((o) => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n; })} />}
         {/* The question's words: select any of them to comment (data-comments lets the right-click menu offer it). */}
         <div ref={saidRef} className="iv-said" data-comments>
         <h1 className="iv-title">{q.title}</h1>
@@ -652,7 +654,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
           round then starts on the same line. Only where the drop applies: a question on its own, in a round of more. */}
       {!preview && qs.length > 1 && (
         <div className="iv-measure" aria-hidden inert>
-          {qs.map((x) => <Unanswered key={x.id} q={x} replied={replied && <Replies asked={replied.comments} round={replied.n} opened={opened} />} />)}
+          {qs.map((x) => <Unanswered key={x.id} q={x} />)}
         </div>
       )}
       </div>
@@ -691,7 +693,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
         <div className="decide-in">
           <p className="decide-sentence">
             <Reach item={item} />
-            {adding ? 'Adding your screenshot…' : !answered(q.id) ? 'Pick one, or write your own, to go on.' : noteCount > 0 ? `${noteCount === 1 ? 'Your comment goes' : `Your ${noteCount} comments go`} with the answers.` : ''}
+            {adding ? 'Adding your screenshot…' : q && !answered(q.id) ? 'Pick one, or write your own, to go on.' : noteCount > 0 ? `${noteCount === 1 ? 'Your comment goes' : `Your ${noteCount} comments go`} with the answers.` : ''}
           </p>
           <div className="decide-actions">
             <button className="btn-quiet" onClick={() => onDecide(item, { decision: 'drop' })} title="Stop this interview and send nothing">End interview</button>
@@ -701,11 +703,13 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
                 Send {givenCount} now <span className="key">⇧⏎</span>
               </button>
             )}
-            {at > 0 && <button className="btn-pill lg" onClick={() => go(at - 1)}>Back <span className="key">←</span></button>}
-            {last ? (
+            {at > first && <button className="btn-pill lg" onClick={() => go(at - 1)}>Back <span className="key">←</span></button>}
+            {at < 0 ? (
+              <button className="btn-primary" onClick={next}>Start round {item.version.n} <span className="key">⏎</span></button>
+            ) : last ? (
               // The last question sends the round. If an earlier one is still open, sending takes you to it instead:
               // the bar does not spell it out, the question itself is where you answer it.
-              <button className="btn-primary" onClick={send} aria-disabled={!open && !answered(q.id)}>
+              <button className="btn-primary" onClick={send} aria-disabled={!open && !!q && !answered(q.id)}>
                 {qs.length === 1 ? 'Send answer' : `Send ${qs.length} answers`} <span className="key">⏎</span>
               </button>
             ) : (
@@ -723,11 +727,10 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
 // Your answer as the dots show it: the letter and label you picked, or what you wrote.
 /** A question as it first shows, before it is answered, drawn only to be measured (.iv-measure): the same parts and
  *  classes as the question on screen, without what reacts to you. */
-function Unanswered({ q, replied }: { q: Question; replied: React.ReactNode }) {
+function Unanswered({ q }: { q: Question }) {
   return (
     <section className="iv-q">
       <div className="iv-text">
-        {replied}
         <h1 className="iv-title">{q.title}</h1>
         {q.body && <Markdown className="prose q-body" text={q.body} />}
         {q.show?.some(isSound) && <span className="btn-pill iv-sound"><Play size={14} /> Play</span>}
@@ -764,40 +767,40 @@ function Unanswered({ q, replied }: { q: Question; replied: React.ReactNode }) {
   );
 }
 
-/** Your comments on the round before, one line each with what the agent did: open one for the passage, what you
- *  said and its reply. Without `onToggle` it is only drawn to be measured. */
-function Replies({ asked, round, opened, onToggle }: { asked: Asked[]; round: number; opened: Set<number>; onToggle?: (k: number) => void }) {
+/** Your comments on the round before, each beside the agent's reply, on a page ahead of the first question. A question
+ *  asked again because of one (`again`) shows as it was and as it is now. */
+function Replies({ asked, round, dir, before, now }: { asked: Asked[]; round: number; dir: 'fwd' | 'back'; before: Question[]; now: Question[] }) {
   return (
-    <div className="iv-replies" aria-label={`Your comments on round ${round}, and the replies`}>
-      <p className="iv-replies-head">{asked.length === 1 ? 'Your comment' : `Your ${asked.length} comments`} on round {round}</p>
-      {asked.map((c, k) => {
-        const st = stateOf(c);
-        const open = opened.has(k);
-        return (
-          <div
-            key={c.id ?? k}
-            className={`note-card asked-card is-${st}${open ? '' : ' folded'}`}
-            aria-expanded={open}
-            title={open ? undefined : 'Open the reply'}
-            onClick={(e) => { if (!window.getSelection()?.toString() && !(e.target as Element).closest('a')) onToggle?.(k); }}
-          >
-            <p className="asked-head">
-              <span className="asked-n">{k + 1}</span>
-              <span className="asked-state">{stateLabel(st, 'round')}</span>
-              {!open && <span className="asked-gist">{c.reply?.text ?? c.text}</span>}
-              <span className="asked-fold" aria-hidden="true" />
-            </p>
-            {open && (
-              <>
-                <p className="asked-was">{c.title && <>{c.title}: </>}<q>{clip(c.anchor.quote ?? '')}</q></p>
-                <p className="asked-mine">{c.text}</p>
-                {c.reply && <p className="asked-reply">{c.reply.text}</p>}
-              </>
-            )}
-          </div>
-        );
-      })}
-    </div>
+    <section className={`iv-q iv-replies iv-${dir}`}>
+      <h1 className="iv-title">
+        {asked.length === 1 ? 'Your comment' : `Your ${asked.length} comments`} on round {round}{asked.every((c) => c.reply) && ', answered'}
+      </h1>
+      <ul className="iv-replies-list">
+        {asked.map((c, k) => {
+          const id = c.anchor.question;
+          // Two comments on one question: how it changed shows once, with the last of them.
+          const again = id && !asked.slice(k + 1).some((x) => x.anchor.question === id) ? now.filter((x) => x.again === id) : [];
+          const was = before.find((x) => x.id === id)?.title;
+          return (
+            <li key={c.id ?? k} className="iv-reply">
+              <div className="iv-reply-mine">
+                {c.anchor.quote && <p className="iv-reply-on"><q>{clip(c.anchor.quote)}</q></p>}
+                <p>{c.text}</p>
+              </div>
+              <div className="iv-reply-said">
+                <p>{c.reply?.text ?? 'No reply'}</p>
+                {again.length > 0 && (
+                  <div className="iv-reply-again">
+                    {was && !again.some((x) => x.title === was) && <p><s>{was}</s></p>}
+                    {again.map((x) => <p key={x.id}>{x.title}</p>)}
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
