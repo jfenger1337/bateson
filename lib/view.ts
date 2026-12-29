@@ -55,7 +55,7 @@ export function stateView({ skip = [], prefer }: { skip?: string[]; prefer?: str
   const agents = store.activeSessions(live).filter(({ sessionId }) => sent.has(sessionId));
   return {
     reviewer: reviewer(),
-    queue: rows.map((r) => ({ id: r.item.id, n: r.v.n, title: r.v.title || r.item.title, kind: kindOf(r.item, r.v).name, repo: r.item.source?.repo, waiting: r.waiting })),
+    queue: rows.map((r) => ({ id: r.item.id, n: r.v.n, title: r.v.title || r.item.title, kind: kindOf(r.item, r.v).name, hue: store.hueOf(r.item), repo: r.item.source?.repo, waiting: r.waiting })),
     current: front ? itemView(front.item) : null,
     config: store.readConfig(),
     writing: writing.map(({ id, title, next, sessionId }) => ({ id, title, next, sessionId })),

@@ -38,9 +38,23 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
     .filter((h) => h.bodyType === 'questions' && h.body?.questions?.length && h.decision?.answers)
     .map((h) => ({ n: h.n, questions: h.body!.questions, answers: h.decision!.answers! })), [item.history]);
   const kk = keptKey(item);
-  const [drafts, setDrafts] = useKept<Record<string, Draft>>(`${kk}:drafts`, () =>
-    Object.fromEntries(qs.map((q) => [q.id, { choice: q.recommended ?? null, other: '', writing: false, touched: false }])),
-  );
+  // The agent can add questions while you answer (`bateson add`), so an answer kept from before may lack some: each
+  // question without one starts as every question does.
+  const withAll = (ds: Record<string, Draft>): Record<string, Draft> => (qs.every((q) => ds[q.id]) ? ds
+    : { ...Object.fromEntries(qs.map((q) => [q.id, { choice: q.recommended ?? null, other: '', writing: false, touched: false }])), ...ds });
+  const [keptDrafts, setKeptDrafts] = useKept<Record<string, Draft>>(`${kk}:drafts`, () => withAll({}));
+  const drafts = withAll(keptDrafts);
+  const setDrafts = (next: (ds: Record<string, Draft>) => Record<string, Draft>) => setKeptDrafts((ds) => next(withAll(ds)));
+  // The round in the parts it came in: the questions it was sent with, then each lot added since. Those that were not
+  // here when you opened it arrive (`fresh`), and the count says how many until you move on.
+  const parts = qs.reduce<{ added: string; from: number; qs: Question[] }[]>((out, x, i) => {
+    const added = x.added ?? '';
+    if (out.at(-1)?.added === added) out.at(-1)!.qs.push(x); else out.push({ added, from: i, qs: [x] });
+    return out;
+  }, []);
+  const [opened] = useState(() => new Set(parts.map((p) => p.added)));
+  const [seenCount, setSeenCount] = useState(qs.length);
+  const justAdded = qs.length - seenCount;
   // Your comments on the round before, each with the agent's reply in this one. They are read once, before the
   // questions, so they are a page of their own ahead of the first: `at` is -1 there.
   // The comments this round answers: on the round before it, or on the interview's summary when that was sent back.
@@ -149,6 +163,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
     setPicked(null);
     setDir(n > at ? 'fwd' : 'back');
     setAt(n);
+    setSeenCount(qs.length);
     window.scrollTo({ top: 0 });
   };
   const leaveFor = (n: number) => {
@@ -472,8 +487,10 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
                 </span>
               </span>
             )}
-            <span className="iv-round">
-            {qs.map((x, i) => {
+            {parts.map((part) => (
+            <span key={part.added} className={`iv-round${opened.has(part.added) ? '' : ' fresh'}`} style={{ '--n': part.qs.length } as React.CSSProperties}>
+            {part.qs.map((x, k) => {
+              const i = part.from + k;
               const answer = shownAnswer(x, drafts[x.id]);
               return (
                 <button
@@ -494,8 +511,13 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
               );
             })}
             </span>
+            ))}
             {/* The dots say where you are by shape; this says it in words. */}
             {at < 0 ? <span className="iv-count">Before round {item.version.n}</span> : qs.length > 1 && <span className="iv-count">{at + 1} of {qs.length}</span>}
+            {/* Why the round just grew, or why this question stands apart from the first ones. */}
+            <span className="iv-more" role="status">
+              {justAdded > 0 ? <span key={qs.length}>{justAdded} just added</span> : q?.added ? <span key="later">Added later</span> : null}
+            </span>
           </nav>
         )}
           <span className="iv-name" title={item.title}>{item.title}</span>

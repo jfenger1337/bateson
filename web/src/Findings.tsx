@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { filesBase as filesOf } from './lib/api';
 import { flushSync } from 'react-dom';
-import { easeHeight, swap } from './lib/motion';
+import { swap } from './lib/motion';
 import { keptKey, useKept } from './lib/kept';
 import { useSwipe, type Way } from './lib/swipe';
 import { keyOf } from './lib/keys';
@@ -31,7 +31,7 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
   const [zoom, setZoomNow] = useState<string | null>(null);
   const setZoom = (src: string | null) => swap('zoom', () => flushSync(() => setZoomNow(src)));
   const filesBase = filesOf(item, item.version.n);
-  const fieldRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  const fieldRef = useRef<HTMLTextAreaElement | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
   const reviewing = at === list.length;
@@ -189,61 +189,6 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
               <Markdown className="prose" text={f.fix} />
             </div>
           )}
-          <div className="options fd-marks" role="radiogroup" aria-label={`What to do with ${f.id}`}>
-            <button role="radio" aria-checked={plainKeep} className={`opt${plainKeep ? ' chosen' : ''}${plainKeep && !d.touched ? ' assumed' : ''}`} onClick={keep}>
-              <span className="opt-ring"><Ring kind={plainKeep ? (d.touched ? 'dot' : 'dashed') : 'open'} size={20} letter="K" /></span>
-              <span className="opt-text"><span className="opt-label">Keep</span><span className="opt-desc">The agent fixes it.</span></span>
-            </button>
-            <div ref={easeHeight} className={`opt own${commenting ? ' chosen' : ''}`}>
-              {commenting || d.comment ? (
-                <>
-                  <span className="opt-ring"><Ring kind={commenting ? 'dot' : 'open'} size={20} /></span>
-                  <textarea
-                    ref={(el) => { if (d.field === 'comment') fieldRef.current = el; }}
-                    className="own-field"
-                    rows={2}
-                    placeholder="Keep it, and tell the agent how to fix it"
-                    value={d.comment}
-                    onFocus={() => set(f.id, { mark: 'keep', field: 'comment' })}
-                    onChange={(e) => set(f.id, { comment: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); next(); }
-                    }}
-                  />
-                </>
-              ) : (
-                <button className="own-open" onClick={comment}>
-                  <span className="opt-ring"><Ring kind="open" size={20} letter="C" /></span>
-                  <span className="opt-text"><span className="opt-label">Comment</span><span className="opt-desc">Keep it, and say how to fix it.</span></span>
-                </button>
-              )}
-            </div>
-            <div ref={easeHeight} className={`opt own${d.mark === 'dismiss' ? ' chosen' : ''}`}>
-              {d.mark === 'dismiss' ? (
-                <>
-                  <span className="opt-ring"><Ring kind="dot" size={20} /></span>
-                  <span className="opt-text fd-dismissed">
-                    <span className="opt-label">Dismissed</span>
-                    <input
-                      ref={(el) => { if (d.field === 'reason') fieldRef.current = el; }}
-                      className="own-field fd-reason"
-                      placeholder="Why, if you want to say (⏎ to go on)"
-                      value={d.reason}
-                      onChange={(e) => set(f.id, { reason: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); next(); }
-                      }}
-                    />
-                  </span>
-                </>
-              ) : (
-                <button className="own-open" onClick={dismiss}>
-                  <span className="opt-ring"><Ring kind="open" size={20} letter="X" /></span>
-                  <span className="opt-text"><span className="opt-label">Dismiss</span><span className="opt-desc">The agent leaves it and does not raise it again.</span></span>
-                </button>
-              )}
-            </div>
-          </div>
         </section>
       )}
 
@@ -253,12 +198,42 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
         </div>
       )}
 
+      {/* What you make of the finding, in the bar: always in reach, however long the code above it is, and what you
+          write about it is written with the code still in view. */}
       <footer className="decide">
-        <div className="decide-in">
-          <p className="decide-sentence">
-            <Reach item={item} />
-            {list.length - kept ? `${kept} kept, ${list.length - kept} dismissed.` : `All ${list.length} kept so far.`} Unmarked findings count as kept.
-          </p>
+        <div className="decide-in fd-bar">
+          {item.reach !== 'waiting' && <p className="decide-sentence"><Reach item={item} /></p>}
+          {f && d && (commenting || d.mark === 'dismiss') && (
+            <div key={`${f.id}:${d.mark}`} className="fd-say">
+              <div className="fd-say-in">
+                <textarea
+                  ref={fieldRef}
+                  className="own-field"
+                  rows={1}
+                  aria-label={d.mark === 'dismiss' ? 'Why you dismiss it' : 'How to fix it'}
+                  placeholder={d.mark === 'dismiss' ? 'Why, if you want to say' : 'Tell the agent how to fix it'}
+                  value={d.mark === 'dismiss' ? d.reason : d.comment}
+                  onChange={(e) => set(f.id, d.mark === 'dismiss' ? { reason: e.target.value } : { comment: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); next(); }
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          {f && d && (
+            <div className="fd-marks" role="radiogroup" aria-label={`What to do with ${f.id}`}>
+              <button type="button" role="radio" aria-checked={plainKeep} className={`fd-mark${plainKeep ? ' chosen' : ''}`} onClick={keep} title="The agent fixes it. A finding you leave unmarked counts as kept.">
+                <Ring kind={plainKeep ? (d.touched ? 'dot' : 'dashed') : 'open'} size={20} letter="K" />Keep
+              </button>
+              <button type="button" role="radio" aria-checked={commenting} className={`fd-mark${commenting ? ' chosen' : ''}`} onClick={comment} title="Keep it, and say how to fix it.">
+                <Ring kind={commenting ? 'dot' : 'open'} size={20} letter="C" />Comment
+              </button>
+              <button type="button" role="radio" aria-checked={d.mark === 'dismiss'} className={`fd-mark${d.mark === 'dismiss' ? ' chosen' : ''}`} onClick={dismiss} title="The agent leaves it and does not raise it again.">
+                <Ring kind={d.mark === 'dismiss' ? 'dot' : 'open'} size={20} letter="X" />Dismiss
+              </button>
+            </div>
+          )}
           <div className="decide-actions">
             <button className="btn-quiet" onClick={() => onDecide(item, { decision: 'drop' })} title="The agent stops">Drop <span className="key">⇧D</span></button>
             <button className="btn-ghost" onClick={() => onLater(item)}>Later <span className="key">L</span></button>

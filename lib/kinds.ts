@@ -149,8 +149,12 @@ const INTERVIEW = {
     const reread = notes.length ? ' and comments' : '';
     // Send now: the round went with only the answers given so far. The rest are open, not accepted.
     const open = qs.filter((q) => !answers.some((a) => a.id === q.id && (a.choice != null || isOwn(a))));
+    // Those added while the round was being answered (`bateson add`) may have come as it was sent, unseen.
+    const unseen = open.filter((q) => q.added);
     const sentEarly = open.length
-      ? `\n\n${Who} sent this round early, without answering ${open.map((q) => `${q.id} ${q.title}`).join('; ')}. Those are still open: do not take your recommendation for them, and do not end the interview. Read the answers above first, since they may change what is still worth asking. Put each open question in the next round again, reworded or with new options where the answers changed it; leave out only one an answer above has settled or made moot, and say which answer did.`
+      ? unseen.length === open.length
+        ? `\n\n${unseen.map((q) => `${q.id} ${q.title}`).join('; ')} went unanswered. You added ${unseen.length === 1 ? 'it' : 'them'} while ${who} was answering, and ${unseen.length === 1 ? 'it' : 'they'} may have arrived as the round was sent, so take no recommendation for ${unseen.length === 1 ? 'it' : 'them'}. Ask again whatever the answers above have not settled.`
+        : `\n\n${Who} sent this round early, without answering ${open.map((q) => `${q.id} ${q.title}`).join('; ')}. Those are still open: do not take your recommendation for them, and do not end the interview. Read the answers above first, since they may change what is still worth asking. Put each open question in the next round again, reworded or with new options where the answers changed it; leave out only one an answer above has settled or made moot, and say which answer did.`
       : '';
     const draft = store.readDraft(item, v.n);
     const drafted = draft?.questions?.length
@@ -310,8 +314,10 @@ export function formatEarly(item: StoredItem, n: number, answers: Answer[]) {
     const q: Partial<Question> = qs.find((x) => x.id === a.id) || {};
     return `- ${a.id} ${q.title || ''}: ${describeAnswer(item, n, q, a)}`;
   });
-  const these = answers.length > 1 ? 'these answers' : 'this answer';
-  return `bateson: early answer${answers.length > 1 ? 's' : ''} in "${item.title}" (${item.id}, round ${n}). ${Reviewer()} is still answering the rest of the round.\n${lines.join('\n')}\n\nDraft only the follow-up questions that depend on ${these}: no research, no building. Save them with \`bateson draft ${item.id} --questions -\` (same JSON as a round, ids continuing the interview's numbering). They stay hidden until the round is sent. If nothing follows from it, run \`bateson draft ${item.id} --none\`. Either way, that command keeps you waiting for the rest of the round, so end your turn right after it.`;
+  // What the agent has to check a follow-up against before it asks it now: the questions it has no answer to yet.
+  const open = qs.filter((q) => !answers.some((a) => a.id === q.id)).map((q) => `${q.id} ${q.title}`);
+  const last = qs.at(-1)?.id;
+  return `bateson: early answer${answers.length > 1 ? 's' : ''} in "${item.title}" (${item.id}, round ${n}). ${Reviewer()} is still answering the rest of the round.\n${lines.join('\n')}\n${open.length ? `\nThe rest of the round, whose answers you do not have yet: ${open.join('; ')}.\n` : ''}\nWrite only the follow-up questions this opens: no research, no building. Be quick, ${reviewer()} is on the round now. Then sort them:\n- Those that make sense whatever the rest of the round is answered go into the round now: \`bateson add ${item.id} --questions -\` (same JSON as a round, one question is fine, ids on from ${last}). ${Reviewer()} gets them after the questions already there.\n- Those whose wording, options or point hang on a question above wait for its answer: \`bateson draft ${item.id} --questions -\` keeps them, hidden, for the next round.\nIf nothing follows, run \`bateson draft ${item.id} --none\`. Each of these keeps you waiting for the rest of the round, so run at least one, then end your turn.`;
 }
 
 // ---- Checking bodies as they are sent: JSON an agent wrote, so nothing about it is taken on trust until it
@@ -328,8 +334,9 @@ const SHOW_LINES = 60;
  * Check a round. With `cwd`, each `show` (a path, or "path:10-30" for lines of a text file) becomes what the
  * app displays: an image is copied in as an attachment (listed on the body's hidden `files`), code is kept as
  * its lines, copy (.md, .txt) and markup (.html) as their text, a localhost URL is shown live. Without `cwd` (a draft, sent again later) a `show` is only checked for shape.
+ * `from`: how many files the round has already, when these questions are added to it, so no name is used twice.
  */
-export function validateQuestions(body: unknown, cwd?: string): Round & { readonly files: Attachment[] } {
+export function validateQuestions(body: unknown, cwd?: string, from = 0): Round & { readonly files: Attachment[] } {
   if (!body || typeof body !== 'object' || !('questions' in body) || !Array.isArray(body.questions) || !body.questions.length) throw new Error('--questions needs { "questions": [ ... ] } with at least one question.');
   if ('context' in body && body.context != null) throw new Error('a round has no "context" any more: write each fact into the question that needs it, and send again.');
   const files: Attachment[] = [];
@@ -337,7 +344,7 @@ export function validateQuestions(body: unknown, cwd?: string): Round & { readon
     if (owner.show == null) return;
     const list: unknown[] = Array.isArray(owner.show) ? owner.show : [owner.show];
     if (list.some((s) => !(typeof s === 'string' ? s.trim() : inlineShow(s)))) throw new Error(`${what}: show is a file path, a localhost URL, or { "text" | "markdown" | "html": "..." } written out here; one or a list.`);
-    if (cwd) owner.show = list.map((s) => (typeof s === 'string' ? resolveShow(s.trim(), cwd, files, what) : inlineShow(s)));
+    if (cwd) owner.show = list.map((s) => (typeof s === 'string' ? resolveShow(s.trim(), cwd, files, what, from) : inlineShow(s)));
   };
   const ids = new Set<string>();
   (body.questions as unknown[]).forEach((raw, i) => {
@@ -350,6 +357,7 @@ export function validateQuestions(body: unknown, cwd?: string): Round & { readon
     if (typeof q.id !== 'string' || !/^[\w-]+$/.test(q.id)) throw new Error(`question ${i + 1}: id is a short name of letters, digits, "-" or "_" ("Q${i + 1}"), not ${JSON.stringify(q.id)}.`);
     if (ids.has(q.id)) throw new Error(`two questions have the id ${q.id}: give each its own.`);
     ids.add(q.id);
+    delete q.added; // bateson's to say (store.addQuestions)
     if (typeof q.title !== 'string' || !q.title.trim()) throw new Error(`question ${q.id} needs a title.`);
     if (!/\?\s*$/.test(q.title)) throw new Error(`question ${q.id}: the title is the question itself and ends in a question mark ("Which turns should get the reminder?", not "Which turns get checked").`);
     if (q.body != null && typeof q.body !== 'string') throw new Error(`question ${q.id}: body is markdown, written as a string.`);
@@ -383,7 +391,7 @@ function inlineShow(s: unknown): Show | null {
   return { [k]: value } as Show;
 }
 
-function resolveShow(spec: string, cwd: string, files: Attachment[], what: string): Show {
+function resolveShow(spec: string, cwd: string, files: Attachment[], what: string, from = 0): Show {
   // A page running on this machine, shown live: the agent's dev server, a route with the variant switched on.
   if (/^https?:\/\//i.test(spec)) {
     let url;
@@ -395,7 +403,7 @@ function resolveShow(spec: string, cwd: string, files: Attachment[], what: strin
   const file = path.resolve(cwd, m[1]);
   if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) throw new Error(`${what}: no file ${m[1]} to show.`);
   if (IMAGE.test(file) || VIDEO.test(file) || AUDIO.test(file)) {
-    const name = `show${files.length + 1}-${path.basename(file)}`;
+    const name = `show${from + files.length + 1}-${path.basename(file)}`;
     files.push({ path: file, name });
     return VIDEO.test(file) ? { video: name } : AUDIO.test(file) ? { audio: name } : { image: name };
   }

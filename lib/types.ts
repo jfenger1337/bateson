@@ -11,7 +11,8 @@ export type Show =
   | { image: string } | { video: string } | { audio: string } | { file: string; start: number; lines: string[] } | { url: string }
   | { text: string } | { markdown: string } | { html: string };
 export interface Option { label: string; description?: string; show?: Show[] }
-export interface Question { id: string; title: string; body?: string; options: Option[]; recommended?: number; recommendation?: string; opens?: boolean; show?: Show[] }
+/** `added`: when it was added to a round already waiting (`bateson add`); the questions added together share it. */
+export interface Question { id: string; title: string; body?: string; options: Option[]; recommended?: number; recommendation?: string; opens?: boolean; show?: Show[]; added?: string }
 export interface Round { questions: Question[] }
 
 /** `images`: screenshots pasted into your own answer, by name (lib/store.ts savePasted). */
@@ -90,7 +91,7 @@ export interface Item {
   fileToken?: string;
 }
 
-export interface QueueRow { id: string; n: number; title: string; kind: KindName; repo?: string; waiting: boolean }
+export interface QueueRow { id: string; n: number; title: string; kind: KindName; hue: Hue; repo?: string; waiting: boolean }
 
 export interface Config {
   name: string;

@@ -23,7 +23,7 @@
     -webkit-app-region: drag; app-region: drag;
     padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + var(--space-16));
   }
-  .bar :is(a, button, [role='status'], .bar-name) { -webkit-app-region: no-drag; app-region: no-drag; }
+  .bar :is(a, button, [role='status'], .bar-name, .bar-count) { -webkit-app-region: no-drag; app-region: no-drag; }
 }
 .bar-left, .bar-right { display: flex; align-items: center; gap: var(--space-16); min-width: 0; }
 .bar-left { flex: 1; }
@@ -57,7 +57,28 @@
 @keyframes said-in { from { opacity: 0; transform: translateY(calc(4px * var(--move))); filter: blur(calc(3px * var(--move))); } }
 .bar-sentence .bar-undo { font-weight: 600; color: var(--ink); }
 /* How many more are waiting: there when you look for it, changing in place. */
-.bar-count { font-variant-numeric: tabular-nums; }
+.bar-count { position: relative; border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; cursor: default; }
+.bar-count-n { margin: 0 calc(-1 * var(--space-6)); padding: 2px var(--space-6); border-radius: var(--radius-sm); }
+/* Something joined the queue: the count is lit in its colour for a moment. Nothing moves, and a count that goes down
+   says nothing (Queue.tsx useArrival). */
+.bar-count-n.landed { animation: bt-tint var(--dur-flash) var(--ease-out); }
+/* What is waiting, under the count: a glance at the titles, in the queue's order. It is the dots' tooltip, longer. */
+.queue-tip {
+  position: absolute; top: calc(100% + var(--space-8)); right: 0; z-index: 30; display: none; flex-direction: column; gap: var(--space-10);
+  opacity: 0; translate: 0 calc(-3px * var(--move)); transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out), display var(--dur-fast) allow-discrete;
+  width: max-content; max-width: min(360px, calc(100vw - var(--space-48))); padding: var(--space-10) var(--space-14); border: 1px solid var(--border-float); border-radius: var(--radius);
+  background: var(--surface); text-align: left; pointer-events: none;
+}
+.queue-row { display: grid; grid-template-columns: 8px minmax(0, 1fr); column-gap: var(--space-8); max-width: 100%; }
+.queue-row::before { content: ''; align-self: center; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--hue-rgb)); }
+.queue-title { overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.queue-meta { font-size: var(--text-label); }
+.queue-row .queue-meta { grid-column: 2; }
+.bar-count:focus-visible .queue-tip { display: flex; opacity: 1; translate: none; }
+@media (hover: hover) and (pointer: fine) {
+  .bar-count:hover .queue-tip { display: flex; opacity: 1; translate: none; }
+  @starting-style { .bar-count:hover .queue-tip { opacity: 0; translate: 0 calc(-3px * var(--move)); } }
+}
 /* A new version ready, or installed and waiting for a restart: a link with the gift the empty page shows it with. */
 .bar-update { animation: bt-rise var(--dur-settle) var(--ease-out); }
 .bar-key { margin-left: calc(-1 * var(--space-2)); padding: 1px var(--space-4); border-radius: var(--radius-sm); background: var(--hover); font-size: var(--text-micro); color: var(--muted); }
@@ -228,7 +249,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 }
 /* Where you type, the caret is in the item's colour: the one moving thing on the page is yours. What you type is
    never animated: a letter is on the page the moment its key goes down. */
-.own-field, .note-field, .fd-reason { caret-color: var(--hue-ink, var(--ink)); }
+.own-field, .note-field { caret-color: var(--hue-ink, var(--ink)); }
 /* Screenshots pasted or dropped into your own answer, small under what you wrote: a click shows one large. */
 .own-body { display: grid; gap: var(--space-10); min-width: 0; }
 .own-pics { display: flex; flex-wrap: wrap; gap: var(--space-8); }
@@ -256,6 +277,14 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-round { display: flex; align-items: center; gap: var(--space-2); color: var(--hue-ink); }
 .iv-round + .iv-round { margin-left: var(--space-6); }
 .iv-round .iv-step { color: inherit; }
+/* Questions added while you are on the round: room opens for them after the ones there, and each dot lands in it. */
+.iv-round.fresh { animation: iv-room var(--dur-settle) var(--ease-out); }
+.iv-round.fresh .iv-step { animation: own-pop var(--dur-spring) var(--ease-spring) both; animation-delay: 80ms; }
+.iv-round.fresh .iv-step:nth-child(n + 2) { animation-delay: 140ms; }
+@keyframes iv-room { from { margin-left: 0; max-width: calc(var(--n) * 24px * (1 - var(--move))); } to { max-width: calc(var(--n) * 24px); } }
+.iv-more { font-size: var(--text-body); color: var(--hue-ink); white-space: nowrap; }
+.iv-more:empty { display: none; }
+.iv-more > span { display: inline-block; margin-left: var(--space-8); animation: said-in var(--dur-spring) var(--ease-out) both; }
 .iv-round .iv-step.here { color: var(--ink); }
 .iv-count { margin-left: var(--space-8); font-size: var(--text-body); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The page wears its item's colour in its accents: the Recommended tag. The words and the buttons stay ink. */
@@ -572,13 +601,31 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .findings .fd-code + .q-body { margin-top: var(--space-20); }
 .fd-shots { margin-top: var(--space-20); display: flex; flex-direction: column; gap: var(--space-12); }
 .fd-shots img { display: block; max-width: 100%; max-height: 60vh; object-fit: contain; align-self: flex-start; border: 1px solid var(--border); border-radius: var(--radius-lg); cursor: zoom-in; }
-.fd-shots + .fd-marks { margin-top: var(--space-20); }
-.fd-fix + .fd-marks { margin-top: var(--space-20); }
 .fd-fix { margin-top: var(--space-20); padding: var(--space-12) var(--space-16); border-radius: var(--radius-lg); background: var(--linen); }
 .fd-fix-head { margin-bottom: var(--space-6); font-size: var(--text-label); color: var(--muted); }
-.fd-dismissed { width: 100%; }
-.fd-reason { margin-top: var(--space-4); font-weight: 400; font-size: var(--text-body); color: var(--text-2); outline: none; }
-.fd-reason::placeholder { color: var(--placeholder); }
+/* The decision bar on a finding: what you make of it on the left, where the finding's words start, and the way on at
+   the right. What you write about it opens above them, as wide as the work. */
+.fd-bar { flex-wrap: wrap; row-gap: var(--space-10); }
+.fd-bar > .decide-sentence, .fd-say { flex: 1 0 100%; }
+.fd-bar .decide-actions { margin-left: auto; }
+.fd-marks { display: flex; align-items: center; gap: var(--space-4); margin-left: calc(-1 * var(--space-8)); }
+.fd-mark {
+  display: inline-flex; align-items: center; gap: var(--space-8); height: var(--control-page); padding: 0 var(--space-10) 0 var(--space-8);
+  border: 0; border-radius: var(--radius); background: transparent; color: var(--text-2); font-size: var(--text-body); white-space: nowrap; cursor: pointer;
+  transition: scale var(--dur-instant) var(--ease-out);
+}
+.fd-mark:hover { background: var(--hover); color: var(--ink); }
+.fd-mark:active { scale: 0.98; }
+:root[data-motion="reduced"] .fd-mark:active { scale: none; }
+.fd-mark.chosen { color: var(--ink); font-weight: 500; }
+.fd-mark.chosen .ring-letter { fill: var(--ink); }
+.fd-mark.chosen .ring-dot { animation: bt-settle var(--dur-spring) var(--ease-spring); }
+.fd-say { display: grid; grid-template-rows: 1fr; animation: fd-open var(--dur-base) var(--ease-out); }
+.fd-say-in { min-height: 0; overflow: hidden; border: 1px solid var(--border-input); border-radius: var(--radius); background: var(--surface); }
+.fd-say-in:focus-within { border-color: var(--ink); }
+.fd-say .own-field { display: block; min-height: 0; max-height: 30vh; padding: var(--space-8) var(--space-12); font-weight: 400; }
+@keyframes fd-open { from { grid-template-rows: 0fr; opacity: 0; } }
+:root[data-motion="reduced"] .fd-say { animation-name: qr-fade; }
 .iv-step.gone { opacity: 0.45; }
 .fd-summary .iv-sum-a { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-title); }
 .fd-summary .fd-gone { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint-3); }
@@ -744,6 +791,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   .decide { padding: var(--space-10) var(--space-16); }
   .decide-in { flex-direction: column; align-items: stretch; gap: var(--space-8); }
   .decide-actions { justify-content: flex-end; flex-wrap: wrap; }
+  /* A finding's marks have a row of their own, and the buttons the one under it. */
+  .fd-bar { flex-wrap: nowrap; }
+  .fd-bar > .decide-sentence, .fd-bar > .fd-say { flex: none; }
   .decide-reach { display: inline; }
   .decide-reach::after { content: ' '; }
   .reach-long { display: none; }

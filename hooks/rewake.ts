@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PostToolUse (Bash), asyncRewake. After `bateson send` (or `draft`, or `rearm`), wait in the background for
+// PostToolUse (Bash), asyncRewake. After `bateson send` (or `add`, `draft` or `rearm`), wait in the background for
 // the decision, then wake the session with it (exit 2: the output reaches the model). If this hook gives up,
 // catchup.ts delivers later, to this session only: on its next prompt, or when it is resumed.
 //
@@ -14,7 +14,8 @@ import { claudeProcessFor } from '../lib/agent.ts';
 import { REWAKE_TIMEOUT_S } from '../lib/claude-settings.ts';
 import { input, guard } from './_io.ts';
 
-const SEND = /bateson\b[^\n]*\b(send|draft|rearm)\b/;
+// `add` only with an item after it: `git add` in a folder called bateson is not one of these.
+const SEND = /bateson\b[^\n]*\b(?:(?:send|draft|rearm)\b|add\s+["']?(?:q_|\$))/;
 /** When to renew: this long into the wait (BATESON_REARM_AFTER, in seconds, a fraction too, for the tests), two minutes short of the timeout. */
 const RENEW_AFTER_MS = (Number(process.env.BATESON_REARM_AFTER) || REWAKE_TIMEOUT_S - 120) * 1000;
 /** How often the wait looks at its session and the item (BATESON_LOOK_EVERY, in seconds, for the tests): its default otherwise. */
@@ -74,7 +75,7 @@ function renewal(id: string, title: string) {
   return `bateson: no response yet on "${title}" (${id}), and this wait is about to run out. Run \`bateson rearm ${id}\` now, then end your turn. Do nothing else and say nothing to the user: they have not answered yet, and this only keeps you waiting for them.`;
 }
 
-/** The first line `bateson send`, `draft` and `rearm` print: "queued q_... vN" or "waiting q_... vN". */
+/** The first line `bateson send`, `add`, `draft` and `rearm` print: "queued q_... vN" or "waiting q_... vN". */
 function fromOutput(r: unknown) {
   const o = r as { stdout?: unknown; output?: unknown; content?: unknown } | null | undefined;
   const out = typeof r === 'string' ? r : [o?.stdout, o?.output, o?.content].filter(Boolean).join('\n') || JSON.stringify(r ?? '');
@@ -82,9 +83,9 @@ function fromOutput(r: unknown) {
   return m ? { id: m[1], n: Number(m[2]) } : null;
 }
 
-/** `bateson draft <id>` and `bateson rearm <id>` name their item, so their output is not needed (it was piped away, say). */
+/** `bateson add <id>`, `bateson draft <id>` and `bateson rearm <id>` name their item, so their output is not needed (it was piped away, say). */
 function fromCommand(cmd: string) {
-  const m = /bateson\b[^\n]*\b(?:draft|rearm)\s+(q_[a-z0-9]+)/.exec(cmd);
+  const m = /bateson\b[^\n]*\b(?:add|draft|rearm)\s+(q_[a-z0-9]+)/.exec(cmd);
   const item = m ? store.getItem(m[1]) : null;
   return item ? { id: item.id, n: store.currentVersion(item).n } : null;
 }

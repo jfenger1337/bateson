@@ -20,6 +20,7 @@ import { forgetKept } from '@/lib/kept';
 import * as notify from '@/lib/notify';
 import { Logo } from './Logo';
 import { Pixel } from './Pixel';
+import { QueueCount, useArrival } from './Queue';
 import { RestartButton } from './Update';
 import { AppMenu } from './Menu';
 import { KeysSheet, type Where } from './Keys';
@@ -379,7 +380,8 @@ export function App() {
   // What the bar names: the item in front, or Settings while they are open (never the item hidden behind them).
   const named = settings ? { id: 'settings', title: 'Settings' } : item;
   // How much is waiting besides what is on screen: a quiet count, so one thing at a time never hides how many.
-  const others = state ? state.queue.filter((r) => r.id !== item?.id).length : 0;
+  const others = state ? state.queue.filter((r) => settings || r.id !== item?.id) : [];
+  const arrival = useArrival(state?.queue, item?.id);
   const where: Where = settings || !item ? 'none' : item.kind === 'interview' ? 'interview' : item.kind === 'findings' ? 'findings' : 'review';
 
   // Toasts sit just above the decision bar, which grows to two rows in a narrow window and is gone when the
@@ -454,11 +456,8 @@ export function App() {
               <RestartButton className="btn-link inline" state={state.update.state} label="Restart to finish" />
             </span>
           )}
-          {!failed && !locked && (settings ? (state?.queue.length ?? 0) > 0 : others > 0) && (
-            // Keyed by the count, so a new arrival is seen to land.
-            <span key={settings ? state!.queue.length : others} className="bar-sentence bar-count">
-              {settings ? `${state!.queue.length} waiting` : `${others} more after this`}
-            </span>
+          {!failed && !locked && others.length > 0 && (
+            <QueueCount rows={others} arrival={arrival} label={settings ? `${others.length} waiting` : `${others.length} more after this`} />
           )}
         </div>
       </header>
