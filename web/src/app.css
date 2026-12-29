@@ -268,7 +268,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 @supports (view-transition-name: none) { .iv-q { animation: none; } }
 @keyframes qr-in-fwd { from { opacity: 0; transform: translateX(calc(8px * var(--move))); } }
 @keyframes qr-in-back { from { opacity: 0; transform: translateX(calc(-8px * var(--move))); } }
-.iv-title { font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.25; letter-spacing: -0.012em; color: var(--ink); }
+.iv-title { font-family: var(--serif); font-size: var(--work-title); font-weight: 400; line-height: 1.25; letter-spacing: -0.012em; color: var(--ink); }
 .interview .q-body { margin: var(--space-12) 0 0; }
 /* Your comments on the question's words sit under them, in the reading measure, before the choices. They are the
    review's note cards (Review.tsx), here in the flow of the page rather than laid over it. */
@@ -283,24 +283,10 @@ button.opt:active, .own-open:active { scale: 0.985; }
    does not run together.
    The words keep a reading measure while the choices use the full column. */
 .interview .iv-text .prose, .interview .opt-desc { max-width: 68ch; }
-/* The round's questions again, drawn out of sight to be measured (Interview.tsx Unanswered): laid out at the
-   question's width, taking no room on the page and never seen, read or found. */
-.asks .iv-main { position: relative; }
-.iv-measure { position: absolute; top: 0; left: 0; right: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
-.iv-measure * { animation: none !important; transition: none !important; }
-/* It also starts a fifth of the way down the window, not just under the bar, so a question that fits does not
-   leave the lower half empty. A fixed drop and not a centred one: every title starts on the same line, so after
-   Next your eye is already where the question is. Findings start on the same line. A phone keeps the small top.
-   The drop gives way to a page that would fit without it: it is never more than the room the question or finding
-   leaves between the bar and the decision bar (--page-h is its height, measured by usePageHeight in lib/fit.ts),
-   so the choices are in view without a scroll. Only a page taller than the window starts under the bar and scrolls.
-   In an interview round --page-h is the tallest of its questions, so the drop gives way the same for all of them
-   and the title stays on its line from one question to the next. */
-@media (min-width: 761px) {
-  .work:has(> .page.interview.asks:not(.with-preview), > .page.findings) {
-    padding-top: clamp(var(--space-40), calc(100dvh - var(--bar-h) - var(--decide-h, 60px) - var(--space-24) - var(--page-h, 0px)), min(20vh, 280px));
-  }
-}
+/* Every kind of item starts on the same line under the bar: a question or a finding where a plan or a diff does,
+   so going from one to the next your eye is already where the words are. The head of a question, of a finding and of
+   Settings takes the title's own top margin (.work-title). */
+.set-head { margin-top: var(--space-10); }
 /* The reason under the recommendation is set in --iv-text, so its measure is counted in that size too: counted
    in the 14px around it, it wrapped well short of the description above it. */
 .interview .opt-why { font-size: var(--iv-text); }
@@ -445,7 +431,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-step-a.none { font-weight: 400; color: var(--late); }
 .iv-step-n { font-size: var(--text-label); color: var(--muted); }
 /* The dots sit above the question or finding, the first ring level with the title's first letter. */
-.findings > .iv-head, .iv-main > .iv-head { margin: 0 0 var(--space-16) -6px; }
+.findings > .iv-head, .iv-main > .iv-head { margin: var(--space-10) 0 var(--space-16) -6px; }
 /* A set of findings' note: under its name, a line apart from the first finding's header, so it reads as the set's. */
 .findings > .iv-head:has(+ .fd-note) { margin-bottom: var(--space-4); }
 .fd-note { max-width: 68ch; margin: 0 0 var(--space-24); font-size: var(--text-meta); line-height: 1.45; color: var(--muted); }
@@ -569,7 +555,6 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .fd-kicker { margin-bottom: var(--space-10); }
 .fd-sev { font-weight: 500; color: var(--text-2); }
 .fd-sev.fd-high { color: #8A4A32; }
-.findings .iv-title { font-size: var(--text-heading); line-height: 1.25; }
 .fd-code { margin-top: var(--space-20); padding: var(--space-8) 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow-x: auto; overscroll-behavior-x: none; }
 .fd-line { display: grid; grid-template-columns: 48px 1fr; font-family: var(--mono); font-size: var(--text-meta); line-height: 20px; }
 .fd-line::before { content: attr(data-n); padding-right: var(--space-12); text-align: right; font-size: var(--text-micro); color: var(--faint-3); user-select: none; -webkit-user-select: none; }
@@ -922,7 +907,7 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 :root[data-swap] .bar { view-transition-name: bar; }
 :root[data-swap] .decide { view-transition-name: decide; }
 :root[data-swap='item'] .work { view-transition-name: work; }
-:root[data-swap='question'] .iv-main > .iv-q { view-transition-name: question; } /* not the copies in .iv-measure: a name is one element's */
+:root[data-swap='question'] .iv-main > .iv-q { view-transition-name: question; }
 :root[data-swap='question'] .iv-preview { view-transition-name: preview; }
 :root[data-swap='zoom'] .zoomed { view-transition-name: zoomed; }
 ::view-transition-group(*) { animation-duration: var(--dur-swap); animation-timing-function: var(--ease-out); }

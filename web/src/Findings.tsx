@@ -3,7 +3,6 @@ import { filesBase as filesOf } from './lib/api';
 import { flushSync } from 'react-dom';
 import { easeHeight, swap } from './lib/motion';
 import { keptKey, useKept } from './lib/kept';
-import { usePageHeight } from './lib/fit';
 import { useSwipe, type Way } from './lib/swipe';
 import { keyOf } from './lib/keys';
 import type { Decision, Finding, Item, Mark } from '@lib/types';
@@ -76,8 +75,6 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
   const next = () => { if (reviewing) send(); else go(at + 1); };
 
   useEffect(() => () => clearTimeout(timer.current), []);
-  // The finding's height, for the drop above it (app.css).
-  const pageRef = usePageHeight<HTMLElement>();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -113,7 +110,7 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
   };
 
   return (
-    <article ref={pageRef} className={`page interview findings arrive hue-${item.hue}`}>
+    <article className={`page interview findings arrive hue-${item.hue}`}>
       {/* The dots sit just above the finding, where you are reading: how far through the list you are, at a glance.
           The set's name beside them and its note under them, as an interview's name sits beside its dots: both are
           about the whole set, so they stay put from one finding to the next and never read as part of one. */}
