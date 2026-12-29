@@ -112,3 +112,24 @@ test('a reply to an answer reaches the agent with the answer and the comment it 
   assert.match(told, /1\. On "Two\.":\n   They are replying to your answer "Kept, it is needed\.", on their earlier "drop it":\n   then say why in the text\n2\. On the whole piece:\n   add a title\n/);
   assert.throws(() => checkDecision(kindOf(item), { decision: 'send-back', comments: [{ id: 'x', anchor: { kind: 'item' }, text: 't', replyTo: 3 }] }), /right shape/);
 });
+
+// An interview's summary sent back with a comment that opens a decision is followed by a round, not a new summary.
+// The round answers the comments on the summary, and the app shows the answers before its first question.
+test('a round after a summary sent back comes with the comments on the summary and their replies', () => {
+  const id = sentBack();
+  const round = JSON.stringify({ questions: [
+    { id: 'Q7', title: 'Is it legal in Denmark?', options: [{ label: 'Yes' }], recommended: 0 },
+    { id: 'Q8', title: 'Should Two go?', options: [{ label: 'Yes' }], recommended: 0 },
+  ] });
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bateson.ts'), 'send', '--item', id, '--questions', '-', '--done', '1: Shorter.', '--not', '2: Asked below.', '--not', '3: Asked below.'], { env: childEnv({ BATESON_NO_OPEN: '1' }), cwd: REPO, encoding: 'utf8', input: round });
+  assert.equal(r.status, 0, r.stderr);
+  const item = store.getItem(id)!;
+  const prev = previousOf(item, store.currentVersion(item))!;
+  assert.equal(prev.body, '', 'the summary itself is not shown again');
+  assert.deepEqual(prev.comments.map((c) => [c.text, c.reply?.text]), [['shorter', 'Shorter.'], ['drop it', 'Asked below.'], ['is this legal?', 'Asked below.']]);
+  // Findings ask for fixes, not answers on a round.
+  const f = sentBack('findings');
+  const r2 = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bateson.ts'), 'send', '--item', f, '--questions', '-', '--done', 'F1: Fixed.'], { env: childEnv({ BATESON_NO_OPEN: '1' }), cwd: REPO, encoding: 'utf8', input: round });
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.equal(previousOf(store.getItem(f)!, store.currentVersion(store.getItem(f)!)), null);
+});

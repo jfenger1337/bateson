@@ -43,7 +43,8 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   );
   // Your comments on the round before, each with the agent's reply in this one. They are read once, before the
   // questions, so they are a page of their own ahead of the first: `at` is -1 there.
-  const replied = item.previous?.bodyType === 'questions' ? item.previous : null;
+  // The comments this round answers: on the round before it, or on the interview's summary when that was sent back.
+  const replied = item.previous?.comments.length ? item.previous : null;
   const first = replied ? -1 : 0;
   const [kept, setAt] = useKept<number>(`${kk}:at`, () => first);
   // The questions you moved on from: a recommendation you went past counts as given, one you never reached does not.
