@@ -72,7 +72,7 @@ const BRING: Record<keyof Bring, { send: string; name: string; instead: string }
   decisions: {
     send: 'questions and decisions as interview rounds (direction, trade-offs, taste such as copy, UI and naming, and context only they have), two or more questions to a round. A single question is asked in chat, never sent',
     name: 'questions or decisions',
-    instead: 'ask them in chat. An interview they ask for themselves (/ama) still goes to bateson',
+    instead: 'ask them in chat. An interview they ask for themselves (/ama, a grill, or a skill of theirs that interviews) still goes to bateson',
   },
   plans: { send: 'plans before big work', name: 'plans', instead: YOURSELF },
   findings: { send: 'review findings, before you fix them', name: 'review findings', instead: YOURSELF },

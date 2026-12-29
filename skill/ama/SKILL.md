@@ -5,17 +5,19 @@ description: Grill the user relentlessly about a plan, decision or idea, one rou
 
 # ama
 
-This is Matt Pocock's `grilling` skill (https://github.com/mattpocock/skills, MIT, copyright Matt Pocock; its license is at the end of this file), with the rounds sent to **bateson**, the user's review queue, instead of written in chat. Load the `bateson` skill for how sending works.
+This is Matt Pocock's `grilling` skill (https://github.com/mattpocock/skills, MIT, copyright Matt Pocock; its license is at the end of this file), with the rounds sent to **bateson**, the user's review queue, instead of written in chat. Load the `bateson` skill for how sending works. An interview they asked for goes to bateson even when they have questions and decisions turned off.
 
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
-Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
+Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Put first the questions the most hangs on: if they send the round early, what stays open is then the leaves. Then wait for the user's answers before the next round.
 
 Round one opens with one extra question: your reading of what they are trying to do, with one or two other readings as options. Mark it `"opens": true` (see *Early answers*).
 
 Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
 
 Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, their earlier answers: `bateson recall <a few words>` prints them one line each), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
+
+The tree lives in your context. If that was compacted mid-interview, read the rounds and their answers again before the next round, from the item's folder: `~/.bateson/items/<id>` while a round waits, `~/.bateson/done/<id>` otherwise, with a `body.json` and a `decision.json` in each `v<N>`. Add what they decided in chat.
 
 The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
 
@@ -26,10 +28,10 @@ Write each question the way you would in chat. bateson only needs it split into 
 - `title`: the question, ending in a question mark.
 - `body`: markdown, as long as the question needs, multiple paragraphs if it takes them. The choices go in `options`, not here.
 - `options`: the choices, 2 to 4. Each `label` should make sense on its own, because it is what comes back to you as their answer. `description` is optional. A yes or no question can have a single option, your answer, with `recommended` 0. Never add an "Other" option: they can always write their own.
-- `recommended`: the option you would pick. Pressing ⏎ accepts it.
-- `recommendation`: your recommended answer and why. It shows under that option.
+- `recommended`: the option you would pick. Pressing ⏎ accepts it, so leave it out on the rare question where you have no real view: a guess they accept becomes a decision.
+- `recommendation`: your recommended answer and why. It shows under that option. It carries only the decision asked: they accept all of it with one key, so a second decision in it is another question.
 
-Number questions across the whole interview (Q1 to Q5, then Q6 onwards in round two). The whole interview is one item: the first round creates it, each later round is its next version.
+Number questions across the whole interview (Q1 to Q5, then Q6 onwards in round two). A question asked again takes a new number. The whole interview is one item: the first round creates it, each later round is its next version.
 
 ```bash
 bateson send --title "<what we are deciding>" --questions - <<'EOF_ROUND'
@@ -46,9 +48,11 @@ EOF_ROUND
 
 A round needs at least two questions: when the frontier is a single question, ask it in chat instead.
 
+Sending the item again while a round waits replaces that round, and what they had answered early and what you had drafted goes with it. Do it only when a fact in a waiting question turned out wrong, for example when a sub-agent reports back. Everything else waits for the next round.
+
 ## Unslop before sending
 
-Before every round and the final summary goes out, in bateson or in chat, read the `bateson` skill's [unslop.md](../bateson/unslop.md) and edit what the user will read against it: titles, bodies, option labels and descriptions, recommendations, the summary. Plain words and a real opinion in each recommendation make a round faster to answer. Leave the formats in this skill as they are: the JSON fields, the ❓ and ➡️ of a chat round, a title ending in a question mark.
+Before every round and the final summary goes out, in bateson or in chat, read the `bateson` skill's [unslop.md](../bateson/unslop.md) and edit what the user will read against it: titles, bodies, option labels and descriptions, recommendations, the summary. Plain words and a real opinion in each recommendation make a round faster to answer. The opinion stays in the recommendation: an option label comes back to you as their answer, and a summary line is one they say yes or no to, so both get unslop's plain words and none of its *Adding soul*. Leave the formats in this skill as they are: the JSON fields, the ❓ and ➡️ of a chat round, a title ending in a question mark.
 
 After sending, do what the command's last line says: end your turn where their answers can wake you, wait where it tells you to. In chat, say only that the round is in their queue; don't repeat the questions.
 
@@ -56,16 +60,21 @@ After sending, do what the command's last line says: end your turn where their a
 
 - "Your recommendation, accepted" is a decision, and includes everything your recommendation said.
 - A written answer means your options missed. Read it closely: it often opens a branch, or shows the question was framed wrong.
+- A written answer that hands the choice to you ("you decide", "whatever you think") is not an acceptance. Decide, and put the decision under `## Please check` in the summary, which the interview then needs.
+- A written answer that says they do not know means the question asked for something they do not have. Find the fact yourself, or ask a smaller question they can answer. Do not ask the same one again.
+- A written answer that asks you something back leaves the question open. Ask it again in the next round, with the answer to theirs in its body.
+- Two answers that cannot both hold, in this round, across rounds or against an earlier decision from `bateson recall`: do not pick one. Ask in the next round which holds, naming both answers.
+- Answers typed in chat while the round waits in bateson count as answers. Run `bateson cancel <id>` so the round leaves their queue, then send what is still open as the next round with `bateson send --item <id>`, or ask it in chat if it is one question.
 - A round can come back early, with only some questions answered (they pressed Send now). The rest are still open, not accepted: recompute the frontier from the answers you got, and ask the open ones again in the next round, reworded where those answers changed them.
 - A round can come back with comments on passages of its questions: they selected words in a question and said what is wrong, out of date or missing. They still answered, so every answer was given to the question as you wrote it. Correct your understanding first. Then check every question of the round against each comment: an answer to a question that rested on what was wrong is not settled, so ask that question again in the next round, its body saying in one sentence what you corrected. Answers the comments do not touch stand. If nothing needed asking again, the summary has one line per comment saying what you now take as true. Whatever you send next answers each comment by its number, as the response says: `--done "1: what you changed"`, `--not "1: why it changes nothing"`, or `--answered "1: the answer"`. They read the replies on their own page before the first question: one or two short sentences each, in plain words, with no question numbers.
 
 ## Early answers
 
-An answer to a question marked `opens` reaches you while they are still on the rest of the round. Draft only the follow-ups that depend on it (no research, no building), save them with `bateson draft <id> --questions -`, or run `bateson draft <id> --none` if nothing follows. Always run one: it keeps you waiting for the rest. Then end your turn. When the full round arrives, read your drafts with `bateson draft <id> --show`, check them against every answer, and send the next round.
+An answer to a question marked `opens` reaches you while they are still on the rest of the round. Draft only the follow-ups that depend on it (no research, no building), save them with `bateson draft <id> --questions -`, or run `bateson draft <id> --none` if nothing follows. Always run one: it keeps you waiting for the rest. Then end your turn. Where nothing can wake you (the send says so), no early answer arrives, and the mark does no harm. When the full round arrives, read your drafts with `bateson draft <id> --show`, check them against every answer, and send the next round.
 
 ## Confirming
 
-When the frontier is empty after a single round in which they picked an option for every question, the answers are the confirmation: act on them, and say in one line what you will do. Otherwise send the shared understanding as the interview's last version. Approving it is their confirmation:
+When the frontier is empty after a single round in which they picked an option for every question, the answers are the confirmation: act on them, and say in one line what you will do. A question you asked in chat, or an answer they gave there, takes that shortcut away. Otherwise send the shared understanding as the interview's last version, decisions made in chat included. Approving it is their confirmation:
 
 ```bash
 bateson send --item <id> --title "<what we decided>" --stdin --type markdown <<'EOF_SUM'
@@ -103,15 +112,17 @@ bateson puts each heading in the margin beside its lines, so they can find the p
 
 Leave out the reasoning, the background and what nobody decided: they check it line by line, and each line should be one they can say yes or no to. Most fit in ten lines.
 
-Sent back means corrections: apply them and send it again. Do not act on the interview until it is approved.
+Sent back means corrections: apply them and send it again, answering each comment by its number. A comment that opens a decision nobody made is not a correction: the frontier is no longer empty. Send the next round with `bateson send --item <id> --questions -`, answering the comments on it the same way, or ask in chat if it is one question, and send the summary again once it is settled. Do not act on the interview until it is approved.
 
 ## Stopping
 
 If the user tells you in chat to stop the interview (stop, cancel, enough questions, never mind, just build it), run `bateson cancel <id>` before anything else, so the round leaves their queue and nothing waits on it. Without the id at hand, `bateson cancel` takes everything this session has open. Then say in one line that it is cancelled, and do what they asked instead. Do not send another round unless they ask for one.
 
+They can also end the interview in bateson, and the response then says it was dropped. That ends the questions, not the decisions: what they answered in earlier rounds stands. Do not build on a half-finished interview. Say in one line in chat what was settled and what was still open, and ask what they want instead.
+
 ## Without bateson
 
-If `command -v bateson` fails, run the rounds in chat, formatted like so, and wait for the answers before the next round:
+If `command -v bateson` fails, or `bateson send` is refused, run the rounds in chat, formatted like so, and wait for the answers before the next round:
 
 ```
 ❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>

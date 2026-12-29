@@ -23,6 +23,8 @@ Do not send work you can check yourself (tests pass, the build is green, a mecha
 
 **Never send a single question.** A round goes to bateson only when it has two or more questions. One question on its own, whether a decision, a taste call or a piece of context, is asked in chat, with your recommendation, and the command refuses a round of one. The same holds for a follow-up round that comes down to one question.
 
+Write a round yourself, with `bateson send`. Do not use Claude Code's own question form (AskUserQuestion) for two or more questions: bateson passes those on to the queue, but as bare titles and options, without the body and the recommendation they need to answer well.
+
 If `command -v bateson` fails, bateson is not installed: ask in chat as usual. Do the same if `bateson send` is refused, for example by a sandbox that will not let it write outside the project.
 
 ## How to send
@@ -113,13 +115,14 @@ If it takes more than that, it is two questions, or it needs `show`. Interview r
 **Options.** 2 to 4, mutually exclusive, alike in form.
 - Order them naturally (smallest change first, cheapest first, the order things happen), never by preference. The recommended one lands wherever it falls, and ⏎ still accepts it.
 - Only a yes or no question may have a single option: your answer, with `recommended` 0. They accept it or write their own.
+- They pick one option, never several. Where several things can each be chosen, ask a yes or no question for each.
 - The `label` is the outcome in their words and must make sense on its own: it comes back on the summary of their answers and in the message you receive. "Keep reminding on big edits you asked for", not "Keep as it is".
 - The `description` is one full sentence: what they will notice afterwards, then what it costs.
 - Set `recommended` whenever you have a view. They can always write their own answer, so never add an "Other" option.
 
 **Language.** Their words, not the code's: "when an agent finishes" rather than "the Stop hook", "an agent your answer woke up" rather than "a rewake turn". If a technical term is unavoidable, say what it is the first time. Full sentences, no fragments ("Today: every turn that..."). Numbers with their unit. British English, no em dashes.
 
-**Unslop.** Before you send, read [unslop.md](unslop.md) and edit your own words against it: the title, the note, question bodies, option labels and descriptions, recommendations, findings and fixes. Leave what they are judging exactly as it stands: quoted copy, files, diffs and code. Where unslop and this section disagree, this section decides structure and length, and unslop decides word choice and voice.
+**Unslop.** Before you send, read [unslop.md](unslop.md) and edit your own words against it: the title, the note, question bodies, option labels and descriptions, recommendations, findings and fixes. Leave what they are judging exactly as it stands: quoted copy, files, diffs and code. Where unslop and this section disagree, this section decides structure and length, and unslop decides word choice and voice. Its *Adding soul* is for the body, the note and the recommendation: an option label comes back as their answer, so it states the outcome and carries no opinion.
 
 An example, before and after:
 
@@ -132,7 +135,7 @@ An example, before and after:
 - Ask the whole frontier at once: every question whose prerequisites are settled. Questions that depend on an open answer go in a later round.
 - A round has at least two questions. When the frontier is a single question, ask it in chat instead.
 - Find facts yourself (code, docs, the filesystem) before asking. Ask only for what they alone can give: decisions, preferences, context. Right before you send, reread each question and ask whether you could find out any of it yourself; if so, look it up now and drop the question, or put what you found in its body. An answer like "is it a bug?" or "what was it?" means this was skipped.
-- Check what they already decided before each round, and before a question you ask in chat: `bateson recall <two or three words for the topic>` prints their earlier answers, one line each. Leave out what is settled. If your work would undo an earlier answer, ask about that, naming the answer and its date. A past answer is evidence, not the default: recommend on the merits, and say in the recommendation when it differs from what they chose before.
+- Check what they already decided before each round, and before a question you ask in chat: `bateson recall <two or three words for the topic>` prints their earlier answers, one line each. Leave out what is settled. If your work would undo an earlier answer, ask about that, naming the answer and its date. A past answer is evidence, not the default: recommend on the merits, and say in the recommendation when it differs from what they chose before. Each line names its repository, and recall searches all of them: an answer given in another repository shows what they value, and settles nothing here.
 
 ## When a response arrives
 

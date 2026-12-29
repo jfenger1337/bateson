@@ -271,14 +271,16 @@ export function toAnswer(item: StoredItem) {
 export function previousOf(item: StoredItem, v: StoredVersion): Item['previous'] {
   const i = item.versions.findIndex((x) => x.n === v.n);
   const pv = i > 0 ? item.versions[i - 1] : null;
-  if (!pv || (v.bodyType === 'questions' && pv.bodyType !== 'questions')) return null;
+  // A round after findings answers nothing of them.
+  if (!pv || (v.bodyType === 'questions' && pv.bodyType === 'findings')) return null;
   const replies = store.readReplies(item, v.n);
   const comments: Asked[] = asks(item, pv).map((a) => ({
     id: a.id, text: a.text, anchor: a.anchor, ...(a.title ? { title: a.title } : {}),
     reply: replies.find((r) => String(r.comment) === a.key) || null,
   }));
   // After a round, only its comments come along, each with the question it is in: the round itself is in the history.
-  if (pv.bodyType === 'questions') return comments.length ? { n: pv.n, bodyType: pv.bodyType, body: '', comments } : null;
+  // The same before a round that follows an interview's summary sent back: the comments on the summary, with its replies.
+  if (pv.bodyType === 'questions' || v.bodyType === 'questions') return comments.length ? { n: pv.n, bodyType: pv.bodyType, body: '', comments } : null;
   // Neither is a round, so the body is text: a findings body is not shown again.
   return { n: pv.n, bodyType: pv.bodyType, body: pv.bodyType === 'findings' ? '' : store.readBody(item, pv) as string, comments };
 }
