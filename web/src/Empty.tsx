@@ -141,7 +141,8 @@ function useNow(every: number) {
   return now;
 }
 
-function ago(ms: number, bare = false) {
+/** How long, as you would say it. `bare`: without "ago". */
+export function ago(ms: number, bare = false) {
   const m = Math.round(ms / 60_000);
   const s = m < 1 ? (bare ? 'a moment' : 'just now') : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ''}`.trim();
   return bare || m < 1 ? s : `${s} ago`;

@@ -42,7 +42,7 @@ One key each, no notes:
 | `⇧D` | Drop: the agent stops, changes stay | End the interview |
 | `L` | Later: to the back of the queue | Later |
 
-Order: revisions and next rounds first, then items a live session is waiting on, then oldest first.
+Order: revisions and next rounds first, then items a live session is waiting on, then oldest first. The count in the bar opens the list, and one you pick from it comes first; the one you left for it is next.
 
 ## The loop
 

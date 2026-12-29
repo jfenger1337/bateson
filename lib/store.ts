@@ -977,7 +977,7 @@ export function openStore(
       const w = waiter(it);
       // 0: a next round or revision; 1: a live session is waiting; 2: everything else; 3: put off with Later.
       const rank = lat ? 3 : v.n > 1 ? 0 : w ? 1 : 2;
-      return { item: it, v, rank, waiting: !!w, at: lat ? lat.at : v.createdAt };
+      return { item: it, v, rank, waiting: !!w, later: !!lat, at: lat ? lat.at : v.createdAt };
     });
     rows.sort((a, b) => a.rank - b.rank || a.at.localeCompare(b.at));
     return rows;

@@ -157,7 +157,7 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
     c.header('x-bateson-told', String(told));
     const state = stateView({
       skip: (c.req.query('skip') || '').split(',').filter(Boolean),
-      prefer: c.req.query('prefer') || undefined,
+      prefer: (c.req.query('prefer') || '').split(',').filter(Boolean),
     });
     // How the page names the item's files: by an address of their own, which a picture or a video can load.
     if (state.current) {

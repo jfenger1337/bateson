@@ -98,7 +98,14 @@ export interface Item {
  */
 export interface Kept { savedAt: number; values: Record<string, unknown> }
 
-export interface QueueRow { id: string; n: number; title: string; kind: KindName; repo?: string; waiting: boolean }
+/**
+ * An item in the queue, as the list of what is next shows it. `what`: what it is, in a word or two ("4 questions").
+ * `at`: when its version arrived. `later`: you put it off.
+ */
+export interface QueueRow {
+  id: string; n: number; title: string; kind: KindName; repo?: string; waiting: boolean;
+  hue: Hue; what: string; at: string; reach: Item['reach']; later: boolean;
+}
 
 /** How an agent waits on you in its own terminal: a permission prompt, its question form, a plan to approve, or a question its turn ended on. */
 export type StuckKind = 'permission' | 'question' | 'plan' | 'chat';

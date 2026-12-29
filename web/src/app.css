@@ -58,7 +58,6 @@
 .bar-sentence .bar-undo { font-weight: 600; color: var(--ink); }
 /* How many more are waiting: there when you look for it, changing in place. */
 .bar-count { font-variant-numeric: tabular-nums; }
-.bar-stuck { color: var(--ink); animation: bt-rise var(--dur-settle) var(--ease-out); }
 /* A new version ready, or installed and waiting for a restart: a link with the gift the empty page shows it with. */
 .bar-update { animation: bt-rise var(--dur-settle) var(--ease-out); }
 .bar-key { margin-left: calc(-1 * var(--space-2)); padding: 1px var(--space-4); border-radius: var(--radius-sm); background: var(--hover); font-size: var(--text-micro); color: var(--muted); }
@@ -712,6 +711,28 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   font-size: var(--text-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .cm-sep { height: 1px; margin: var(--space-4) var(--space-4); background: var(--border-soft); }
+
+/* ---- What is next (Next.tsx): the count in the bar, and the list it opens, which is the menu above with two lines
+   to a row. The count reads as the sentence it was; its ground, and a finger's reach, come on top of that. */
+.next-count {
+  display: inline-flex; align-items: center; gap: var(--space-4); height: var(--control); margin-right: calc(-1 * var(--space-8)); padding: 0 var(--space-8);
+  border: 0; border-radius: var(--radius); background: none; color: var(--muted); font: inherit; font-size: var(--text-meta); white-space: nowrap; cursor: pointer;
+  -webkit-app-region: no-drag; app-region: no-drag;
+}
+.next-count:hover, .next-count[data-state='open'] { background: var(--hover); color: var(--ink); }
+.next-count svg { flex: none; }
+.cm.next {
+  width: 400px; max-width: calc(100vw - var(--space-16)); max-height: var(--radix-dropdown-menu-content-available-height); overflow-y: auto; overscroll-behavior: contain;
+  font-size: var(--text-body); transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+}
+.next-row { display: flex; align-items: center; gap: var(--space-12); height: auto; min-height: 52px; padding: var(--space-6) var(--space-10); } /* off-scale: two lines and their air */
+.next-row .ring { flex: none; color: var(--hue-ink); }
+.next-row > svg { flex: none; }
+.next-what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.next-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-meta { font-size: var(--text-meta); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-when { flex: none; font-size: var(--text-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
+.next-stuck { cursor: default; user-select: none; -webkit-user-select: none; }
 
 /* ---- Narrow */
 @media (max-width: 1000px) {
