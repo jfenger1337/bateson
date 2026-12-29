@@ -3,8 +3,9 @@
 // Run `npm run build` first, so the hooks run from their bundles as they do when installed.
 //
 // It times what an agent or the reviewer waits for: each hook as Claude Code starts it, the `bateson` command, the
-// server's answer to the page, the window a send opens (the browser's start), and the things they are made of (starting Node, git, reading a file), once with an
-// empty queue and once with `--done` finished items in it, so what grows with the queue shows. Nothing of yours is
+// server's answer to the page, the window a send opens (the browser's start), and the things they are made of
+// (starting Node, git, reading a file), once with an empty queue and once with `--done` finished items in it, so
+// what grows with the queue shows. Nothing of yours is
 // touched: the queue is a folder in the system's temp folder, removed at the end.
 import fs from 'node:fs';
 import os from 'node:os';
