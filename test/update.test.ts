@@ -148,7 +148,7 @@ test('a way back that fails too is not called a way back: it says what to run', 
   assert.match(v.reason!, /may not start next time.*npm run build/);
 });
 
-test('changed files or commits of their own: never touched', async () => {
+test('changed files: never touched', async () => {
   commit(OTHER, 'README.md', 'two\n', 'Upstream');
   fs.writeFileSync(path.join(LOCAL, 'README.md'), 'mine\n');
   const { u } = updater();
@@ -156,11 +156,99 @@ test('changed files or commits of their own: never touched', async () => {
   assert.equal(v.state, 'blocked');
   assert.match(v.reason!, /changed a file in .* \(README\.md\)/);
   assert.equal(fs.readFileSync(path.join(LOCAL, 'README.md'), 'utf8'), 'mine\n');
-  git(LOCAL, 'checkout', '--', 'README.md');
   commit(LOCAL, 'mine.txt', 'x\n', 'Mine', false);
   v = await u.check();
+  assert.equal(v.state, 'blocked', 'with a commit of their own too');
+  assert.match(v.reason!, /changed a file/);
+});
+
+test('commits of their own are moved onto the new version, and it is built', async () => {
+  commit(OTHER, 'README.md', 'two\n', 'Upstream');
+  commit(LOCAL, 'mine.txt', 'x\n', 'Mine', false);
+  const { u, calls, exited } = updater();
+  let v = await u.check();
+  assert.equal(v.state, 'available');
+  assert.equal(v.own, 1);
+  assert.deepEqual(v.changes.map((c) => c.subject), ['Upstream']);
+  v = await u.apply();
+  assert.equal(v.state, 'current');
+  assert.equal(v.own, undefined);
+  assert.equal(git(LOCAL, 'log', '--format=%s', '-2'), 'Mine\nUpstream');
+  assert.equal(git(LOCAL, 'rev-parse', 'HEAD~1'), git(OTHER, 'rev-parse', 'HEAD'));
+  assert.equal(git(LOCAL, 'status', '--porcelain'), '');
+  assert.ok(calls.includes('npm run build'));
+  await afterQuit();
+  assert.equal(exited(), 1);
+});
+
+test('the merge an earlier git pull left is not in the way: the next version goes in under their commit', async () => {
+  commit(OTHER, 'README.md', 'two\n', 'Upstream');
+  commit(LOCAL, 'mine.txt', 'x\n', 'Mine', false);
+  git(LOCAL, 'pull', '-q', '--no-rebase', '--no-edit');
+  commit(OTHER, 'README.md', 'three\n', 'Upstream again');
+  const { u } = updater();
+  assert.equal((await u.check()).own, 2);
+  assert.equal((await u.apply()).state, 'current');
+  assert.equal(git(LOCAL, 'log', '--format=%s', '-3'), 'Mine\nUpstream again\nUpstream');
+  // And their commit, once it is on GitHub, is theirs no more.
+  git(LOCAL, 'push', '-q', 'origin', 'HEAD:main');
+  commit(OTHER, 'other.md', 'x\n', 'Elsewhere', false);
+  git(OTHER, 'pull', '-q', '--rebase');
+  git(OTHER, 'push', '-q', 'origin', 'HEAD:main');
+  assert.equal((await u.check()).own, undefined);
+});
+
+test('a commit of their own on the same lines as the new version: said, with the file, and nothing is touched', async () => {
+  commit(OTHER, 'README.md', 'two\n', 'Upstream');
+  commit(LOCAL, 'README.md', 'mine\n', 'Mine', false);
+  const before = git(LOCAL, 'rev-parse', 'HEAD');
+  const { u, calls } = updater();
+  const v = await u.apply();
   assert.equal(v.state, 'blocked');
-  assert.match(v.reason!, /has a commit of your own/);
+  assert.match(v.reason!, /has a commit of your own, and the new version changes the same lines \(README\.md\)\. .*git pull --rebase/);
+  assert.equal(git(LOCAL, 'rev-parse', 'HEAD'), before);
+  assert.ok(!calls.some((c) => c.startsWith('git rebase') || c.startsWith('npm')));
+});
+
+test('a rebase that stops partway is undone: the folder is as it was', async () => {
+  // Their two commits end where they began, so the check sees no clash; the first one, on its way, has one.
+  commit(OTHER, 'README.md', 'two\n', 'Upstream');
+  commit(LOCAL, 'README.md', 'mine\n', 'Mine', false);
+  commit(LOCAL, 'README.md', 'one\n', 'Mine, taken back', false);
+  const before = git(LOCAL, 'rev-parse', 'HEAD');
+  const { u, calls } = updater();
+  assert.equal((await u.check()).state, 'available');
+  const v = await u.apply();
+  assert.equal(v.state, 'failed');
+  assert.match(v.reason!, /Your commits in .* could not be moved onto the new version, so bateson left the folder as it was/);
+  assert.equal(git(LOCAL, 'rev-parse', 'HEAD'), before);
+  assert.equal(git(LOCAL, 'status', '--porcelain'), '');
+  assert.equal(git(LOCAL, 'symbolic-ref', '--short', 'HEAD'), 'main', 'and no rebase is left open');
+  assert.ok(!calls.includes('npm run build'));
+});
+
+test('a build that fails after their commits were moved puts them back where they were', async () => {
+  commit(OTHER, 'README.md', 'two\n', 'Broken');
+  commit(LOCAL, 'mine.txt', 'x\n', 'Mine', false);
+  const before = git(LOCAL, 'rev-parse', 'HEAD');
+  const { u } = updater({ fail: ['npm run build'] });
+  const v = await u.apply();
+  assert.equal(v.state, 'failed');
+  assert.match(v.reason!, /went back to the version you had/);
+  assert.equal(git(LOCAL, 'rev-parse', 'HEAD'), before);
+});
+
+test('commits of their own that are on another branch on GitHub are not rewritten', async () => {
+  commit(OTHER, 'README.md', 'two\n', 'Upstream');
+  commit(LOCAL, 'mine.txt', 'x\n', 'Mine', false);
+  git(LOCAL, 'push', '-q', 'origin', 'HEAD:refs/heads/side');
+  git(LOCAL, 'fetch', '-q', 'origin');
+  const before = git(LOCAL, 'rev-parse', 'HEAD');
+  const { u } = updater();
+  const v = await u.apply();
+  assert.equal(v.state, 'blocked');
+  assert.match(v.reason!, /also on another branch on GitHub/);
+  assert.equal(git(LOCAL, 'rev-parse', 'HEAD'), before);
 });
 
 test('a lockfile npm rewrote does not block the update; it is put back', async () => {

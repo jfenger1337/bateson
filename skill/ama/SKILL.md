@@ -19,6 +19,8 @@ Finding _facts_ is your job, never the user's. When a frontier question needs a 
 
 The tree lives in your context. If that was compacted mid-interview, read the rounds and their answers again before the next round, from the item's folder: `~/.bateson/items/<id>` while a round waits, `~/.bateson/done/<id>` otherwise, with a `body.json` and a `decision.json` in each `v<N>`. Add what they decided in chat.
 
+When they point at earlier work ("our last decision", "the latest version", "that variant"), read its current state first: the live artifact or file, including changes other sessions made, not your own last copy. Then offer the concrete candidates you found there, by name, as the readings in the opening question.
+
 The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
 
 ## A round in bateson
