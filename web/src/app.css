@@ -3,6 +3,7 @@
 .frame { min-height: 100dvh; display: flex; flex-direction: column; }
 
 /* The bar's height, which what scrolls under it keeps clear of. */
+:root { --fresh: #5F7F52; --fresh-soft: #BFCDB8; } /* what is new in a revision: the bar beside it, lit and at rest */
 :root { --bar-h: 52px; --work-top: var(--space-80); } /* --work-top: the room between the bar and the work */
 
 /* ---- The bar: where you are, in a sentence, and where the work came from. */
@@ -129,12 +130,15 @@
 .page.review .prose { font-weight: 450; }
 /* An interview's summary: each topic in the margin and its lines beside it, so you find the part you want to check
    without reading the rest (Markdown.tsx inTopics). The lines stop 40px short of the column, room for a reply's number. */
-.topic { display: grid; grid-template-columns: 168px minmax(0, 560px); column-gap: var(--space-32); padding: var(--space-24) 0; border-top: 1px solid var(--border); line-height: 1.5; }
+.topic { display: grid; grid-template-columns: 168px minmax(0, 560px); column-gap: var(--space-32); padding: var(--space-24) 0; border-top: 1px solid var(--border); line-height: 1.6; }
 .prose > .topic { margin-top: 0; }
 .prose .topic > h2 { align-self: start; margin: 0; font-size: var(--work-md); }
 .prose .topic-lines { margin-top: 0; }
 .topic-lines > * + * { margin-top: var(--space-14); }
+/* Each line has a small bullet, so where one ends and the next begins shows when they wrap. */
 .prose .topic-lines > ul { margin: 0; padding: 0; list-style: none; }
+.prose .topic-lines > ul > li { position: relative; padding-left: 18px; } /* off-scale: the bullet and its gap */
+.prose .topic-lines > ul > li::before { content: ''; position: absolute; left: 2px; top: calc(0.8em - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
 .prose .topic-lines > * + ul { margin-top: var(--space-14); }
 .prose .topic-lines > :is(ul, ol) > li + li { margin-top: var(--space-14); }
 /* The one to read first: the tint of a recommendation, running a little past the column on both sides. */
@@ -506,7 +510,13 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 :root.own-selection ::selection { background: transparent; }
 :root.own-selection :is(textarea, input)::selection { background: var(--highlight); }
 ::highlight(qr-selection) { background-color: color-mix(in srgb, var(--highlight) 75%, transparent); color: var(--ink); }
-/* What changed is underlined; the passage of the open comment, or the one you point at, is filled. */
+/* What changed has a bar beside it (lib/fresh.ts), strong for the open reply or the one you point at, and a grey one
+   beside a long passage a reply is about that did not change. A sentence changed inside a paragraph is underlined too.
+   The fill is for what has no bar: code, and a passage inside one paragraph. */
+.fresh-bars { position: absolute; top: 0; left: 0; right: 0; height: 0; pointer-events: none; }
+.fresh-bars > i { position: absolute; width: 3px; border-radius: var(--radius-xs); background: var(--fresh-soft); }
+.fresh-bars > .lit { background: var(--fresh); }
+.fresh-bars > .about { background: var(--faint-3); }
 ::highlight(qr-new) { text-decoration: underline 1px rgba(116, 143, 104, 0.6); text-underline-offset: 4px; }
 ::highlight(qr-new-hot) { background-color: rgba(141, 165, 131, 0.38); color: var(--ink); }
 ::highlight(qr-note) { background-color: var(--highlight); color: var(--ink); }
@@ -881,6 +891,8 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
   --bottle: #6FB899;
   --ink-hover: #FFFFFF;
   --switch-off: #3A3A3A;
+  --fresh: #9DBB8F;
+  --fresh-soft: #46533F;
 }
 /* The people's hues keep their tint; the ink of each lightens to read on it. */
 [data-theme='dark'], [data-theme='dark'] .hue-stone { --hue-ink: #B8B5A9; }

@@ -9,6 +9,7 @@ import { isTyping, Reach } from './App';
 import { keyOf } from './lib/keys';
 import { PICK_LABEL, useTypeToComment } from './lib/typeToComment';
 import { anchorFrom, clip, rangeAt } from './lib/anchors';
+import { drawBars, headAlone, runsOver, underlined, type Fresh } from './lib/fresh';
 import { stateLabel, stateOf } from './lib/asked';
 import { dur, ease, easeHeight, easeNote, reduced } from '@/lib/motion';
 
@@ -62,6 +63,10 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   const links = useRef(new Map<string, Range[]>());
   // For each reply that changed nothing there, the passage it is about, as it stands in this version.
   const homes = useRef(new Map<string, Range[]>());
+  // Everything new in this version, in reading order, and the text it is in.
+  const fresh = useRef<Fresh[]>([]);
+  const words = useRef('');
+  const barsRef = useRef<HTMLDivElement>(null);
   // A reply jumped to: its card and its passage light up for a moment.
   const [pulse, setPulse] = useState<string | null>(null);
   const narrow = useNarrow();
@@ -84,13 +89,14 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   const listed = v.files.filter((f) => !inline.has(f));
   const freshLines = useMemo(() => (prev && v.bodyType === 'diff' && prev.bodyType === 'diff' ? newLines(prev.body, v.body as string) : undefined), [prev, v]);
 
-  // A revision: each changed sentence takes a tint, whole, and each reply finds the change it made.
+  // A revision: what is new gets a bar beside it (lib/fresh.ts), and each reply finds the change it made.
   useLayoutEffect(() => {
     const root = bodyRef.current;
     const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
     const H = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
     links.current = new Map();
     homes.current = new Map();
+    fresh.current = [];
     if (!root || !prev) return;
     if (v.bodyType === 'diff') {
       asked.forEach((c, k) => {
@@ -103,30 +109,39 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     if (prev.bodyType === 'markdown') before.innerHTML = markdownHtml(prev.body, filesOf(item, prev.n));
     else before.textContent = prev.body;
     const old = before.textContent ?? '';
-    const changes = proseChanges(old, root.textContent ?? '');
+    const now = root.textContent ?? '';
+    const changes = proseChanges(old, now);
     const toRanges = (spans: [number, number][]) => spans.map(([start, end]) => rangeAt(root, { kind: 'text', start, end })).filter((r): r is Range => !!r);
+    words.current = now;
+    // One range for each change, the same one for the reply that made it: that is how its bar is found.
+    const ranges = new Map(changes.changed.map((span) => [span, toRanges([span])[0]] as const));
+    fresh.current = changes.changed.flatMap((span) => { const range = ranges.get(span); return range ? [{ range, start: span[0], end: span[1] }] : []; });
     asked.forEach((c, k) => {
       const at = c.reply?.addressed && c.anchor.kind === 'text' ? locate(old, c.anchor.quote, c.anchor.start, c.anchor.end) : null;
-      if (at) links.current.set(`a${k}`, toRanges(changes.at(at[0], at[1])));
+      if (at) links.current.set(`a${k}`, changes.at(at[0], at[1]).flatMap((span) => ranges.get(span) ?? []));
     });
     // A reply that changed nothing goes by the passage it is about.
-    const now = root.textContent ?? '';
     asked.forEach((c, k) => {
       if (links.current.get(`a${k}`)?.length || c.anchor.kind !== 'text') return;
       const at = locate(now, c.anchor.quote, c.anchor.start, c.anchor.end);
       if (at) homes.current.set(`a${k}`, toRanges([at]));
     });
     setLost(new Set(asked.flatMap((c, k) => (c.anchor.kind === 'text' && !links.current.get(`a${k}`)?.length && !homes.current.get(`a${k}`)?.length ? [`a${k}`] : []))));
-    reg.set('qr-new', new H(...toRanges(changes.changed)));
+    reg.set('qr-new', new H(...underlined(fresh.current, now, BLOCK)));
     return () => { reg.delete('qr-new'); };
   }, [prev, v]);
 
+  // The reply whose change is lit: the one pointed at, else the one just jumped to, else the open one.
+  const lit = hot ?? pulse ?? open;
   useLayoutEffect(() => {
     const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
     const H = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
     if (!reg || !H) return;
-    const lit = hot ?? pulse ?? open;
-    reg.set('qr-new-hot', new H(...(lit ? passageOf(lit) : [])));
+    // Filled only where there is no bar to light: lines of code, a topic renamed, a passage inside one paragraph.
+    const fill = !lit ? [] : onCode ? passageOf(lit)
+      : links.current.get(lit)?.length ? links.current.get(lit)!.filter((r) => headAlone(r, fresh.current))
+        : passageOf(lit).filter((r) => !runsOver(r, BLOCK));
+    reg.set('qr-new-hot', new H(...fill));
     return () => { reg.delete('qr-new-hot'); };
   }, [hot, pulse, open, prev, v]);
 
@@ -389,8 +404,16 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
 
   // What runs later (a frame, a resize, a font that arrives) runs the newest layout, not the one of the render that
   // asked for it: an older one does not know a note added since, and put it under the whole work.
-  const latest = useRef(layout);
-  useLayoutEffect(() => { latest.current = layout; layout(); });
+  // The bars come after the notes, whose room moves the lines they stand beside.
+  const place = () => {
+    layout();
+    const layer = barsRef.current, body = bodyRef.current;
+    if (!layer || !body) return;
+    const made = lit ? links.current.get(lit) ?? [] : [];
+    drawBars(layer, body, words.current, fresh.current, made, lit && !made.length ? passageOf(lit).filter((r) => runsOver(r, BLOCK)) : []);
+  };
+  const latest = useRef(place);
+  useLayoutEffect(() => { latest.current = place; place(); });
   // A note that opens is focused only once it is in its place, and the view glides to it. Focused as it mounted
   // (autoFocus), it was still at the top of the notes, so the browser threw the page up there and the note landed
   // out of sight below. Keyed by where the note is, so opening it on another passage moves the view there too.
@@ -569,6 +592,8 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
           </section>
         )}
       </div>
+
+      {prev && !onCode && <div ref={barsRef} className="fresh-bars" aria-hidden />}
 
       {hasNotes && (
         <aside ref={notesRef} className="notes" aria-label="Your comments">
