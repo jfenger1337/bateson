@@ -72,6 +72,8 @@ The queue is plain files in `~/.bateson/` (or `$BATESON_HOME`). This is the cont
 { "questions": [ { "id": "Q1", "title": "...", "body": "markdown", "options": [ { "label": "...", "description": "..." } ], "recommended": 0 } ] }
 ```
 
+A question that asks one of the round before again carries `"again"`, that question's id there (`"again": "Q2"`): the app shows its old wording beside the new, with the comment that led to it.
+
 ## body.json (findings)
 
 ```json
@@ -109,7 +111,7 @@ A version sent after a send-back answers every comment on the version before it,
   { "comment": 3, "addressed": false, "answered": true, "text": "Yes, the FAQ says so in section 3.8." } ]
 ```
 
-The CLI writes it from `--done "1: ..."`, `--not "2: ..."` and `--answered "3: ..."` (a comment that asked a question: answered, nothing changed), and refuses a revision that leaves a comment unanswered. The app shows the revision with what is new since the version before tinted, and each comment with its answer in the margin. After a round, each comment shows with the question it was in, its answer one line above every question of the next round, or under the summary.
+The CLI writes it from `--done "1: ..."`, `--not "2: ..."` and `--answered "3: ..."` (a comment that asked a question: answered, nothing changed), and refuses a revision that leaves a comment unanswered. The app shows the revision with what is new since the version before tinted, and each comment with its answer in the margin. After a round, the comments and their answers are a page of their own before the first question of the next round, or show under the summary, each with the question it was in.
 
 ## config.json
 

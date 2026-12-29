@@ -158,3 +158,10 @@ test('a plan shows its pictures: each path is attached once, by a name of its ow
   assert.equal(attachImages('no pictures', dir).files.length, 0);
   assert.throws(() => attachImages('![x](gone.png)', dir), /shows gone.png, and there is no such image/);
 });
+
+test('a question asked again names the one it was, by its id', () => {
+  const q = (again: unknown) => ({ questions: [{ id: 'Q6', title: 'Who owns a team today?', options: [{ label: 'A' }, { label: 'B' }], again }] });
+  assert.equal(validateQuestions(q('Q1')).questions[0].again, 'Q1');
+  assert.throws(() => validateQuestions(q('the first one')), /question Q6: again is the id/);
+  assert.throws(() => validateQuestions(q(1)), /question Q6: again is the id/);
+});
