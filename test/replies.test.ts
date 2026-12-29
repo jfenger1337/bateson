@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import store from '../lib/store.ts';
-import { formatDecision, previousOf, toAnswer } from '../lib/kinds.ts';
+import { checkDecision, formatDecision, kindOf, previousOf, toAnswer } from '../lib/kinds.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 beforeEach(reset);
@@ -96,4 +96,19 @@ test('a round without comments asks nothing of the next one', () => {
   const item = store.getItem(res.id)!;
   assert.deepEqual(toAnswer(item).keys, []);
   assert.doesNotMatch(formatDecision(item, 1)!, /answers each comment/);
+});
+
+test('a reply to an answer reaches the agent with the answer and the comment it goes on from', () => {
+  const id = sentBack();
+  fs.writeFileSync(path.join(REPO, 'v2.md'), 'One. Two. Three.');
+  const r = cli(['send', '--item', id, '--note', 'n', '--file', 'v2.md', '--done', '1: Shorter.', '--not', '2: Kept, it is needed.', '--answered', '3: Yes, FAQ 3.8.']);
+  assert.equal(r.status, 0, r.stderr);
+  const item = store.getItem(id)!;
+  const sent = checkDecision(kindOf(item), { decision: 'send-back', comments: [
+    { id: 'x', anchor: { kind: 'text', quote: 'Two.' }, text: 'then say why in the text', replyTo: 'b' }, { id: 'y', anchor: { kind: 'item' }, text: 'add a title' },
+  ] });
+  store.decide(id, 2, sent);
+  const told = formatDecision(store.getItem(id)!, 2)!;
+  assert.match(told, /1\. On "Two\.":\n   They are replying to your answer "Kept, it is needed\.", on their earlier "drop it":\n   then say why in the text\n2\. On the whole piece:\n   add a title\n/);
+  assert.throws(() => checkDecision(kindOf(item), { decision: 'send-back', comments: [{ id: 'x', anchor: { kind: 'item' }, text: 't', replyTo: 3 }] }), /right shape/);
 });

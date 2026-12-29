@@ -10,7 +10,7 @@ import type { Attachment, DecisionFile, StoredItem, StoredVersion } from './stor
 import type { Anchor, Answer, Asked, Decision, DecisionName, Finding, Item, KindName, Mark, Question, Round, Show } from './types.ts';
 
 /** One thing the reviewer asked of a version, keyed the way the agent replies to it. */
-interface Ask { key: string; id: string; text: string; anchor: Anchor; title?: string }
+interface Ask { key: string; id: string; text: string; anchor: Anchor; title?: string; replyTo?: string }
 interface Decided { item: StoredItem; v: StoredVersion; d: DecisionFile }
 
 interface Kind {
@@ -34,7 +34,7 @@ export function kindOf(item: StoredItem, v = store.currentVersion(item)): Kind {
 // ---- What a revision answers. An ask is one thing the reviewer asked of a version, keyed the way the agent
 // replies to it: comments by number ("1"), kept findings by id ("F1").
 
-const commentAsks = (d: DecisionFile): Ask[] => (d.decision === 'send-back' ? d.comments || [] : []).map((c, k) => ({ key: String(k + 1), id: c.id, text: c.text, anchor: c.anchor }));
+const commentAsks = (d: DecisionFile): Ask[] => (d.decision === 'send-back' ? d.comments || [] : []).map((c, k) => ({ key: String(k + 1), id: c.id, text: c.text, anchor: c.anchor, ...(c.replyTo ? { replyTo: c.replyTo } : {}) }));
 
 function keptFindings(item: StoredItem, v: StoredVersion, d: DecisionFile) {
   const marks = d?.marks || [];
@@ -49,7 +49,18 @@ function describeAnchor(a: Anchor | undefined) {
   return `On ${quote}${where}:`;
 }
 
-const numbered = (asks: Ask[]) => asks.map((a) => `${a.key}. ${describeAnchor(a.anchor)}\n   ${a.text.replace(/\n/g, '\n   ')}`);
+const short = (s: string) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > 160 ? t.slice(0, 157) + '...' : t; };
+
+/** The comments of a version, numbered. A reply comes with what it replies to, as the agent may have lost it since. */
+function numbered(asks: Ask[], item: StoredItem, v: StoredVersion) {
+  const before = asks.some((a) => a.replyTo) ? previousOf(item, v)?.comments ?? [] : [];
+  return asks.map((a) => {
+    const to = a.replyTo ? before.find((c) => c.id === a.replyTo) : undefined;
+    const on = to?.text || to?.title;
+    const re = to ? `   They are replying to ${to.reply ? `your answer "${short(to.reply.text)}"` : 'a comment you did not answer'}${on ? `, on their earlier "${short(on)}"` : ''}:\n` : '';
+    return `${a.key}. ${describeAnchor(a.anchor)}\n${re}   ${a.text.replace(/\n/g, '\n   ')}`;
+  });
+}
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
@@ -94,10 +105,10 @@ const REVIEW = {
   decisions: { approve: 'Approved', 'send-back': 'Sent back', drop: 'Dropped' },
   noun: 'comment',
   asks: ({ d }) => commentAsks(d),
-  tell({ d, asks, resend, Who }) {
+  tell({ item, v, d, asks, resend, Who }) {
     if (d.decision === 'approve') return 'Approved. Carry on with your task.';
     if (d.decision === 'drop') return DROPPED;
-    return `Sent back with ${plural(asks.length, 'comment')}:\n\n${numbered(asks).join('\n')}\n\nRevise, then send the next version with \`${resend}\` (same body flags as before) and answer every comment by its number in one line: \`--done "1: what you changed"\` if you addressed it, \`--not "2: why not"\` if you did not, \`--answered "3: the answer"\` if it asked a question that needed an answer and no change (if the answer changes the text too, use --done). ${Who} sees each answer next to the comment. End your turn after sending.`;
+    return `Sent back with ${plural(asks.length, 'comment')}:\n\n${numbered(asks, item, v).join('\n')}\n\nRevise, then send the next version with \`${resend}\` (same body flags as before) and answer every comment by its number in one line: \`--done "1: what you changed"\` if you addressed it, \`--not "2: why not"\` if you did not, \`--answered "3: the answer"\` if it asked a question that needed an answer and no change (if the answer changes the text too, use --done). ${Who} sees each answer next to the comment. End your turn after sending.`;
   },
 } satisfies Kind;
 
@@ -207,7 +218,7 @@ export function checkDecision(kind: Kind, body: unknown, questions?: Question[])
     if (!Array.isArray(v) || !v.every((x) => x && typeof x === 'object' && !Array.isArray(x) && ok(x as Loose))) throw new Error(`${k} are not of the right shape`);
     return v;
   };
-  const comments = list('comments', (c) => typeof c.id === 'string' && typeof c.text === 'string' && !!c.anchor && typeof c.anchor === 'object'
+  const comments = list('comments', (c) => typeof c.id === 'string' && typeof c.text === 'string' && str(c.replyTo) && !!c.anchor && typeof c.anchor === 'object'
     && ['text', 'item'].includes((c.anchor as Loose).kind as string)
     && ['quote', 'prefix', 'suffix', 'file', 'question'].every((k) => str((c.anchor as Loose)[k]))
     && ['start', 'end', 'line'].every((k) => num((c.anchor as Loose)[k]))
