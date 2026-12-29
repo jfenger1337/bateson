@@ -202,3 +202,23 @@ test('on a Node older than 22.18, the Windows login item says why in server.log 
     assert.ok(!fs.existsSync(path.join(home, 'server.stop')));
   } finally { child.kill(); }
 });
+
+// Suspended, the server does not act on the first signal, as one that is slow to go. Windows has no such signal.
+test('the keepalive says it has stopped only once its server is gone', { skip: process.platform === 'win32' }, async () => {
+  const port = await freePort();
+  const home = path.join(TMP, 'keepalive-stop');
+  const child = spawn(process.execPath, [KEEPALIVE, '--home', home, '--port', String(port)], { env: childEnv(), cwd: ROOT, stdio: 'ignore' });
+  const exited = new Promise<number | null>((r) => child.on('exit', r));
+  let server = 0;
+  const there = () => { try { process.kill(server, 0); return true; } catch { return false; } };
+  try {
+    await until(async () => (await get(port, '/api/health'))?.status === 200);
+    server = Number(spawnSync('pgrep', ['-P', String(child.pid)], { encoding: 'utf8' }).stdout.trim());
+    assert.ok(server > 0);
+    process.kill(server, 'SIGSTOP');
+    fs.writeFileSync(path.join(home, 'server.stop'), '');
+    assert.equal(await exited, 0);
+    assert.ok(!there(), 'the server is gone');
+    assert.ok(!fs.existsSync(path.join(home, 'server.pid')));
+  } finally { child.kill(); if (server && there()) process.kill(server, 'SIGKILL'); }
+});

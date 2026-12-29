@@ -53,9 +53,18 @@ function run() {
   });
 }
 
+// Stopped means the server is gone, not only told to go: the installer takes server.pid going away as that. A server
+// that has not quit after two seconds is killed, and if it is there even then, server.pid stays and the installer says so.
 function stop() {
+  if (stopping) return;
   stopping = true;
-  child?.kill();
+  if (!child) return gone();
+  child.on('exit', gone);
+  child.kill();
+  setTimeout(() => child?.kill('SIGKILL'), 2000);
+  setTimeout(() => process.exit(1), 4000);
+}
+function gone() {
   fs.rmSync(STOP, { force: true });
   try { if (fs.readFileSync(PID, 'utf8').trim() === String(process.pid)) fs.rmSync(PID); } catch { /* gone already */ }
   process.exit(0);
