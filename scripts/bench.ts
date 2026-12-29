@@ -3,8 +3,9 @@
 // Run `npm run build` first, so the hooks run from their bundles as they do when installed.
 //
 // It times what an agent or the reviewer waits for: each hook as Claude Code starts it, the `bateson` command, the
-// server's answer to the page, and the things they are made of (starting Node, git, reading a file), once with an
-// empty queue and once with `--done` finished items in it, so what grows with the queue shows. Nothing of yours is
+// server's answer to the page, the window a send opens (the browser's start), and the things they are made of
+// (starting Node, git, reading a file), once with an empty queue and once with `--done` finished items in it, so
+// what grows with the queue shows. Nothing of yours is
 // touched: the queue is a folder in the system's temp folder, removed at the end.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,6 +14,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { WINDOW_FLAGS } from '../lib/window.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WIN = process.platform === 'win32';
@@ -167,6 +169,55 @@ say('server: the page\'s state, after', ms(a.warm), ms(b.warm));
 say('server: a request to 127.0.0.1', ms(a.byAddress), ms(b.byAddress));
 say('server: a request to localhost', ms(a.byName), ms(b.byName));
 say('a connection to [::1], where nothing listens', ms(a.refused), ms(b.refused));
+
+// ---- The window: what a send waits for when it has to open one (lib/window.ts), from starting the browser to its
+// page asking for the queue. On a browser profile in the scratch folder, with the flags bateson's own window gets:
+// first with the profile new, then again with the browser not running, which is what a send that finds no window
+// open meets. Chrome or Edge on Windows; elsewhere the program BATESON_BENCH_BROWSER names, or nothing.
+function browser(): string | undefined {
+  if (process.env.BATESON_BENCH_BROWSER) return process.env.BATESON_BENCH_BROWSER;
+  if (!WIN) return undefined;
+  const roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter((r): r is string => !!r);
+  for (const exe of [['Google', 'Chrome', 'Application', 'chrome.exe'], ['Microsoft', 'Edge', 'Application', 'msedge.exe']]) {
+    for (const root of roots) { const at = path.join(root, ...exe); if (fs.existsSync(at)) return at; }
+  }
+  return undefined;
+}
+async function windows(exe: string, port: number) {
+  const home = path.join(TMP, 'window-queue');
+  seed(home, 0);
+  const child = spawn(NODE, [path.join(REPO, 'server', 'server.mjs')], { cwd: REPO, env: { ...process.env, ...env(home), BATESON_PORT: String(port) }, stdio: 'ignore', windowsHide: true });
+  const ask = async (p: string, init: RequestInit = {}) => (await fetch(`http://127.0.0.1:${port}${p}`, { ...init, headers: { authorization: `Bearer ${fs.readFileSync(path.join(home, 'key'), 'utf8').trim()}`, 'content-type': 'application/json' } })).json() as Promise<{ pages?: number; ticket?: string }>;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  try {
+    for (let i = 0; i < 100; i++) { try { await ask('/api/health'); break; } catch { await wait(100); } }
+    const open = async () => {
+      const { ticket } = await ask('/api/ticket', { method: 'POST' });
+      const t = performance.now();
+      const win = spawn(exe, [`--app=http://localhost:${port}/?ticket=${ticket}`, `--user-data-dir=${path.join(TMP, 'window-profile')}`, ...WINDOW_FLAGS], { stdio: 'ignore' });
+      win.on('error', () => {});
+      // The server counts a page from the moment it asks for the queue (/api/health, pages).
+      let took = NaN;
+      while (performance.now() - t < 30_000) { if (((await ask('/api/health').catch(() => ({}))) as { pages?: number }).pages) { took = performance.now() - t; break; } await wait(10); }
+      // The browser and everything it started, then until the server has stopped counting its page.
+      if (WIN) spawnSync('taskkill', ['/PID', String(win.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); else win.kill('SIGKILL');
+      for (let i = 0; i < 300 && ((await ask('/api/health').catch(() => ({}))) as { pages?: number }).pages; i++) await wait(100);
+      return took;
+    };
+    const fresh = await open();
+    const again: number[] = [];
+    for (let i = 0; i < 3; i++) again.push(await open());
+    return { fresh, again: median(again) };
+  } finally { child.kill(); }
+}
+const exe = browser();
+if (exe) {
+  console.log('');
+  const w = await windows(exe, 4874);
+  const shown = (n: number) => (Number.isNaN(n) ? 'no page' : ms(n));
+  say(`window (${path.basename(exe)}): start to its page asking`, shown(w.fresh));
+  say('window: the same, on a profile used before', shown(w.again));
+}
 
 // In a GitHub run, the same as a table on the run's page.
 if (process.env.GITHUB_STEP_SUMMARY) {

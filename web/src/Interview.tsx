@@ -22,9 +22,9 @@ interface Draft { choice: number | null; other: string; images?: string[]; writi
 const pics = (d: Draft) => d.images ?? [];
 const said = (d: Draft) => d.other.trim().length > 0 || pics(d).length > 0;
 
-// The next question comes once your pick is seen to land: the dot is in its place halfway through its settle
-// (--dur-spring, 320ms), and the rest of the spring is not worth the wait on every answer.
-const ADVANCE_MS = 160;
+// The next question comes once your pick is seen: a few frames of the option giving and its dot arriving. It was
+// half the dot's settle (160ms), which every answer of every round waited out.
+const ADVANCE_MS = 60;
 // How long the dots stay warm after the pointer leaves one: within it, the next dot's answer shows at once (app.css).
 const WARM_MS = 400;
 // How long the pointer rests on an option before its sound plays: crossing the list on the way somewhere stays silent.

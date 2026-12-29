@@ -15,8 +15,8 @@ import { isTyping, onTabbedButton, Reach } from './App';
 
 interface Draft { mark: 'keep' | 'dismiss'; reason: string; comment: string; touched: boolean; field: 'reason' | 'comment' | null }
 
-// As in an interview: once the dot of your mark is in its place, halfway through its settle (--dur-spring, 320ms).
-const ADVANCE_MS = 160;
+// As in an interview: once your mark is seen, a few frames in.
+const ADVANCE_MS = 60;
 const SEVERITY: Record<Finding['severity'], string> = { high: 'High', medium: 'Medium', low: 'Low' };
 
 export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i: Item, d: Decision) => void; onLater: (i: Item) => void }) {
