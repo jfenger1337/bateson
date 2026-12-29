@@ -2,8 +2,9 @@
 // the command run from it), so an update is: fetch, fast-forward, install what changed, build, run the installer,
 // and let the server quit so whatever keeps it running (launchd on a Mac, scripts/keepalive.ts on Windows) starts
 // the new one (or, under `bateson serve`, the command does). A server nothing restarts says so, and the page's
-// Restart starts its replacement. A checkout with changes or commits of its own is never touched. A failed update goes back to the
-// commit it started from. What happened is kept in ~/.bateson/update.json, so the page can say it after a restart.
+// Restart starts its replacement. A checkout with changed files is never touched. Commits of its own that are
+// nowhere on GitHub are kept: the update moves them onto the new version (a rebase), unless the two change the same
+// lines. A failed update goes back to the commit it started from. What happened is kept in ~/.bateson/update.json, so the page can say it after a restart.
 //
 // The checkout can also move without an update: a `git pull` by hand, or an agent that commits in the folder bateson
 // runs from. Then what runs is older than what is there, so the server builds it and starts again (sync, below).
@@ -204,12 +205,31 @@ export function openUpdater({
     // A new version that needs a newer Node than the one bateson runs on would install, then fail to start (the
     // server, the hooks and the command all run on it): say so now, and touch nothing.
     const need = needsNode(await git('show', '@{u}:package.json').catch(() => ''));
-    const blocked = ahead
-      ? `${where} has ${ahead === 1 ? 'a commit' : `${ahead} commits`} of your own, so bateson leaves it alone. Merge the new version there with git pull.`
-      : changed.length ? `You have changed ${changed.length === 1 ? 'a file' : `${changed.length} files`} in ${where} (${changed.slice(0, 3).join(', ')}${changed.length > 3 ? ', ...' : ''}), so bateson leaves it alone. Commit or undo ${changed.length === 1 ? 'it' : 'them'}, then check again.`
+    const own = !ahead || changed.length ? '' : await ownCommits(ahead);
+    const blocked = own
+      || (changed.length ? `You have changed ${changed.length === 1 ? 'a file' : `${changed.length} files`} in ${where} (${changed.slice(0, 3).join(', ')}${changed.length > 3 ? ', ...' : ''}), so bateson leaves it alone. Commit or undo ${changed.length === 1 ? 'it' : 'them'}, then check again.`
         : need && older(node.split('.').map(Number), need) ? `The new version needs Node ${version(need)} or newer, and bateson runs on Node ${node} (${home(process.execPath)}). Install a newer Node, run node ${path.join(repo, 'scripts', 'install.mjs')} --login with it, then check again.`
-          : '';
-    return { ...kept, checkedAt, changes, more, state: blocked ? 'blocked' : 'available', ...(blocked ? { reason: blocked } : {}) };
+          : '');
+    return { ...kept, checkedAt, changes, more, state: blocked ? 'blocked' : 'available', ...(blocked ? { reason: blocked } : ahead ? { own: ahead } : {}) };
+  }
+
+  /**
+   * Why the checkout's own commits cannot be moved onto the new version, or '' when they can. Commits that are also
+   * on another branch on GitHub are not rewritten. A conflict is found by merging the two without touching the
+   * folder (git merge-tree, which prints the tree it made and then the files in conflict); a git too old for that
+   * says nothing here, and the update finds out when it tries.
+   */
+  async function ownCommits(ahead: number): Promise<string> {
+    const them = ahead === 1 ? 'a commit' : `${ahead} commits`;
+    if (Number(await git('rev-list', '--count', 'HEAD', '--not', '--remotes')) < ahead) {
+      return `${where} has ${them} of your own that ${ahead === 1 ? 'is' : 'are'} also on another branch on GitHub, so bateson leaves it alone. Merge the new version there with git pull.`;
+    }
+    try { await git('merge-tree', '--write-tree', '--name-only', 'HEAD', '@{u}'); return ''; } catch (e) {
+      const [tree, ...rest] = String((e as { output?: string }).output || '').split('\n');
+      if (!/^[0-9a-f]{40,64}$/.test(tree.trim())) return '';
+      const files = rest.slice(0, rest.indexOf('')).filter(Boolean);
+      return `${where} has ${them} of your own, and the new version changes the same lines (${files.slice(0, 3).join(', ')}${files.length > 3 ? ', ...' : ''}). Bring the two together there with git pull --rebase, then check again.`;
+    }
   }
 
   /** Install the new version. Resolves once it is in place (or undone); the server quits right after. */
@@ -222,11 +242,20 @@ export function openUpdater({
       v = save(await look());
       if (v.state !== 'available') return v;
       const old = await git('rev-parse', 'HEAD');
-      const files = (await git('diff', '--name-only', 'HEAD', '@{u}')).split('\n');
-      const deps = files.some((f) => f === 'package.json' || f === 'package-lock.json');
       step('Getting the new version');
       await run('git', ['checkout', '--', 'package-lock.json']).catch(() => {});
-      await git('merge', '--ff-only', '--quiet', '@{u}');
+      if (!v.own) await git('merge', '--ff-only', '--quiet', '@{u}');
+      else {
+        // Their own commits go on top of the new version. One that does not fit is not forced: the folder goes
+        // back to how it was, commits and all.
+        try { await git('rebase', '--quiet', '@{u}'); } catch (e) {
+          await git('rebase', '--abort').catch(() => {});
+          await git('reset', '--keep', old).catch(() => {});
+          return save({ ...v, state: 'failed', step: undefined, reason: `Your ${v.own === 1 ? 'commit' : 'commits'} in ${where} could not be moved onto the new version, so bateson left the folder as it was. Bring the two together there with git pull --rebase. ${tail(e)}` });
+        }
+      }
+      const files = (await git('diff', '--name-only', old, 'HEAD')).split('\n');
+      const deps = files.some((f) => f === 'package.json' || f === 'package-lock.json');
       try { await setUp(files, step); } catch (e) {
         step('Going back to the version you had');
         let back = true;
