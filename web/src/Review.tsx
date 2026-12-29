@@ -387,7 +387,10 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     page.style.minHeight = foot ? `${foot}px` : '';
   }, [placeOf, release, rail, open]);
 
-  useLayoutEffect(layout);
+  // What runs later (a frame, a resize, a font that arrives) runs the newest layout, not the one of the render that
+  // asked for it: an older one does not know a note added since, and put it under the whole work.
+  const latest = useRef(layout);
+  useLayoutEffect(() => { latest.current = layout; layout(); });
   // A note that opens is focused only once it is in its place, and the view glides to it. Focused as it mounted
   // (autoFocus), it was still at the top of the notes, so the browser threw the page up there and the note landed
   // out of sight below. Keyed by where the note is, so opening it on another passage moves the view there too.
@@ -400,9 +403,9 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   });
   useEffect(() => {
     let raf = 0;
-    const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(layout); };
+    const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => latest.current()); };
     // A new width can change a block's own margin (a narrow window sets smaller type), so it is measured afresh.
-    const resized = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { still.current = true; release(); layout(); still.current = false; }); };
+    const resized = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { still.current = true; release(); latest.current(); still.current = false; }); };
     const ro = new ResizeObserver(again);
     if (bodyRef.current) ro.observe(bodyRef.current);
     notesRef.current?.querySelectorAll('[data-slot]').forEach((el) => ro.observe(el));
