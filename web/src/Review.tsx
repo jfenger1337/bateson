@@ -7,6 +7,7 @@ import { Markdown, markdownHtml } from './Markdown';
 import { Diff } from './Diff';
 import { isTyping, Reach } from './App';
 import { keyOf } from './lib/keys';
+import { PICK_LABEL, useTypeToComment } from './lib/typeToComment';
 import { anchorFrom, clip, rangeAt } from './lib/anchors';
 import { stateLabel, stateOf } from './lib/asked';
 import { dur, ease, easeHeight, easeNote, reduced } from '@/lib/motion';
@@ -133,7 +134,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     return anchor.quote?.trim() ? anchor : null;
   }, []);
 
-  // A selection inside the work offers a comment, just above it.
+  // A selection inside the work offers a comment, just above it: type, or press it.
   useEffect(() => {
     const onUp = () => {
       window.setTimeout(() => {
@@ -192,6 +193,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
     setPicked(null);
     return true;
   }, [openDraft]);
+  useTypeToComment(!!picked, () => !!picked && startComment(picked.anchor), () => setPicked(null));
 
   // Comment, from the right-click menu (Menu.tsx): on the selection as it was when the menu opened, since clicking
   // a row in the menu can clear it.
@@ -486,8 +488,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
       }
       if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       const key = keyOf(e);
-      if (key === 'c' && picked) { e.preventDefault(); startComment(picked.anchor); }
-      else if (key === 'c' && pointed && !draft) { e.preventDefault(); commentOn(pointed.el); }
+      if (key === 'c' && pointed && !draft) { e.preventDefault(); commentOn(pointed.el); }
       else if (key === 'a') { e.preventDefault(); approve(); }
       else if (key === 's') { e.preventDefault(); sendBack(); }
       else if (key === 'l' || key === 'L') { e.preventDefault(); onLater(item); }
@@ -645,14 +646,14 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
         </button>
       )}
 
-      {picked && !draft && (
+      {picked && !unsaved && (
         <button
           className="pick-btn drop-in"
-          style={{ left: Math.min(picked.x, window.innerWidth - 140), top: picked.y }}
+          style={{ left: Math.min(picked.x, window.innerWidth - 160), top: picked.y }}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => startComment(picked.anchor)}
         >
-          Comment <span className="key">C</span>
+          {PICK_LABEL}
         </button>
       )}
 

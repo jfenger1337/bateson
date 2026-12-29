@@ -473,8 +473,8 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .corner-gear { position: fixed; left: var(--space-4); bottom: var(--space-8); z-index: 21; visibility: hidden; opacity: 0; }
 :root.keys .decide-sentence { opacity: 0; }
 :root.keys .corner-gear { visibility: visible; opacity: 1; transition: opacity var(--dur-fast) var(--ease-out); }
-:where(.btn-primary, .btn-pill, .btn-ghost, .btn-quiet, .pick-btn, .toast-undo) { position: relative; }
-button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, button.btn-quiet > .key, button.pick-btn > .key, button.toast-undo > .key {
+:where(.btn-primary, .btn-pill, .btn-ghost, .btn-quiet, .toast-undo) { position: relative; }
+button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, button.btn-quiet > .key, button.toast-undo > .key {
   position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
   border-color: var(--border-strong); background: var(--surface); color: var(--text-2); box-shadow: var(--shadow-card);
 }
@@ -553,7 +553,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .note-actions { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-12); margin-top: var(--space-8); }
 
 .pick-btn {
-  position: fixed; z-index: 30; display: inline-flex; align-items: center; gap: var(--space-8); height: 30px; padding: 0 var(--space-6) 0 var(--space-10);
+  position: fixed; z-index: 30; display: inline-flex; align-items: center; gap: var(--space-8); height: 30px; padding: 0 var(--space-10);
   border: 0; border-radius: var(--radius); background: var(--ink); color: var(--surface); font-size: var(--text-meta); cursor: pointer; box-shadow: var(--shadow-menu);
 }
 .pick-btn:hover { background: var(--ink-hover); }

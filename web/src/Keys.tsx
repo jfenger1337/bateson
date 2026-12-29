@@ -16,6 +16,7 @@ const SECTIONS: { where: Where | 'anywhere'; title: string; rows: Row[] }[] = [
     where: 'interview', title: 'Interview', rows: [
       ['Choose an option', 'A–I'],
       ['Write your own', 'W'],
+      ['Comment on what you selected', 'Type'],
       ['Next question, or send on the last', '⏎'],
       ['Send the answers so far', '⇧⏎'],
       ['Previous or next question', '←', '→', 'Swipe'],
@@ -38,7 +39,8 @@ const SECTIONS: { where: Where | 'anywhere'; title: string; rows: Row[] }[] = [
     where: 'review', title: 'Plans and code', rows: [
       ['Approve, or send back your comments', 'A', `${MOD}⏎`],
       ['Send back', 'S'],
-      ['Comment on what you selected', 'C'],
+      ['Comment on what you selected', 'Type'],
+      ['Comment on what you point at', 'C'],
       ['Later', 'L'],
       ['Drop', '⇧D'],
     ],

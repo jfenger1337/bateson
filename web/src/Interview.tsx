@@ -12,6 +12,7 @@ import { keptKey, useKept, useKeptRef } from './lib/kept';
 import { usePageHeight } from './lib/fit';
 import { useSwipe, type Way } from './lib/swipe';
 import { keyOf } from './lib/keys';
+import { PICK_LABEL, useTypeToComment } from './lib/typeToComment';
 import { anchorFrom, clip, rangeAt } from './lib/anchors';
 
 // One question at a time. Choosing moves you on; the recommendation is preselected (dashed) until you touch it.
@@ -307,15 +308,18 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
     return a.quote?.trim() ? { ...a, question: q.id } : null;
   };
   // A comment with words in it not yet added is never replaced by another: a new one takes you back to it.
+  const unsaved = !!noting?.text.trim() && !(noting.id && notes.find((c) => c.id === noting.id)?.text === noting.text.trim());
   const startNote = (anchor: Anchor) => {
     clearTimeout(advanceTimer.current);
     setPicked(null);
-    if (noting?.text.trim() && !(noting.id && notes.find((c) => c.id === noting.id)?.text === noting.text.trim())) {
+    if (unsaved) {
       document.querySelector<HTMLTextAreaElement>('.iv-notes .note-field')?.focus();
-      return;
+      return false;
     }
     setNoting({ anchor, text: '' });
+    return true;
   };
+  useTypeToComment(!!picked, () => !!picked && startNote(picked.anchor), () => setPicked(null));
   const saveNote = () => {
     settleNote();
     window.getSelection()?.removeAllRanges();
@@ -331,7 +335,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
 
   useEffect(() => () => clearTimeout(advanceTimer.current), []);
 
-  // A selection in the question's words offers a comment, just above it.
+  // A selection in the question's words offers a comment, just above it: type, or press it.
   const anchorRef = useRef(anchorOf);
   anchorRef.current = anchorOf;
   const startRef = useRef(startNote);
@@ -677,15 +681,15 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
         </div>
       )}
 
-      {picked && !noting && (
+      {picked && !unsaved && (
         <button
           className="pick-btn drop-in"
-          style={{ left: Math.min(picked.x, window.innerWidth - 140), top: picked.y }}
+          style={{ left: Math.min(picked.x, window.innerWidth - 160), top: picked.y }}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => startNote(picked.anchor)}
           title="Say what is wrong or missing. It goes with your answers, and does not stop you answering."
         >
-          Comment
+          {PICK_LABEL}
         </button>
       )}
 
