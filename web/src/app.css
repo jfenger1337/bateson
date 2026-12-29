@@ -274,15 +274,11 @@ button.opt:active, .own-open:active { scale: 0.985; }
    review's note cards (Review.tsx), here in the flow of the page rather than laid over it. */
 .iv-notes { display: flex; flex-direction: column; gap: var(--space-8); max-width: 68ch; margin-top: var(--space-16); }
 .iv-notes .note-card { position: relative; }
-/* Your comments on the round before, on a page ahead of the first question: yours on the left, the reply beside it. */
-.iv-replies-list { margin: var(--space-32) 0 0; padding: 0; list-style: none; }
-.iv-reply { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-32); padding: var(--space-20) 0; border-top: 1px solid var(--border); font-size: var(--iv-text); line-height: var(--iv-leading); overflow-wrap: anywhere; }
-.iv-reply p { white-space: pre-wrap; }
-.iv-reply-mine { color: var(--muted); }
-.iv-reply-on { margin-bottom: var(--space-4); font-size: var(--text-meta); font-style: italic; }
-.iv-reply-said { color: var(--ink); }
-.iv-reply-again { margin-top: var(--space-10); font-family: var(--serif); font-size: var(--work-md); line-height: 1.35; }
-.iv-reply-again s { color: var(--muted); }
+/* The replies to your comments on the round before, on a page ahead of the first question. */
+.iv-reply { max-width: 68ch; margin-top: var(--space-28); font-size: var(--iv-text); line-height: var(--iv-leading); overflow-wrap: anywhere; }
+.iv-title + .iv-reply { margin-top: var(--space-20); }
+.iv-reply-mine { margin-bottom: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-body); color: var(--muted); }
+.iv-reply-said { white-space: pre-wrap; color: var(--ink); }
 /* A long question keeps every word, so the page does the work: paragraphs and bullets get room so the detail
    does not run together.
    The words keep a reading measure while the choices use the full column. */
@@ -514,7 +510,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 
 /* ---- Review: the work, and your notes under what they are about */
 /* A diff gets a wider column, since code wraps badly at prose width. */
-.page.review:has(.body-diff) { --main-w: 880px; }
+/* Which kind of work it is comes from Review.tsx as a class, not from :has(): with that, every key typed in a note had
+   the browser work out the style of the whole page again, a tenth of a second on a diff of 3,000 lines. */
+.page.review.on-code { --main-w: 880px; }
 /* flow-root: room made under the last block for a note stays inside the body. */
 .body { display: flow-root; margin-top: var(--space-32); }
 /* Selection: the native one is hidden and redrawn on the text only (App.tsx). Fields keep the native one. */
@@ -536,7 +534,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 /* On prose, a card under its passage is as wide as the words (68ch of the 16px prose, counted here in the 14px
    the notes are set in), so it reads as part of the text and not a band across the page. On code it keeps the
    full width, as the code does. */
-.page.review:has(.body-markdown, .body-text) .notes > [data-slot] { right: auto; width: min(100%, calc(68ch * 16 / 14)); }
+.page.review.on-prose .notes > [data-slot] { right: auto; width: min(100%, calc(68ch * 16 / 14)); }
 .note-card.mine { cursor: text; }
 /* Beside the bullet or paragraph you point at: comment on the whole of it. */
 .point-mark {
@@ -653,6 +651,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
    a diff of 16,000 lines took 8s to appear with every one laid out at once, 2s like this. A line not yet seen
    counts as one line high; once seen, it keeps the height it had (auto). */
 .dl { content-visibility: auto; contain-intrinsic-size: auto 20px; }
+/* And a whole hunk off screen is passed over at once, its lines not even asked. Until it is seen it counts as its
+   lines, one line high each (--lines, Diff.tsx), so the page is about as long as it will be. */
+.diff-hunk { content-visibility: auto; contain-intrinsic-size: auto calc(var(--lines) * 20px); }
 .dl::before, .dl::after { color: var(--faint-3); text-align: right; padding-right: var(--space-10); user-select: none; -webkit-user-select: none; font-size: var(--text-micro); }
 .dl::before { content: attr(data-o); grid-area: o; }
 .dl::after { content: attr(data-n); grid-area: n; }
@@ -742,7 +743,6 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   .prose .topic-lines { margin-top: var(--space-8); }
   .prose > .topic-check { margin-inline: calc(-1 * var(--space-10)); padding-inline: var(--space-10); }
   .iv-title { font-size: var(--text-heading); }
-  .iv-reply { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
   .q-body { margin-left: 32px; }
   .options { margin-left: 0; }
   .opt-key { display: none; }

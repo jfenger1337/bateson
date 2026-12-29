@@ -76,7 +76,7 @@ export function Diff({ text, fresh }: { text: string; fresh?: Set<number> }) {
             {f.status && <span className="diff-status">{f.status}</span>}
           </header>
           {f.hunks.map((hk, hi) => (
-            <div key={hi} className="diff-hunk">
+            <div key={hi} className="diff-hunk" style={{ '--lines': hk.lines.length } as React.CSSProperties}>
               {hi > 0 && <div className="diff-gap" aria-hidden />}
               {hk.lines.map((l, li) => {
                 const k = l.t === 'add' || l.t === 'del' ? changed++ : -1;

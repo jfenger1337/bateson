@@ -56,7 +56,6 @@ Interview round JSON:
   Options come in a natural order (smallest change first, cheapest first), never by preference. A yes or no question
   has one option, your answer. "recommendation" shows under the recommended option; picking the recommended option accepts it whole, and the answer quotes it.
   "opens": true marks a question whose answer decides later questions. Its answer reaches you early.
-  "again": "Q2" marks a question that asks Q2 of the round before again, after a comment on it.
   "show", on a question or on an option: the thing the question is about, shown with it. A path to an image (png, jpg,
   gif, webp, svg), a recording (mp4, webm, mov: played with a timeline) or a sound (wav, mp3, m4a, aiff: played when
   the reviewer points at its option), or to a text file with lines ("src/app.css:10-30", at most 60), or a localhost URL shown
@@ -146,9 +145,13 @@ function source(): Source {
 
 function readStdin() { return fs.readFileSync(0, 'utf8'); }
 
+// The diff as the app reads it, whatever their git settings say: diff.external would send that tool's output instead of
+// a diff, and diff.noprefix or diff.mnemonicPrefix would change the file names.
+const DIFF = ['diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/'];
+
 function diffBody(base: string) {
   if (git(['rev-parse', '--is-inside-work-tree']) !== 'true') die('--diff needs a git repository.');
-  let diff = git(['diff', '--no-color', base]) ?? die(`git diff ${base} failed.`);
+  let diff = git([...DIFF, base]) ?? die(`git diff ${base} failed.`);
   // Untracked files are part of the change too, anywhere in the repository: git diff covers all of it, but
   // ls-files only lists the folder it runs in, so both run from the top.
   const top = git(['rev-parse', '--show-toplevel']) ?? undefined;
@@ -159,7 +162,7 @@ function diffBody(base: string) {
   const untracked = listed.split('\0').filter(Boolean);
   for (const f of untracked) {
     try {
-      execFileSync('git', ['diff', '--no-color', '--no-index', '--', '/dev/null', f], { cwd: top, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+      execFileSync('git', [...DIFF, '--no-index', '--', '/dev/null', f], { cwd: top, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
     } catch (e) { const out = (e as { stdout?: string }).stdout; if (out) diff += (diff ? '\n' : '') + out.trim(); }
   }
   if (!diff.trim()) die('the diff is empty: nothing changed against ' + base + '.');
