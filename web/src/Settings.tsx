@@ -141,11 +141,13 @@ export function Settings({ onClose, onChange, update, theme, away }: { away: boo
         </div>
       )}
 
-      {/* A new version, or one that needs you to finish it, comes first: the rest of Settings can wait below it. */}
-      {update && update.state !== 'current' && <>
-        <h2 className="set-group">Update</h2>
-        <UpdatePanel update={update} />
-      </>}
+      {/* Updates come first, whatever their state: which version this is, a new one, or one that needs you to finish it.
+          The rest of Settings can wait below. */}
+      <h2 className="set-group">Updates</h2>
+      {update && <UpdatePanel update={update} />}
+      <Row title="Check for new versions" hint="Asks GitHub once a day. Nothing of yours is sent, and nothing installs until you press Update.">
+        <Switch on={c.updates} onChange={(v) => save({ updates: v })} />
+      </Row>
 
       <h2 className="set-group">You</h2>
       <Row title="Your name" hint="What agents call you. Empty: “the user”.">
@@ -198,12 +200,6 @@ export function Settings({ onClose, onChange, update, theme, away }: { away: boo
       </div>
       <Row title="Remind agents to ask you" hint="On turns you did not start, an agent that edits files is quietly reminded to send you your calls.">
         <Switch on={c.stopCheck} onChange={(v) => save({ stopCheck: v })} />
-      </Row>
-
-      <h2 className="set-group">Updates</h2>
-      {update?.state === 'current' && <UpdatePanel update={update} />}
-      <Row title="Check for new versions" hint="Asks GitHub once a day. Nothing of yours is sent, and nothing installs until you press Update.">
-        <Switch on={c.updates} onChange={(v) => save({ updates: v })} />
       </Row>
 
       <button type="button" className="set-file rec" title={REVEAL} onClick={reveal}>~/.bateson/config.json</button>
