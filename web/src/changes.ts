@@ -43,6 +43,19 @@ function matches(a: string[], b: string[], maxD = 2000): Int32Array | null {
 }
 
 const words = (t: string) => t.match(/\s+|[\p{L}\p{N}_'’-]+|[^\s\p{L}\p{N}_'’-]/gu) ?? [];
+/** Where a run of new words opens with the end of the sentence before it and closes with the same marks, moves it
+ *  along to open with its own first word: a paragraph added after "It stays." is new from its first word, and does
+ *  not take that full stop, which would mark the sentence it ends as changed. */
+function settle(toks: string[], m: Int32Array) {
+  for (let i = 0; i < toks.length; i++) {
+    if (m[i] >= 0) continue;
+    let j = i;
+    while (j < toks.length && m[j] < 0) j++;
+    while (j < toks.length && m[j] >= 0 && toks[i] === toks[j] && !/[\p{L}\p{N}]/u.test(toks[i])) { m[i++] = m[j]; m[j++] = -1; }
+    i = j;
+  }
+}
+
 const starts = (toks: string[]) => { const o: number[] = []; let p = 0; for (const t of toks) { o.push(p); p += t.length; } return o; };
 
 /** Sentences of a text as [start, end) without their trailing space. Line breaks end one too, so a heading or a
@@ -74,8 +87,13 @@ export function proseChanges(prev: string, next: string): ProseChanges {
   const a = words(prev), b = words(next);
   const mb = matches(a, b);
   if (!mb || !mb.some((x) => x >= 0)) return none; // nothing in common: tinting everything says nothing
+  settle(b, mb);
   const ma = new Int32Array(a.length).fill(-1);
   mb.forEach((i, j) => { if (i >= 0) ma[i] = j; });
+  // What was taken out, the same way.
+  settle(a, ma);
+  mb.fill(-1);
+  ma.forEach((j, i) => { if (j >= 0) mb[j] = i; });
   const as = starts(a), bs = starts(b);
   const sents = sentences(next);
   const sentenceAt = (pos: number) => sents.findIndex(([s, e]) => pos >= s && pos < e);
