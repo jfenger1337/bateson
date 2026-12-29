@@ -507,7 +507,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   const after = fromFindings ? 'findings' : fromRound ? 'round' : 'work';
 
   return (
-    <article className="page review arrive">
+    <article className={`page review arrive ${onCode ? 'on-code' : 'on-prose'}`}>
       <div className="review-main">
         <h1 ref={titleRef} className="work-title commentable" onClick={() => startComment(whole)} title="Comment on the whole piece">{item.title}</h1>
         {v.note && <p className="note">{v.note}</p>}

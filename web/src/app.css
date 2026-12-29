@@ -511,7 +511,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 
 /* ---- Review: the work, and your notes under what they are about */
 /* A diff gets a wider column, since code wraps badly at prose width. */
-.page.review:has(.body-diff) { --main-w: 880px; }
+/* Which kind of work it is comes from Review.tsx as a class, not from :has(): with that, every key typed in a note had
+   the browser work out the style of the whole page again, a tenth of a second on a diff of 3,000 lines. */
+.page.review.on-code { --main-w: 880px; }
 /* flow-root: room made under the last block for a note stays inside the body. */
 .body { display: flow-root; margin-top: var(--space-32); }
 /* Selection: the native one is hidden and redrawn on the text only (App.tsx). Fields keep the native one. */
@@ -532,7 +534,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 /* On prose, a card under its passage is as wide as the words (68ch of the 16px prose, counted here in the 14px
    the notes are set in), so it reads as part of the text and not a band across the page. On code it keeps the
    full width, as the code does. */
-.page.review:has(.body-markdown, .body-text) .notes > [data-slot] { right: auto; width: min(100%, calc(68ch * 16 / 14)); }
+.page.review.on-prose .notes > [data-slot] { right: auto; width: min(100%, calc(68ch * 16 / 14)); }
 .note-card.mine { cursor: text; }
 /* Beside the bullet or paragraph you point at: comment on the whole of it. */
 .point-mark {
@@ -641,6 +643,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
    a diff of 16,000 lines took 8s to appear with every one laid out at once, 2s like this. A line not yet seen
    counts as one line high; once seen, it keeps the height it had (auto). */
 .dl { content-visibility: auto; contain-intrinsic-size: auto 20px; }
+/* And a whole hunk off screen is passed over at once, its lines not even asked. Until it is seen it counts as its
+   lines, one line high each (--lines, Diff.tsx), so the page is about as long as it will be. */
+.diff-hunk { content-visibility: auto; contain-intrinsic-size: auto calc(var(--lines) * 20px); }
 .dl::before, .dl::after { color: var(--faint-3); text-align: right; padding-right: var(--space-10); user-select: none; -webkit-user-select: none; font-size: var(--text-micro); }
 .dl::before { content: attr(data-o); grid-area: o; }
 .dl::after { content: attr(data-n); grid-area: n; }
