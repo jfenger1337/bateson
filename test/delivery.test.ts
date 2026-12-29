@@ -149,6 +149,24 @@ test('a wake-up that never reached its conversation is handed over again, once, 
   assert.deepEqual(collect({ sessionId: 'A' }, 'test'), [], 'only once');
 });
 
+test('a lost wake-up another session cannot take does not have it read the transcript', () => {
+  sessionOpen(A_PID, 'A');
+  sessionOpen(B_PID, 'B');
+  const item = answered('A');
+  const transcript = path.join(REPO, '..', 'a3.jsonl');
+  fs.writeFileSync(transcript, '{"message":"something else"}\n');
+  wokeUp(item, 'A', transcript);
+  const read = fs.readFileSync;
+  let reads = 0;
+  fs.readFileSync = ((...args: Parameters<typeof read>) => { if (args[0] === transcript) reads++; return read(...args); }) as typeof read;
+  try {
+    assert.deepEqual(collect({ sessionId: 'B' }, 'test'), []);
+    assert.equal(reads, 0);
+    assert.equal(collect({ sessionId: 'A' }, 'test').length, 1, 'the session it went to still gets it');
+    assert.equal(reads, 1);
+  } finally { fs.readFileSync = read; }
+});
+
 test('a lost wake-up whose session has ended goes to bateson inbox in the repo', () => {
   sessionOpen(B_PID, 'B');
   const item = answered('A');

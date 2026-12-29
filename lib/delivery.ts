@@ -200,7 +200,8 @@ const SETTLE_MS = 60_000;
  * Wake-up deliveries that never reached their conversation, which `who` may take: the hook handed the decision
  * over and exited, but the transcript of the session it went to does not have it (the session closed or crashed
  * at that moment, or the hook was stopped between taking the decision and handing it on). Deliveries found in
- * their transcript are marked confirmed on the way, and are not looked at again.
+ * their transcript are marked confirmed on the way, and are not looked at again. Whether `who` may take it is asked
+ * first: a transcript can be a hundred megabytes, and one lost delivery had every session read it on every prompt.
  */
 export function lostFor(who: Who) {
   const live = store.liveSessions();
@@ -208,13 +209,14 @@ export function lostFor(who: Who) {
   const out: { item: StoredItem; n: number }[] = [];
   for (const { item, n, delivered } of store.unconfirmed()) try {
     if (Date.now() - Date.parse(delivered.at) < SETTLE_MS) continue;
+    if (!mayTakeLost(item, who, delivered.sessionId, live, here)) continue;
     const transcript = delivered.transcript || store.readSession(item)?.transcriptPath;
     // Nowhere to look: there is no telling, and asking again on every prompt would repeat it for ever.
     if (!transcript) { store.confirmDelivery(item, n); continue; }
     let text: string | null = null;
     try { text = fs.readFileSync(transcript, 'utf8'); } catch { /* gone with its session: lost */ }
     if (text?.includes(deliveryMark(item.id, n))) { store.confirmDelivery(item, n); continue; }
-    if (mayTakeLost(item, who, delivered.sessionId, live, here)) out.push({ item, n });
+    out.push({ item, n });
   } catch (e) { store.logHookError('lostFor', e); } // moved meanwhile (sent again, say): looked at next time
   return out;
 }
