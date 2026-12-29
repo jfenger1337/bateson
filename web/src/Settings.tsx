@@ -36,7 +36,9 @@ function sendHint(b: Bring, also: Also | null) {
 }
 
 /** bateson's hooks in Claude Code's settings: without them no answer reaches an agent. */
-type Hooks = { state: 'ok' } | { state: 'missing'; busy: boolean; error?: string } | { state: 'fixed' };
+type Hooks = { state: 'ok' } | { state: 'missing'; busy: boolean; error?: string; only?: 'stuck' } | { state: 'fixed'; only?: 'stuck' };
+/** Missing alone, the hook that says what an agent is stuck on costs you that and no answers (an install from before it). */
+const onlyStuck = (missing: string[]) => (missing.length === 1 && missing[0] === 'PermissionRequest' ? 'stuck' as const : undefined);
 
 /** `away`: a swipe back is showing what is behind it. It stays as it was, out of sight, in case you change your mind. */
 export function Settings({ onClose, onChange, update, theme, away }: { away: boolean; onClose: () => void; onChange: (c: Config) => void; update?: UpdateView; theme?: Config['theme'] }) {
@@ -51,7 +53,7 @@ export function Settings({ onClose, onChange, update, theme, away }: { away: boo
   useEffect(() => { api('/api/config').then((r) => r.json()).then(setC).catch(() => {}); }, []);
   useEffect(() => {
     api('/api/hooks').then((r) => r.json()).then((h: { missing: string[]; errors?: { count: number; last: string | null } }) => {
-      if (h.missing.length) setHooks({ state: 'missing', busy: false });
+      if (h.missing.length) setHooks({ state: 'missing', busy: false, only: onlyStuck(h.missing) });
       if (h.errors) setErrors(h.errors);
     }).catch(() => {});
   }, []);
@@ -88,11 +90,12 @@ export function Settings({ onClose, onChange, update, theme, away }: { away: boo
   };
 
   const reconnect = async () => {
-    setHooks({ state: 'missing', busy: true });
+    const only = hooks.state === 'missing' ? hooks.only : undefined;
+    setHooks({ state: 'missing', busy: true, only });
     try {
       const res = await api('/api/hooks', { method: 'POST', headers: { 'content-type': 'application/json' } });
       const body: { missing?: string[]; error?: string; code?: string } = await res.json();
-      if (res.ok && !body.missing?.length) return setHooks({ state: 'fixed' });
+      if (res.ok && !body.missing?.length) return setHooks({ state: 'fixed', only });
       setHooks({ state: 'missing', busy: false, error: body.code === 'invalid'
         ? '~/.claude/settings.json is not valid JSON, so nothing was changed. Fix the file, then try again.'
         : `That did not work${body.error ? ` (${body.error})` : ''}. Running the installer again puts it right.` });
@@ -117,10 +120,12 @@ export function Settings({ onClose, onChange, update, theme, away }: { away: boo
         <div className={`set-warn${hooks.state === 'fixed' ? ' fixed' : ''}`} role="status">
           <Pixel name={hooks.state === 'fixed' ? 'link' : 'unlink'} scale={2} />
           <div className="set-text">
-            <p className="set-title">{hooks.state === 'fixed' ? 'Answers reach agents again.' : 'Answers cannot reach agents.'}</p>
+            <p className="set-title">{hooks.state === 'fixed' ? (hooks.only ? 'bateson sees what they wait for.' : 'Answers reach agents again.')
+              : hooks.only ? 'bateson cannot see what agents wait for in a terminal.' : 'Answers cannot reach agents.'}</p>
             <p className="set-hint">
               {hooks.state === 'fixed' ? 'bateson is back in Claude Code’s settings. A copy of the old file sits next to it.'
-                : hooks.error ?? 'bateson has dropped out of Claude Code’s settings. Reconnecting puts it back and keeps a copy of the old file.'}
+                : hooks.error ?? (hooks.only ? 'One of its hooks is missing from Claude Code’s settings. Reconnecting adds it and keeps a copy of the old file.'
+                : 'bateson has dropped out of Claude Code’s settings. Reconnecting puts it back and keeps a copy of the old file.')}
             </p>
           </div>
           {hooks.state === 'missing' && (
@@ -177,6 +182,9 @@ export function Settings({ onClose, onChange, update, theme, away }: { away: boo
         <Seg value={c.blocked === 'none' ? 'none' : 'notify'} onChange={(v) => save({ blocked: v })} options={[['notify', 'Notify me'], ['none', 'Nothing']]} />
         {c.blocked !== 'none' && allowed === 'default' && <button type="button" className="btn-pill" onClick={() => askPermission().then(setAllowed)}>Allow notifications</button>}
       </Row>}
+      <Row title="Say when an agent waits in its terminal" hint="A permission prompt or a single question. You answer it there.">
+        <Switch label="Say when an agent waits in its terminal" on={c.terminalWaits} onChange={(v) => save({ terminalWaits: v })} />
+      </Row>
       <div className="set-row set-send">
         <div className="set-text">
           <p className="set-title">What agents send you</p>

@@ -15,6 +15,7 @@
 //   <root>/items/<id>/session.json            the agent session that sent it
 //   <root>/items/<id>/waiter.json             a live hook waiting on it: { pid, sessionId, n }; touched every poll
 //   <root>/items/<id>/later.json              moved to the back of the queue
+//   <root>/items/<id>/v<N>/kept.json          what the reviewer has done on it and not sent yet
 //   <root>/done/<id>/withdrawn.json           its agent cancelled it (`bateson cancel`): { at, by, n }
 //   <root>/done/<id>/                         delivered items, same layout
 //   <root>/pasted/<id>/v<N>/<name>           screenshots pasted into your own answer; outside the item's folder,
@@ -30,7 +31,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import type { Answer, BodyType, Config, Decision, Finding, Hue, Question, Reply, Round, Source } from './types.ts';
+import type { Answer, BodyType, Config, Decision, Finding, Hue, Kept, Question, Reply, Round, Source, Stuck } from './types.ts';
+import type { Ask } from './stuck.ts';
 
 const HUES: Hue[] = ['slate', 'terracotta', 'moss', 'plum', 'ochre'];
 
@@ -72,6 +74,8 @@ export interface Draft { questions: Question[] }
 export interface SessionRecord {
   sessionId: string; cwd?: string; repo: string; state: 'working' | 'idle'; at: string; since: string;
   transcript?: string; turn?: { human?: boolean; reminded?: boolean }; heard?: Config['bring'];
+  /** What it last asked you in its own terminal, until its next sign of life (lib/stuck.ts). */
+  asks?: Ask & { at: string };
 }
 /** An attachment to send: a path, or { path, name } to store it under another name. */
 export type Attachment = string | { path: string; name: string };
@@ -86,6 +90,7 @@ export const DEFAULTS: Config = {
   undoSeconds: 4,             // how long a decision can be undone before the agent hears it: 0 to 10
   stopCheck: true,            // hooks/remind.ts: "did you just decide something on your own?", on turns you did not start
   terminalQuestions: true,    // hooks/ask.ts: two or more questions asked with Claude Code's own form (AskUserQuestion) come to the queue instead
+  terminalWaits: true,        // say when an agent is waiting on you in its own terminal: a permission prompt, a question (hooks/stuck.ts)
   theme: 'system',            // 'system' | 'light' | 'dark'
   motion: 'system',           // 'system' | 'full' | 'reduced'; full plays the animations whatever the system asks
   preview: false,             // the panel beside a question for its `show`; off, questions are centred and in words only
@@ -168,6 +173,28 @@ function claudeProcessOf(dir: string | null, sessionId: string | undefined): num
   return pids.length === 1 ? pids[0] : null;
 }
 
+/** By that list, the sessions with a prompt open in their terminal ('waiting') or between turns ('idle'), and since when. */
+interface Standing { sessionId: string; cwd?: string; status: 'waiting' | 'idle'; since: number; waitingFor?: string }
+function standingSessions(dir: string | null): Standing[] {
+  if (!dir) return [];
+  let files;
+  try { files = fs.readdirSync(dir).filter((f) => /^\d+\.json$/.test(f)); } catch { return []; }
+  return files.flatMap((f): Standing[] => {
+    let s: { sessionId?: string; pid?: number; status?: string; statusUpdatedAt?: number; updatedAt?: number; waitingFor?: string; cwd?: string } | null;
+    try { s = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return []; }
+    if (!s?.sessionId || (s.status !== 'waiting' && s.status !== 'idle') || !pidAlive(s.pid ?? Number.parseInt(f, 10))) return [];
+    const since = [s.statusUpdatedAt, s.updatedAt].find((t) => typeof t === 'number') ?? 0;
+    return [{ sessionId: s.sessionId, cwd: typeof s.cwd === 'string' ? s.cwd : undefined, status: s.status, since, waitingFor: typeof s.waitingFor === 'string' ? s.waitingFor : undefined }];
+  });
+}
+
+/** How long a prompt has stood in a terminal before bateson says so: one you answer at once is never mentioned. */
+const PROMPT_AFTER_MS = 10_000;
+/** The same for a question asked in chat, which takes longer to read. */
+const CHAT_AFTER_MS = 60_000;
+/** How long before its prompt opened a hook may have noted what it is about: older, and it was about something else. */
+const NOTED_BEFORE_MS = 15_000;
+
 /** One Claude Code process's entry in that list: the session it is on now, if the process is alive. */
 function claudeSessionOf(dir: string | null, pid: number): { sessionId: string; status: string } | null {
   if (!dir || !Number.isInteger(pid) || pid <= 1) return null;
@@ -226,7 +253,7 @@ export function openStore(
     // Only the keys bateson knows, so a setting it no longer has drops out of the file on the next change.
     return {
       name: pick('name'), blocked: pick('blocked'), sound: pick('sound'), hotkey: pick('hotkey'), undoSeconds: pick('undoSeconds'),
-      stopCheck: pick('stopCheck'), terminalQuestions: pick('terminalQuestions'), theme: pick('theme'), motion: pick('motion'), preview: pick('preview'), updates: pick('updates'), bring: { ...DEFAULTS.bring, ...(c.bring || {}) },
+      stopCheck: pick('stopCheck'), terminalQuestions: pick('terminalQuestions'), terminalWaits: pick('terminalWaits'), theme: pick('theme'), motion: pick('motion'), preview: pick('preview'), updates: pick('updates'), bring: { ...DEFAULTS.bring, ...(c.bring || {}) },
     };
   }
 
@@ -629,6 +656,30 @@ export function openStore(
       throw stale();
     }
     fs.rmSync(path.join(item.dir, 'later.json'), { force: true });
+    fs.rmSync(vfile(item, n, 'kept.json'), { force: true }); // sent: nothing is half done any more
+  }
+
+  // ---- What you have done on a version and not sent yet. It sits in the version's folder, so a version replaced
+  // in place takes it along: it was written about text that is gone.
+
+  /** Keep it. False, and nothing written, when it is no longer wanted: decided, cancelled, or a newer version is there. */
+  function saveKept(id: string, n: number, at: string, kept: Kept): boolean {
+    const item = getItem(id);
+    if (!item || !isQueued(item) || replacing(item) || readWithdrawn(item)) return false;
+    const v = currentVersion(item);
+    if (v.n !== n || v.createdAt !== at || readDecision(item, n)) return false;
+    // Two saves can cross on their way here (one as the page closes): the older never replaces the newer.
+    if ((readKept(item)?.savedAt ?? 0) > kept.savedAt) return false;
+    writeJson(vfile(item, n, 'kept.json'), { at, ...kept });
+    return true;
+  }
+
+  /** What was kept of the current version, or null. */
+  function readKept(item: StoredItem): Kept | null {
+    const v = currentVersion(item);
+    const k = readJson(vfile(item, v.n, 'kept.json')) as (Kept & { at?: string }) | null;
+    if (!k || k.at !== v.createdAt || typeof k.savedAt !== 'number' || !k.values || typeof k.values !== 'object') return null;
+    return { savedAt: k.savedAt, values: k.values };
   }
 
   /** Remove a decision that is not the version's (see readDecision). */
@@ -976,10 +1027,11 @@ export function openStore(
    * Note where a session stands. `turn` describes the turn that starts or ends here: { human } says whether
    * your prompt started it (a turn that starts without one, a wake-up, inherits human: false from the last
    * stop), and { reminded } whether it has had the decision reminder (hooks/remind.ts). `heard` is the `bring`
-   * setting the session was last told (hooks/catchup.ts), so a change can be told to it once.
+   * setting the session was last told (hooks/catchup.ts), so a change can be told to it once. `asks` is the question
+   * its turn ended on; without one, what it asked before is over.
    */
   function touchSession(sessionId: string | undefined, cwd: string | undefined, state: SessionRecord['state'],
-    { transcript, turn, heard }: { transcript?: string; turn?: SessionRecord['turn']; heard?: Config['bring'] } = {}) {
+    { transcript, turn, heard, asks }: { transcript?: string; turn?: SessionRecord['turn']; heard?: Config['bring']; asks?: Ask | null } = {}) {
     if (!validSession(sessionId)) return;
     ensureRoot(); // a session can start before anything else made the folder, which is yours alone
     fs.mkdirSync(SESSIONS, { recursive: true });
@@ -993,7 +1045,51 @@ export function openStore(
       transcript: transcript || prev.transcript,
       turn: turn ? { ...prev.turn, ...turn } : prev.turn,
       heard: heard || prev.heard,
+      asks: asks ? { ...asks, at } : undefined,
     });
+  }
+
+  /** What a session is about to ask you in its terminal (hooks/stuck.ts). Where it stands is left as it is. */
+  function noteAsk(sessionId: string | undefined, cwd: string | undefined, asks: Ask, transcript?: string) {
+    if (!validSession(sessionId)) return;
+    const prev = sessionRecord(sessionId);
+    touchSession(sessionId, cwd, prev?.state ?? 'working', { transcript, asks });
+  }
+
+  /**
+   * The agents waiting on you in their own terminals, the longest wait first. Claude Code says which sessions have a
+   * prompt open, and takes it back the moment you answer; what the prompt is about is what the hook noted as it
+   * opened. A question asked in chat has no prompt: that is a session between turns whose last turn ended on one,
+   * and it is left out while the same agent has something in the queue, which is where it is waiting then.
+   * `next`: when one not yet listed will have waited long enough, for the server to look again.
+   */
+  function stuck(t = Date.now()): { list: Stuck[]; next: number | null } {
+    const list: Stuck[] = [];
+    let next: number | null = null;
+    if (!readConfig().terminalWaits) return { list, next };
+    let asking: Set<string | undefined> | null = null;
+    for (const s of standingSessions(claudeDir)) {
+      const rec = sessionRecord(s.sessionId);
+      const noted = rec?.asks && Date.parse(rec.asks.at);
+      let ask: Ask | undefined;
+      let since = s.since;
+      if (s.status === 'waiting') {
+        ask = rec?.asks && rec.asks.kind !== 'chat' && noted! >= s.since - NOTED_BEFORE_MS ? rec.asks
+          : { kind: 'permission', what: s.waitingFor === 'permission prompt' ? 'needs your permission' : 'needs an answer from you' };
+        since ||= noted || t;
+      } else if (rec?.asks?.kind === 'chat') {
+        asking ??= new Set(pending().map((r) => readSession(r.item)?.sessionId));
+        if (asking.has(s.sessionId)) continue;
+        ask = rec.asks;
+        since = noted!;
+      }
+      if (!ask) continue;
+      const due = since + (ask.kind === 'chat' ? CHAT_AFTER_MS : PROMPT_AFTER_MS);
+      if (due > t) { next = Math.min(next ?? due, due); continue; }
+      const cwd = rec?.cwd || s.cwd;
+      list.push({ sessionId: s.sessionId, repo: cwd ? path.basename(cwd) : '', title: sessionTitle(rec?.transcript) || undefined, kind: ask.kind, what: ask.what, since: new Date(since).toISOString() });
+    }
+    return { list: list.sort((a, b) => a.since.localeCompare(b.since)), next };
   }
 
   /** A session's record, as touchSession left it. */
@@ -1104,19 +1200,22 @@ export function openStore(
     return { count: recent.length, last: recent.at(-1) ?? null };
   }
 
+  /** The folder of Claude Code's list of running sessions, for the server to watch. */
+  const claudeSessionsDir = () => claudeDir;
+
   /** Where lib/worktree.ts keeps a session's working-tree record. */
   const sessionsDir = () => SESSIONS;
 
   return {
     ROOT: root, readConfig, writeConfig, ensureRoot, ensureDirs,
     getItem, allQueued, allDone, doneKept, lately, recordSig, readCache, writeCache, isQueued, replacing, currentVersion, versionOf, readDecision, isDelivered, readBody,
-    readQuestions, readFindings, attachments, attachmentFile, readAttachment, readReplies, savePasted, pastedPath, send, decide, later,
+    readQuestions, readFindings, attachments, attachmentFile, readAttachment, readReplies, savePasted, pastedPath, send, decide, later, saveKept, readKept,
     readWithdrawn, withdraw, withdrawnSince,
     claimDelivery, fileAway, readSession, writeSession, readWaiter, writeWaiter, clearWaiter, waiter, undelivered,
     watchItem, beat, ownerGone, isConfirmed, confirmDelivery, claimRedelivery, unconfirmed,
     saveEarly, unreportedEarly, markEarlyReported, readDraft, saveDraft,
     pending, hueOf, writing, markStopped,
-    validSession, touchSession, sessionRecord, activeSessions, liveSessions, claudeSession, claudeProcess, sessionsDir,
+    validSession, touchSession, noteAsk, stuck, claudeSessionsDir, sessionRecord, activeSessions, liveSessions, claudeSession, claudeProcess, sessionsDir,
     logHookError, hookErrors, keepDone, forget, forgetOldest,
   };
 }
@@ -1137,12 +1236,12 @@ export function Reviewer() {
 export const {
   ROOT, readConfig, writeConfig, ensureRoot, ensureDirs,
   getItem, allQueued, allDone, doneKept, lately, recordSig, readCache, writeCache, isQueued, replacing, currentVersion, versionOf, readDecision, isDelivered, readBody,
-  readQuestions, readFindings, attachments, attachmentFile, readAttachment, readReplies, savePasted, pastedPath, send, decide, later,
+  readQuestions, readFindings, attachments, attachmentFile, readAttachment, readReplies, savePasted, pastedPath, send, decide, later, saveKept, readKept,
   readWithdrawn, withdraw, withdrawnSince,
   claimDelivery, fileAway, readSession, writeSession, readWaiter, writeWaiter, clearWaiter, waiter, undelivered,
   watchItem, beat, ownerGone, isConfirmed, confirmDelivery, claimRedelivery, unconfirmed,
   saveEarly, unreportedEarly, markEarlyReported, readDraft, saveDraft,
   pending, hueOf, writing, markStopped,
-  validSession, touchSession, sessionRecord, activeSessions, liveSessions, claudeSession, claudeProcess, sessionsDir,
+  validSession, touchSession, noteAsk, stuck, claudeSessionsDir, sessionRecord, activeSessions, liveSessions, claudeSession, claudeProcess, sessionsDir,
   logHookError, hookErrors, keepDone, forget, forgetOldest,
 } = store;

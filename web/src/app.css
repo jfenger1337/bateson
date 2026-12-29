@@ -58,6 +58,7 @@
 .bar-sentence .bar-undo { font-weight: 600; color: var(--ink); }
 /* How many more are waiting: there when you look for it, changing in place. */
 .bar-count { font-variant-numeric: tabular-nums; }
+.bar-stuck { color: var(--ink); animation: bt-rise var(--dur-settle) var(--ease-out); }
 /* A new version ready, or installed and waiting for a restart: a link with the gift the empty page shows it with. */
 .bar-update { animation: bt-rise var(--dur-settle) var(--ease-out); }
 .bar-key { margin-left: calc(-1 * var(--space-2)); padding: 1px var(--space-4); border-radius: var(--radius-sm); background: var(--hover); font-size: var(--text-micro); color: var(--muted); }
@@ -773,6 +774,13 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 
 /* The AMAs behind you (Empty.tsx): newest on top, each row fainter than the one above, so the list fades out. */
 .amas { list-style: none; margin: var(--space-48) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-10); }
+/* Agents waiting in a terminal of their own, above those at work. */
+.stuck { margin-top: var(--space-48); }
+.stuck .agents { margin-top: var(--space-12); }
+.stuck + .agents { margin-top: var(--space-32); }
+.stuck + .amas { margin-top: var(--space-32); }
+.stuck-head { margin: 0; font-size: var(--text-meta); font-weight: 500; color: var(--muted); }
+.agent-since { margin-left: auto; padding-left: var(--space-10); flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .agents + .amas { margin-top: var(--space-32); }
 .amas li { --fade: calc(1 - var(--i, 0) * 0.12); display: flex; align-items: baseline; gap: var(--space-10); font-size: var(--text-body); color: var(--muted); opacity: max(0.12, var(--fade)); animation: ama-rise var(--dur-arrive) var(--ease-out) both; }
 .amas .ring { flex: none; align-self: center; color: var(--faint); }

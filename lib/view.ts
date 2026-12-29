@@ -52,7 +52,9 @@ export function stateView({ skip = [], prefer }: { skip?: string[]; prefer?: str
   const sent = lastSentBy(all);
   const writing = store.writing(recent, live);
   // Only agents that have sent you something today: a session that is just busy has nothing coming your way.
-  const agents = store.activeSessions(live).filter(({ sessionId }) => sent.has(sessionId));
+  // Nor one stuck in its terminal, which is listed as that.
+  const stuck = store.stuck().list;
+  const agents = store.activeSessions(live).filter(({ sessionId }) => sent.has(sessionId) && !stuck.some((s) => s.sessionId === sessionId));
   return {
     reviewer: reviewer(),
     queue: rows.map((r) => ({ id: r.item.id, n: r.v.n, title: r.v.title || r.item.title, kind: kindOf(r.item, r.v).name, repo: r.item.source?.repo, waiting: r.waiting })),
@@ -62,6 +64,7 @@ export function stateView({ skip = [], prefer }: { skip?: string[]; prefer?: str
     cancelled: store.withdrawnSince(Date.now() - 10 * 60 * 1000, recent.filter((it) => !store.isQueued(it)))
       .map(({ item, w }) => ({ id: item.id, title: store.versionOf(item, w.n)?.title || item.title, at: w.at })),
     agents: agents.map(({ sessionId, repo, title, since }) => ({ sessionId, repo, title: sent.get(sessionId)!.title || title || undefined, since })),
+    stuck: stuck.map((s) => ({ ...s, title: sent.get(s.sessionId)?.title || s.title })),
     update: readUpdate(),
     // An item whose session is at work again is that agent's row, so it is not in the history as well.
     amas: amas(all, new Set([...writing.map((w) => w.id), ...agents.map((a) => sent.get(a.sessionId)!.id)])),
@@ -115,5 +118,6 @@ export function summaryView(): Summary {
     count: rows.length,
     config: store.readConfig(),
     waiting: rows.filter((r) => r.waiting).map((r) => ({ id: r.item.id, n: r.v.n, title: r.v.title || r.item.title, repo: r.item.source?.repo })),
+    stuck: store.stuck().list,
   };
 }

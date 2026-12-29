@@ -18,6 +18,8 @@ The queue is plain files in `~/.bateson/` (or `$BATESON_HOME`). This is the cont
     v<N>/
       body.md | body.txt | body.diff | body.json
       files/                  attachments
+      kept.json               what the reviewer has done on this version and not sent: { at, savedAt, values }, the page's
+                              own (web/src/lib/kept.ts). Gone once it is decided, or the version is replaced
       replies.json            on a revision: the agent's answer to each comment on the version before
       decision.json           written by the reviewer
       delivered.json          written when an agent was handed the decision: { at, by, sessionId?, transcript? }
@@ -124,6 +126,7 @@ Settings, written by the app's settings page (⌘, or Ctrl+,) and read by the ap
   "undoSeconds": 4,               // how long a decision can be undone before the agent hears it
   "stopCheck": true,              // remind agents, on turns you did not start, that your calls go to the queue (hooks/remind.ts)
   "terminalQuestions": true,      // two or more questions an agent asks with Claude Code's own form (AskUserQuestion) come to the queue instead (hooks/ask.ts)
+  "terminalWaits": true,          // say when an agent is waiting on you in its own terminal: a permission prompt, a question (hooks/stuck.ts)
   "bring": { "decisions": true, "plans": false, "findings": false, "code": false }, // what agents send you (Settings or /setup-bateson)
   "theme": "system",              // "system" | "light" | "dark"
   "motion": "system",             // "system" | "full" | "reduced"; full plays the animations even when the system asks for reduced motion
@@ -134,6 +137,6 @@ Settings, written by the app's settings page (⌘, or Ctrl+,) and read by the ap
 
 ## sessions/
 
-`sessions/<session id>.json`: `{ sessionId, cwd, repo, state: "working" | "idle", at, since, heard }`. Written by the hooks, so the empty queue can show which agents are at work. `heard` is the `bring` setting the session was last told; when it changes, the session hears what changed on its next prompt (`hooks/catchup.ts`).
+`sessions/<session id>.json`: `{ sessionId, cwd, repo, state: "working" | "idle", at, since, heard }`. Written by the hooks, so the empty queue can show which agents are at work. `heard` is the `bring` setting the session was last told; when it changes, the session hears what changed on its next prompt (`hooks/catchup.ts`). `asks`, `{ kind, what, at }`, is what the session last asked you in its own terminal: a `permission`, a `question` form, a `plan` to approve, or a question its turn ended on (`chat`). It counts only while Claude Code says the session is waiting or, for `chat`, between turns, and goes with the session's next prompt or turn.
 
 `sessions/<session id>.tree`: the repository's HEAD and every changed or untracked file with its status, modified time and size, recorded when a session starts and when a turn ends (`lib/worktree.ts`). The reminder (`hooks/remind.ts`) compares against it, so edits made through the shell count as much as the Edit tool's. Removed after a day.

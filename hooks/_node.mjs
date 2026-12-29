@@ -29,7 +29,7 @@ export function readInput() {
   return globalThis[INPUT];
 }
 
-/** Run hook `name` (catchup, nudge, remind or rewake): its bundle if it is current, else its source. */
+/** Run hook `name` (ask, catchup, nudge, remind, rewake or stuck): its bundle if it is current, else its source. */
 export async function runHook(name) {
   await hookNeedsTypeScript(name);
   // A hook that cannot load (its files rewritten under it by an update, one missing) does nothing, quietly: the

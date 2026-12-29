@@ -88,9 +88,22 @@ export interface Item {
   reach: 'waiting' | 'its-session' | 'ended';
   /** What opens this item's files by their address (lib/key.ts fileToken): the server adds it to the item in front. */
   fileToken?: string;
+  /** What you had done on this version without sending it, as a page last saved it: added like fileToken. */
+  kept?: Kept;
 }
 
+/**
+ * What you have done on a version but not sent: answers picked, findings marked, comments written, each under the
+ * page's own name for it (web/src/lib/kept.ts). `savedAt` is when the page saved it, so the newest copy wins.
+ */
+export interface Kept { savedAt: number; values: Record<string, unknown> }
+
 export interface QueueRow { id: string; n: number; title: string; kind: KindName; repo?: string; waiting: boolean }
+
+/** How an agent waits on you in its own terminal: a permission prompt, its question form, a plan to approve, or a question its turn ended on. */
+export type StuckKind = 'permission' | 'question' | 'plan' | 'chat';
+/** An agent waiting on you in its own terminal. bateson only says so: the answer is given there. `what` reads on from its name. */
+export interface Stuck { sessionId: string; repo: string; title?: string; kind: StuckKind; what: string; since: string }
 
 export interface Config {
   name: string;
@@ -101,6 +114,8 @@ export interface Config {
   stopCheck: boolean;
   /** Two or more questions an agent asks with Claude Code's own form (AskUserQuestion) come to the queue instead (hooks/ask.ts). */
   terminalQuestions: boolean;
+  /** Say when an agent is waiting on you in its own terminal (lib/store.ts stuck). */
+  terminalWaits: boolean;
   theme: 'system' | 'light' | 'dark';
   /** Full or reduced motion, or the system's. Full plays the animations even when the system asks for reduced motion. */
   motion: 'system' | 'full' | 'reduced';
@@ -145,6 +160,8 @@ export interface State {
   /** Items their agent cancelled in the last ten minutes, because you called them off in its terminal. */
   cancelled: { id: string; title: string; at: string }[];
   agents: { sessionId: string; repo: string; title?: string; since: string }[];
+  /** Agents waiting on you in their own terminals, the longest wait first. */
+  stuck: Stuck[];
   /** Interviews (/ama) you have answered, newest first, and when the last round was answered. */
   amas: { id: string; title: string; repo?: string; at: string }[];
   update: UpdateView;
@@ -154,4 +171,5 @@ export interface Summary {
   count: number;
   config: Config;
   waiting: { id: string; n: number; title: string; repo?: string }[];
+  stuck: Stuck[];
 }

@@ -16,7 +16,7 @@ import { Settings as Gear, Keyboard } from 'lucide-react';
 import { MAC, MOD, MOD_KEY, modHeld } from './lib/keys';
 import { setTheme } from '@/lib/theme';
 import { setMotion, swap } from '@/lib/motion';
-import { forgetKept } from '@/lib/kept';
+import { forgetKept, takeKept } from '@/lib/kept';
 import * as notify from '@/lib/notify';
 import { Logo } from './Logo';
 import { Pixel } from './Pixel';
@@ -114,6 +114,10 @@ export function App() {
       setFailed(false);
       if (text === lastText.current) { shownRef.current = lastShown.current; return; }
       const s: State = JSON.parse(text);
+      const view = s.current ? `${s.current.id}:${s.current.version.n}:${s.current.version.createdAt}` : '';
+      // What was left unsent on an item coming to the front, here or in another window. Not on the one already in
+      // front, where this page goes on from its own; and not part of the item, which reads the same without it.
+      if (s.current) { if (lastView.current !== view) takeKept(s.current); delete s.current.kept; }
       // The item in front of you went because its agent cancelled it (you told it to stop, in its terminal):
       // say so, rather than have it vanish.
       const gone = lastShown.current && lastShown.current !== s.current?.id ? s.cancelled?.find((c) => c.id === lastShown.current) : undefined;
@@ -123,11 +127,10 @@ export function App() {
       lastText.current = text;
       shownRef.current = lastShown.current = s.current?.id;
       // Where there is no Mac app to say a session is waiting on you, the page says it (lib/notify.ts).
-      if (!MAC) notify.update(s.queue, s.config);
+      if (!MAC) notify.update(s.queue, s.stuck ?? [], s.config);
       const put = () => setState((prev) => (prev?.current && s.current && JSON.stringify(prev.current) === JSON.stringify(s.current) ? { ...s, current: prev.current } : s));
       // Another thing in front (the next item, a new version of this one, the empty page): the old leaves as it
       // arrives. Behind settings nothing on screen changes, and the first answer has nothing to leave.
-      const view = s.current ? `${s.current.id}:${s.current.version.n}:${s.current.version.createdAt}` : '';
       if (lastView.current !== undefined && lastView.current !== view && !settingsRef.current) swap('item', () => flushSync(put)); else put();
       lastView.current = view;
       if (s.config) { undoMs.current = s.config.undoSeconds * 1000; setTheme(s.config.theme); setMotion(s.config.motion); }
@@ -380,6 +383,8 @@ export function App() {
   const named = settings ? { id: 'settings', title: 'Settings' } : item;
   // How much is waiting besides what is on screen: a quiet count, so one thing at a time never hides how many.
   const others = state ? state.queue.filter((r) => r.id !== item?.id).length : 0;
+  // And who is waiting on you outside bateson, in a terminal of their own.
+  const stuck = state?.stuck ?? [];
   const where: Where = settings || !item ? 'none' : item.kind === 'interview' ? 'interview' : item.kind === 'findings' ? 'findings' : 'review';
 
   // Toasts sit just above the decision bar, which grows to two rows in a narrow window and is gone when the
@@ -454,6 +459,12 @@ export function App() {
               <RestartButton className="btn-link inline" state={state.update.state} label="Restart to finish" />
             </span>
           )}
+          {/* Not on the empty page, which lists them. */}
+          {!failed && !locked && item && !settings && stuck.length > 0 && (
+            <span key={`stuck-${stuck.length}`} className="bar-sentence bar-stuck" title={stuck.map((s) => `${s.title || s.repo || 'A session'} ${s.what}`).join('\n')}>
+              {stuck.length} waiting in a terminal
+            </span>
+          )}
           {!failed && !locked && (settings ? (state?.queue.length ?? 0) > 0 : others > 0) && (
             // Keyed by the count, so a new arrival is seen to land.
             <span key={settings ? state!.queue.length : others} className="bar-sentence bar-count">
@@ -474,7 +485,7 @@ export function App() {
               ? <Findings key={viewKey} item={item} onDecide={decide} onLater={later} />
               : <Review key={viewKey} item={item} onDecide={decide} onLater={later} />
         ) : (
-          <Empty agents={state.agents ?? []} writing={state.writing ?? []} amas={state.amas ?? []} update={state.update} onUpdate={() => setSettings(true)} />
+          <Empty agents={state.agents ?? []} stuck={state.stuck ?? []} writing={state.writing ?? []} amas={state.amas ?? []} update={state.update} onUpdate={() => setSettings(true)} />
         )}
       </main>
 

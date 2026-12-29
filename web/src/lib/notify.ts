@@ -4,7 +4,7 @@
 // The same rules as the Mac app's (mac/Sources/App.swift apply): once per round of an item, never for what was
 // waiting when the page loaded, nothing while you are looking at the page, and a notification goes when its
 // session stops waiting. The browser asks once whether bateson may notify, from Settings (Notifications).
-import type { Config, QueueRow } from '@lib/types';
+import type { Config, QueueRow, Stuck } from '@lib/types';
 
 /** What a round is known by: an item's next round (the same id) is news, a wait renewed within a round is not. */
 export const roundKey = (r: Pick<QueueRow, 'id' | 'n'>) => `${r.id}#${r.n}`;
@@ -13,7 +13,7 @@ export const roundKey = (r: Pick<QueueRow, 'id' | 'n'>) => `${r.id}#${r.n}`;
  * Which waiting rounds to notify for, given those already notified for (null: this is the first look, which
  * notifies for nothing). `notified` is brought up to date. Pure, for the tests.
  */
-export function news(queue: QueueRow[], notified: Set<string> | null): { fresh: QueueRow[]; notified: Set<string>; waiting: Set<string> } {
+export function news<R extends Pick<QueueRow, 'id' | 'n' | 'waiting'>>(queue: R[], notified: Set<string> | null): { fresh: R[]; notified: Set<string>; waiting: Set<string> } {
   const waiting = queue.filter((r) => r.waiting);
   const keys = new Set(waiting.map(roundKey));
   if (!notified) return { fresh: [], notified: keys, waiting: keys };
@@ -41,10 +41,16 @@ export async function askPermission(): Promise<NotificationPermission | 'unsuppo
 let notified: Set<string> | null = null;
 const showing = new Map<string, Notification>();
 
-/** Called with each new look at the queue. */
-export function update(queue: QueueRow[], config: Config) {
+/** An agent waiting in its own terminal, as a row to notify for: its next prompt there is news again. */
+export const stuckRow = (s: Stuck) => ({ id: `terminal:${s.sessionId}`, n: Date.parse(s.since), waiting: true, title: 'An agent is waiting in its terminal', body: `${s.title || s.repo || 'A session'} ${s.what}` });
+
+/** Called with each new look at the queue, and at who is waiting in a terminal. The count is the queue's alone. */
+export function update(queue: QueueRow[], stuck: Stuck[], config: Config) {
   badge(queue.length);
-  const seen = news(queue, notified);
+  const seen = news([
+    ...queue.map((r) => ({ id: r.id, n: r.n, waiting: r.waiting, title: 'A session is waiting on you', body: [r.title, r.repo].filter(Boolean).join(' · ') })),
+    ...stuck.map(stuckRow),
+  ], notified);
   notified = seen.notified;
   const { fresh, waiting } = seen;
   // A session that stopped waiting (answered, or cancelled by its agent) takes its notification with it.
@@ -55,8 +61,8 @@ export function update(queue: QueueRow[], config: Config) {
   for (const r of fresh) {
     const k = roundKey(r);
     try {
-      const n = new Notification('A session is waiting on you', {
-        body: [r.title, r.repo].filter(Boolean).join(' · '),
+      const n = new Notification(r.title, {
+        body: r.body,
         tag: k,
         icon: '/icons/bateson-paper-192.png',
         silent: !config.sound,
