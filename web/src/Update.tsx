@@ -78,7 +78,7 @@ export function UpdatePanel({ update }: { update: UpdateView }) {
   switch (u.state) {
     case 'available':
       title = n === 1 ? 'A new version is ready, with one change' : `A new version is ready, with ${n} changes`;
-      hint = 'bateson restarts by itself afterwards. Agents waiting on you keep waiting.';
+      hint = `${u.own ? `Your ${u.own === 1 ? 'commit is' : `${u.own} commits are`} kept, on top of the new version. ` : ''}bateson restarts by itself afterwards. Agents waiting on you keep waiting.`;
       action = <button type="button" className="btn-primary sm" disabled={!!asking} onClick={install}>{asking === 'install' ? 'Starting…' : 'Update'}</button>;
       break;
     case 'updating':

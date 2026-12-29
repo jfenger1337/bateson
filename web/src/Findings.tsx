@@ -3,7 +3,6 @@ import { filesBase as filesOf } from './lib/api';
 import { flushSync } from 'react-dom';
 import { easeHeight, swap } from './lib/motion';
 import { keptKey, useKept } from './lib/kept';
-import { usePageHeight } from './lib/fit';
 import { useSwipe, type Way } from './lib/swipe';
 import { keyOf } from './lib/keys';
 import type { Decision, Finding, Item, Mark } from '@lib/types';
@@ -76,8 +75,6 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
   const next = () => { if (reviewing) send(); else go(at + 1); };
 
   useEffect(() => () => clearTimeout(timer.current), []);
-  // The finding's height, for the drop above it (app.css).
-  const pageRef = usePageHeight<HTMLElement>();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -113,10 +110,11 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
   };
 
   return (
-    <article ref={pageRef} className={`page interview findings arrive hue-${item.hue}`}>
+    <article className={`page interview findings arrive hue-${item.hue}`}>
       {/* The dots sit just above the finding, where you are reading: how far through the list you are, at a glance.
-          The set's name beside them and its note under them, as an interview's name sits beside its dots: both are
-          about the whole set, so they stay put from one finding to the next and never read as part of one. */}
+          The set's name and its note beside them, on one line, as an interview's name sits beside its dots: both are
+          about the whole set, so they stay put from one finding to the next, never read as part of one, and leave
+          the title on the line every other title starts on. */}
       <div className="iv-head">
         <nav className="iv-steps iv-round" aria-label="Findings">
           {list.map((x, i) => (
@@ -133,8 +131,8 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
           {list.length > 1 && !reviewing && <span className="iv-count">{at + 1} of {list.length}</span>}
         </nav>
         <span className="iv-name" title={item.title}>{item.title}</span>
+        {item.version.note && <span className="fd-note" title={item.version.note}>{item.version.note}</span>}
       </div>
-      {item.version.note && <p className="fd-note">{item.version.note}</p>}
 
       {reviewing ? (
         <section key="summary" className={`iv-q iv-${dir}`}>
@@ -161,12 +159,12 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
         </section>
       ) : f && d && (
         <section key={f.id} className={`iv-q iv-${dir}`}>
+          <h1 className="iv-title">{f.title}</h1>
           <p className="kicker fd-kicker">
             <span className={`fd-sev fd-${f.severity}`}>{SEVERITY[f.severity]}</span>
             <span>{f.id}</span>
             {f.file && <span className="rec">{f.file}{f.line ? `:${f.line}` : ''}</span>}
           </p>
-          <h1 className="iv-title">{f.title}</h1>
           {f.excerpt && (
             <div className="fd-code" aria-label={`${f.file} around line ${f.line}`}>
               {f.excerpt.lines.map((l, i) => {

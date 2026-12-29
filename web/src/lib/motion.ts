@@ -18,10 +18,10 @@ export const reduced = () => document.documentElement.dataset.motion === 'reduce
 
 /** A motion token from base.css (--ease-out, --dur-settle), for what the code moves itself: it moves as the CSS does. */
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-/** A duration token in milliseconds. The build writes 200ms as .2s, so the unit is read too. */
+/** A duration token in milliseconds. base.css writes them in ms, and the build's minifier rewrites them in s (.2s). */
 export const dur = (name: string, fallback: number) => {
-  const t = token(name);
-  return parseFloat(t) * (/\ds$/.test(t) ? 1000 : 1) || fallback;
+  const v = token(name);
+  return parseFloat(v) * (/ms$/i.test(v) ? 1 : 1000) || fallback;
 };
 export const ease = (name: string, fallback: string) => token(name) || fallback;
 

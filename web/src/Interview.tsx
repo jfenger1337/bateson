@@ -9,7 +9,6 @@ import { isTyping, onTabbedButton, Reach } from './App';
 import { ArrowRight, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { keptKey, useKept, useKeptRef } from './lib/kept';
-import { usePageHeight } from './lib/fit';
 import { useSwipe, type Way } from './lib/swipe';
 import { keyOf } from './lib/keys';
 import { PICK_LABEL, useTypeToComment } from './lib/typeToComment';
@@ -44,7 +43,8 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   );
   // Your comments on the round before, each with the agent's reply in this one. They are read once, before the
   // questions, so they are a page of their own ahead of the first: `at` is -1 there.
-  const replied = item.previous?.bodyType === 'questions' ? item.previous : null;
+  // The comments this round answers: on the round before it, or on the interview's summary when that was sent back.
+  const replied = item.previous?.comments.length ? item.previous : null;
   const first = replied ? -1 : 0;
   const [kept, setAt] = useKept<number>(`${kk}:at`, () => first);
   // The questions you moved on from: a recommendation you went past counts as given, one you never reached does not.
@@ -388,9 +388,6 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   };
   useEffect(() => () => clearTimeout(cooling.current), []);
 
-  // The question's height, for the drop above it (app.css).
-  const pageRef = usePageHeight<HTMLElement>();
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (zoom) { e.preventDefault(); setZoom(null); return; }
@@ -451,7 +448,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   // A question with something to look at has the panel beside it; one with nothing keeps the normal layout.
 
   return (
-    <article ref={pageRef} className={`page interview asks arrive hue-${item.hue}${preview ? ' with-preview' : ''}`}>
+    <article className={`page interview asks arrive hue-${item.hue}${preview ? ' with-preview' : ''}`}>
       <div className="iv-main">
         {/* The dots sit just above the question, where you are reading: how far through the round you are, at a glance.
             The interview's name rides on the same line, quiet, so what it is about is where you look too. */}
@@ -504,7 +501,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
           <span className="iv-name" title={item.title}>{item.title}</span>
         </div>
       {replied && at < 0 && (
-        <Replies key="replies" asked={replied.comments} round={replied.n} dir={dir} before={past.find((r) => r.n === replied.n)?.questions ?? []} now={qs} />
+        <Replies key="replies" asked={replied.comments} n={item.version.n} dir={dir} />
       )}
       {q && d && (
       <section key={q.id} className={`iv-q iv-${dir}`}>
@@ -654,13 +651,6 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
         </div>
       </section>
       )}
-      {/* The round's questions again, out of sight, for the height of the tallest (lib/fit.ts): every title of the
-          round then starts on the same line. Only where the drop applies: a question on its own, in a round of more. */}
-      {!preview && qs.length > 1 && (
-        <div className="iv-measure" aria-hidden inert>
-          {qs.map((x) => <Unanswered key={x.id} q={x} />)}
-        </div>
-      )}
       </div>
 
       {preview && q && (
@@ -729,81 +719,22 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
 }
 
 // Your answer as the dots show it: the letter and label you picked, or what you wrote.
-/** A question as it first shows, before it is answered, drawn only to be measured (.iv-measure): the same parts and
- *  classes as the question on screen, without what reacts to you. */
-function Unanswered({ q }: { q: Question }) {
-  return (
-    <section className="iv-q">
-      <div className="iv-text">
-        <h1 className="iv-title">{q.title}</h1>
-        {q.body && <Markdown className="prose q-body" text={q.body} />}
-        {q.show?.some(isSound) && <span className="btn-pill iv-sound"><Play size={14} /> Play</span>}
-      </div>
-      <div className="options">
-        {q.options.map((o, oi) => (
-          <div key={oi} className="opt">
-            <span className="opt-ring"><Ring kind="open" size={20} letter={LETTERS[oi]?.toUpperCase()} /></span>
-            <span className="opt-text">
-              {q.recommended === oi && <span className="opt-rec">Recommended</span>}
-              <span className="opt-label">
-                <span className="opt-name">
-                  <span>{o.label}</span>
-                </span>
-              </span>
-              {o.description && <span className="opt-desc">{o.description}</span>}
-              {q.recommended === oi && q.recommendation && (
-                <span className="opt-why">
-                  <ArrowRight className="opt-why-arrow" size={16} />
-                  <Markdown className="prose" text={q.recommendation} />
-                </span>
-              )}
-            </span>
-          </div>
-        ))}
-        <div className="opt own">
-          <span className="own-open">
-            <span className="opt-ring"><Ring kind="open" size={20} letter="W" /></span>
-            <span className="opt-label muted">Write your own</span>
-          </span>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** Your comments on the round before, each beside the agent's reply, on a page ahead of the first question. A question
- *  asked again because of one (`again`) shows as it was and as it is now. */
-function Replies({ asked, round, dir, before, now }: { asked: Asked[]; round: number; dir: 'fwd' | 'back'; before: Question[]; now: Question[] }) {
+/** The agent's replies to your comments on the round before, on a page ahead of the first question. One reply stands
+ *  alone: you know what you wrote. With several, the first line of each comment says which one a reply is to. */
+function Replies({ asked, n, dir }: { asked: Asked[]; n: number; dir: 'fwd' | 'back' }) {
+  const one = asked.length === 1;
   return (
     <section className={`iv-q iv-replies iv-${dir}`}>
       <h1 className="iv-title">
-        {asked.length === 1 ? 'Your comment' : `Your ${asked.length} comments`} on round {round}{asked.every((c) => c.reply) && ', answered'}
+        {one && asked[0].reply?.addressed ? `Your comment changed round ${n}`
+          : `${one ? 'Your comment' : `Your ${asked.length} comments`}${asked.every((c) => c.reply) ? ', answered' : ''}`}
       </h1>
-      <ul className="iv-replies-list">
-        {asked.map((c, k) => {
-          const id = c.anchor.question;
-          // Two comments on one question: how it changed shows once, with the last of them.
-          const again = id && !asked.slice(k + 1).some((x) => x.anchor.question === id) ? now.filter((x) => x.again === id) : [];
-          const was = before.find((x) => x.id === id)?.title;
-          return (
-            <li key={c.id ?? k} className="iv-reply">
-              <div className="iv-reply-mine">
-                {c.anchor.quote && <p className="iv-reply-on"><q>{clip(c.anchor.quote)}</q></p>}
-                <p>{c.text}</p>
-              </div>
-              <div className="iv-reply-said">
-                <p>{c.reply?.text ?? 'No reply'}</p>
-                {again.length > 0 && (
-                  <div className="iv-reply-again">
-                    {was && !again.some((x) => x.title === was) && <p><s>{was}</s></p>}
-                    {again.map((x) => <p key={x.id}>{x.title}</p>)}
-                  </div>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {asked.map((c, k) => (
+        <div key={c.id ?? k} className="iv-reply">
+          {!one && <p className="iv-reply-mine" title={c.text}>{c.text}</p>}
+          <p className="iv-reply-said">{c.reply?.text ?? 'No reply'}</p>
+        </div>
+      ))}
     </section>
   );
 }

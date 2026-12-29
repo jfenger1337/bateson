@@ -11,8 +11,7 @@ export type Show =
   | { image: string } | { video: string } | { audio: string } | { file: string; start: number; lines: string[] } | { url: string }
   | { text: string } | { markdown: string } | { html: string };
 export interface Option { label: string; description?: string; show?: Show[] }
-/** `again`: the id, in the round before, of the question this one asks again. */
-export interface Question { id: string; title: string; body?: string; options: Option[]; recommended?: number; recommendation?: string; opens?: boolean; again?: string; show?: Show[] }
+export interface Question { id: string; title: string; body?: string; options: Option[]; recommended?: number; recommendation?: string; opens?: boolean; show?: Show[] }
 export interface Round { questions: Question[] }
 
 /** `images`: screenshots pasted into your own answer, by name (lib/store.ts savePasted). */
@@ -114,8 +113,8 @@ export interface Config {
 
 /**
  * Where updating bateson stands (lib/update.ts, ~/.bateson/update.json). 'available': a new version that can be
- * installed from the app; 'blocked': one that cannot, because the checkout has changes or commits of its own
- * (`reason`); 'updating' (`step`); 'failed': it went back to the version before (`reason`); 'restart': updated,
+ * installed from the app; 'blocked': one that cannot, because the checkout has changed files, or commits of its own
+ * that do not fit on the new version (`reason`); 'updating' (`step`); 'failed': it went back to the version before (`reason`); 'restart': updated,
  * but the server was started by hand and has to be started again.
  */
 export interface UpdateView {
@@ -124,6 +123,8 @@ export interface UpdateView {
   /** The new commits, newest first, at most 30, and how many more there are. */
   changes: { hash: string; subject: string }[];
   more: number;
+  /** With 'available': how many commits of its own the checkout has, which the update moves onto the new version. */
+  own?: number;
   reason?: string;
   step?: string;
   /** The last check could not reach GitHub. */

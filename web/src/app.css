@@ -8,9 +8,12 @@
 /* ---- The bar: where you are, in a sentence, and where the work came from. */
 .bar {
   position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: var(--space-16);
-  height: var(--bar-h); padding: 0 var(--space-24); background: color-mix(in srgb, var(--work) 90%, transparent);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  height: var(--bar-h); padding: 0 var(--space-24); background: var(--work);
+  border-bottom: 1px solid transparent; transition: border-color var(--dur-fast) var(--ease-out);
 }
+/* A line under it only while the page is scrolled (App.tsx): what passes under has an edge to go behind, and at the
+   top of a page there is nothing to mark off. */
+:root[data-scrolled] .bar { border-bottom-color: var(--border-soft); }
 /* Installed as an app from Edge or Chrome (Windows above all), the window draws no title bar of its own: the bar
    takes its place, as tall as the title bar would be, with the window's buttons over its right end. Its empty parts
    drag the window; what you click in it does not. The browser offers a toggle back to its own title bar. */
@@ -79,7 +82,7 @@
 .kicker span + span::before { content: '·'; margin-right: var(--space-8); color: var(--faint-3); }
 .work-title {
   margin: var(--space-10) 0 var(--space-14); font-family: var(--serif); font-size: var(--work-title); font-weight: 400;
-  line-height: 1.12; letter-spacing: -0.012em; color: var(--ink);
+  line-height: 1.2; letter-spacing: -0.012em; color: var(--ink);
 }
 .commentable { cursor: pointer; border-radius: var(--radius-sm); }
 .commentable:hover { text-decoration: underline dotted var(--faint-3); text-underline-offset: 7px; text-decoration-thickness: 1.5px; }
@@ -265,42 +268,28 @@ button.opt:active, .own-open:active { scale: 0.985; }
 @supports (view-transition-name: none) { .iv-q { animation: none; } }
 @keyframes qr-in-fwd { from { opacity: 0; transform: translateX(calc(8px * var(--move))); } }
 @keyframes qr-in-back { from { opacity: 0; transform: translateX(calc(-8px * var(--move))); } }
-.iv-title { font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.25; letter-spacing: -0.012em; color: var(--ink); }
+.iv-title { font-family: var(--serif); font-size: var(--work-title); font-weight: 400; line-height: 1.2; letter-spacing: -0.012em; color: var(--ink); }
 .interview .q-body { margin: var(--space-12) 0 0; }
 /* Your comments on the question's words sit under them, in the reading measure, before the choices. They are the
    review's note cards (Review.tsx), here in the flow of the page rather than laid over it. */
 .iv-notes { display: flex; flex-direction: column; gap: var(--space-8); max-width: 68ch; margin-top: var(--space-16); }
 .iv-notes .note-card { position: relative; }
-/* Your comments on the round before, on a page ahead of the first question: yours on the left, the reply beside it. */
-.iv-replies-list { margin: var(--space-32) 0 0; padding: 0; list-style: none; }
-.iv-reply { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-32); padding: var(--space-20) 0; border-top: 1px solid var(--border); font-size: var(--iv-text); line-height: var(--iv-leading); overflow-wrap: anywhere; }
-.iv-reply p { white-space: pre-wrap; }
-.iv-reply-mine { color: var(--muted); }
-.iv-reply-on { margin-bottom: var(--space-4); font-size: var(--text-meta); font-style: italic; }
-.iv-reply-said { color: var(--ink); }
-.iv-reply-again { margin-top: var(--space-10); font-family: var(--serif); font-size: var(--work-md); line-height: 1.35; }
-.iv-reply-again s { color: var(--muted); }
+/* The replies to your comments on the round before, on a page ahead of the first question. */
+.iv-reply { max-width: 68ch; margin-top: var(--space-28); font-size: var(--iv-text); line-height: var(--iv-leading); overflow-wrap: anywhere; }
+.iv-title + .iv-reply { margin-top: var(--space-20); }
+.iv-reply-mine { margin-bottom: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-body); color: var(--muted); }
+.iv-reply-said { white-space: pre-wrap; color: var(--ink); }
 /* A long question keeps every word, so the page does the work: paragraphs and bullets get room so the detail
    does not run together.
    The words keep a reading measure while the choices use the full column. */
 .interview .iv-text .prose, .interview .opt-desc { max-width: 68ch; }
-/* The round's questions again, drawn out of sight to be measured (Interview.tsx Unanswered): laid out at the
-   question's width, taking no room on the page and never seen, read or found. */
-.asks .iv-main { position: relative; }
-.iv-measure { position: absolute; top: 0; left: 0; right: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
-.iv-measure * { animation: none !important; transition: none !important; }
-/* It also starts a fifth of the way down the window, not just under the bar, so a question that fits does not
-   leave the lower half empty. A fixed drop and not a centred one: every title starts on the same line, so after
-   Next your eye is already where the question is. Findings start on the same line. A phone keeps the small top.
-   The drop gives way to a page that would fit without it: it is never more than the room the question or finding
-   leaves between the bar and the decision bar (--page-h is its height, measured by usePageHeight in lib/fit.ts),
-   so the choices are in view without a scroll. Only a page taller than the window starts under the bar and scrolls.
-   In an interview round --page-h is the tallest of its questions, so the drop gives way the same for all of them
-   and the title stays on its line from one question to the next. */
+/* Every kind of item starts on the same line under the bar: a question or a finding where a plan or a diff does,
+   so going from one to the next your eye is already where the words are. Every title is on one line too: under the
+   row of dots and the name where there is one, and that row's height down where there is none. */
 @media (min-width: 761px) {
-  .work:has(> .page.interview.asks:not(.with-preview), > .page.findings) {
-    padding-top: clamp(var(--space-40), calc(100dvh - var(--bar-h) - var(--decide-h, 60px) - var(--space-24) - var(--page-h, 0px)), min(20vh, 280px));
-  }
+  /* off-scale: a head row's height (22px) and the gap under it, so a title with no row above it starts where one
+     under a row does. A phone keeps the small top. */
+  .work-title, .set-head { margin-top: calc(var(--space-10) + 22px + var(--space-16)); }
 }
 /* The reason under the recommendation is set in --iv-text, so its measure is counted in that size too: counted
    in the 14px around it, it wrapped well short of the description above it. */
@@ -369,7 +358,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-preview-stage img { cursor: zoom-in; }
 .zoomed {
   position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: var(--space-24);
-  background: color-mix(in srgb, var(--work) calc(92% * (1 - var(--shut, 0))), transparent); -webkit-backdrop-filter: blur(calc(12px * (1 - var(--shut, 0)))); backdrop-filter: blur(calc(12px * (1 - var(--shut, 0))));
+  background: color-mix(in srgb, var(--work) calc(100% * (1 - var(--shut, 0))), transparent);
   cursor: zoom-out; animation: zoomed-in var(--dur-base) var(--ease-out);
 }
 @supports (view-transition-name: none) { .zoomed { animation: none; } }
@@ -423,7 +412,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-step-tip {
   position: absolute; top: calc(100% + 6px); left: -8px; z-index: 30; display: none; flex-direction: column; gap: var(--space-2);
   opacity: 0; translate: 0 calc(-3px * var(--move)); transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out), display var(--dur-fast) allow-discrete;
-  width: max-content; max-width: 320px; padding: var(--space-8) var(--space-12); border: 1px solid var(--border); border-radius: var(--radius);
+  width: max-content; max-width: 320px; padding: var(--space-8) var(--space-12); border: 1px solid var(--border-float); border-radius: var(--radius);
   background: var(--surface); text-align: left; white-space: normal; pointer-events: none;
 }
 /* It fades in a hair below where it started and fades out again (display is held until it has), where the browser
@@ -446,10 +435,11 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-step-a.none { font-weight: 400; color: var(--late); }
 .iv-step-n { font-size: var(--text-label); color: var(--muted); }
 /* The dots sit above the question or finding, the first ring level with the title's first letter. */
-.findings > .iv-head, .iv-main > .iv-head { margin: 0 0 var(--space-16) -6px; }
-/* A set of findings' note: under its name, a line apart from the first finding's header, so it reads as the set's. */
-.findings > .iv-head:has(+ .fd-note) { margin-bottom: var(--space-4); }
-.fd-note { max-width: 68ch; margin: 0 0 var(--space-24); font-size: var(--text-meta); line-height: 1.45; color: var(--muted); }
+.findings > .iv-head, .iv-main > .iv-head { margin: var(--space-10) 0 var(--space-16) -6px; }
+/* The set's note rides on the head's line after its name, cut to one line (the whole of it on hover). */
+.iv-head > .iv-name:has(+ .fd-note) { flex: 0 1 auto; max-width: 40%; }
+.fd-note { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-meta); color: var(--muted); }
+.fd-note::before { content: '·'; margin-right: var(--space-12); color: var(--faint-3); }
 /* The interview's name on the dots' line: small and muted, there when you look for it. With no dots it lines up
    with the question. While it shows, the bar leaves the name out (App.tsx). */
 .iv-head { flex: none; display: flex; align-items: center; gap: var(--space-12); min-width: 0; min-height: 22px; }
@@ -494,7 +484,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .decide {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
   padding: var(--space-12) var(--space-24);
-  background: color-mix(in srgb, var(--work) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  background: var(--work);
   border-top: 1px solid var(--border-soft);
 }
 .decide { display: grid; grid-template-columns: var(--cols); }
@@ -511,7 +501,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 
 /* ---- Review: the work, and your notes under what they are about */
 /* A diff gets a wider column, since code wraps badly at prose width. */
-.page.review:has(.body-diff) { --main-w: 880px; }
+/* Which kind of work it is comes from Review.tsx as a class, not from :has(): with that, every key typed in a note had
+   the browser work out the style of the whole page again, a tenth of a second on a diff of 3,000 lines. */
+.page.review.on-code { --main-w: 880px; }
 /* flow-root: room made under the last block for a note stays inside the body. */
 .body { display: flow-root; margin-top: var(--space-32); }
 /* Selection: the native one is hidden and redrawn on the text only (App.tsx). Fields keep the native one. */
@@ -533,7 +525,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 /* On prose, a card under its passage is as wide as the words (68ch of the 16px prose, counted here in the 14px
    the notes are set in), so it reads as part of the text and not a band across the page. On code it keeps the
    full width, as the code does. */
-.page.review:has(.body-markdown, .body-text) .notes > [data-slot] { right: auto; width: min(100%, calc(68ch * 16 / 14)); }
+.page.review.on-prose .notes > [data-slot] { right: auto; width: min(100%, calc(68ch * 16 / 14)); }
 .note-card.mine { cursor: text; }
 /* Beside the bullet or paragraph you point at: comment on the whole of it. */
 .point-mark {
@@ -544,7 +536,6 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .point-mark:hover { border-color: var(--border-strong); color: var(--ink); }
 @keyframes bt-fade { from { opacity: 0; } }
 .note-card { padding: var(--space-12) var(--space-14); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); transition: border-color var(--dur-fast) var(--ease-out); }
-.note-card.active, .note-card.composing { border-color: var(--border-strong); }
 .note-where { font-size: var(--text-label); color: var(--muted); line-height: 1.45; }
 .note-where q { font-size: var(--text-meta); font-style: italic; color: var(--text-2); }
 .note-text { margin-top: var(--space-6); font-size: var(--text-body); line-height: 1.5; color: var(--ink); white-space: pre-wrap; }
@@ -566,10 +557,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .file-link { font-size: var(--text-meta); }
 
 /* ---- Findings: one at a time, the code around the line, then keep, comment or dismiss. */
-.fd-kicker { margin-bottom: var(--space-10); }
+.fd-kicker { margin-top: var(--space-8); }
 .fd-sev { font-weight: 500; color: var(--text-2); }
 .fd-sev.fd-high { color: #8A4A32; }
-.findings .iv-title { font-size: var(--text-heading); line-height: 1.25; }
 .fd-code { margin-top: var(--space-20); padding: var(--space-8) 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow-x: auto; overscroll-behavior-x: none; }
 .fd-line { display: grid; grid-template-columns: 48px 1fr; font-family: var(--mono); font-size: var(--text-meta); line-height: 20px; }
 .fd-line::before { content: attr(data-n); padding-right: var(--space-12); text-align: right; font-size: var(--text-micro); color: var(--faint-3); user-select: none; -webkit-user-select: none; }
@@ -651,6 +641,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
    a diff of 16,000 lines took 8s to appear with every one laid out at once, 2s like this. A line not yet seen
    counts as one line high; once seen, it keeps the height it had (auto). */
 .dl { content-visibility: auto; contain-intrinsic-size: auto 20px; }
+/* And a whole hunk off screen is passed over at once, its lines not even asked. Until it is seen it counts as its
+   lines, one line high each (--lines, Diff.tsx), so the page is about as long as it will be. */
+.diff-hunk { content-visibility: auto; contain-intrinsic-size: auto calc(var(--lines) * 20px); }
 .dl::before, .dl::after { color: var(--faint-3); text-align: right; padding-right: var(--space-10); user-select: none; -webkit-user-select: none; font-size: var(--text-micro); }
 .dl::before { content: attr(data-o); grid-area: o; }
 .dl::after { content: attr(data-n); grid-area: n; }
@@ -691,7 +684,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
    fast, as anything you opened does. */
 .cm {
   z-index: 50; min-width: 208px; max-width: 300px; padding: var(--space-4);
-  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border-float); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink);
   font-size: var(--text-meta);
   transform-origin: var(--radix-context-menu-content-transform-origin);
   animation: cm-in var(--dur-fast) var(--ease-out);
@@ -740,7 +733,6 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   .prose .topic-lines { margin-top: var(--space-8); }
   .prose > .topic-check { margin-inline: calc(-1 * var(--space-10)); padding-inline: var(--space-10); }
   .iv-title { font-size: var(--text-heading); }
-  .iv-reply { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
   .q-body { margin-left: 32px; }
   .options { margin-left: 0; }
   .opt-key { display: none; }
@@ -757,8 +749,11 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 }
 
 /* ---- The empty queue: the day so far, and who is at work. */
-/* Anchored from the top, not centred: agents coming and going below never move what is above. */
-.calm { max-width: 720px; margin: 0 auto 0 max(0px, (100% - 800px) / 2); padding-top: clamp(48px, 16vh, 180px); display: flex; flex-direction: column; }
+/* Anchored from the top, not centred: agents coming and going below never move what is above. The mark starts a
+   quarter of the way down the window (the bar and the work's padding above it counted in), so a short day does not
+   sit stranded under the bar; never above the line every title starts on (.work-title), and no lower than 320px. */
+.calm { max-width: 720px; margin: 0 auto 0 max(0px, (100% - 800px) / 2); padding-top: clamp(calc(var(--space-10) + 22px + var(--space-16)), calc(25dvh - var(--bar-h) - var(--space-40)), 228px); display: flex; flex-direction: column; }
+@media (max-width: 760px) { .calm { padding-top: clamp(var(--space-10), 12dvh, 120px); } }
 .calm-update { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin-top: var(--space-12); font-size: var(--text-meta); color: var(--muted); animation: bt-rise var(--dur-arrive) var(--ease-out) both; }
 .calm-update .px { color: var(--faint); }
 /* An update to install or finish: a card with its own dark button, not a line of small print. */
@@ -810,6 +805,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .seg-item { height: 28px; padding: 0 var(--space-10); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-2); font-size: var(--text-meta); cursor: pointer; white-space: nowrap; }
 .seg-item:hover { color: var(--ink); }
 .seg-item.on { background: var(--surface); color: var(--ink); }
+.seg-item.on:not(:focus-visible) { outline: 1px solid var(--border); outline-offset: -1px; } /* focused, it has the focus ring */
 .switch { position: relative; width: 36px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-full); background: var(--switch-off); cursor: pointer; transition: background var(--dur-base) var(--ease-out); }
 .switch span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: transform var(--dur-spring) var(--ease-spring); }
 .switch.on { background: var(--ink); }
@@ -879,6 +875,7 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
   --border-soft: rgba(232, 227, 218, 0.09);
   --border-strong: rgba(232, 227, 218, 0.16);
   --border-input: rgba(232, 227, 218, 0.2);
+  --border-float: rgba(232, 227, 218, 0.26);
   --hover: rgba(232, 227, 218, 0.07);
   --ghost-hover: #262626;
   --tint: #222222;
@@ -918,7 +915,7 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 :root[data-swap] .bar { view-transition-name: bar; }
 :root[data-swap] .decide { view-transition-name: decide; }
 :root[data-swap='item'] .work { view-transition-name: work; }
-:root[data-swap='question'] .iv-main > .iv-q { view-transition-name: question; } /* not the copies in .iv-measure: a name is one element's */
+:root[data-swap='question'] .iv-main > .iv-q { view-transition-name: question; }
 :root[data-swap='question'] .iv-preview { view-transition-name: preview; }
 :root[data-swap='zoom'] .zoomed { view-transition-name: zoomed; }
 ::view-transition-group(*) { animation-duration: var(--dur-swap); animation-timing-function: var(--ease-out); }
@@ -957,8 +954,6 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 ::view-transition-group(swipe-from), ::view-transition-group(swipe-to), ::view-transition-old(swipe-from), ::view-transition-new(swipe-to) { animation: none; }
 /* New in this picture, so it would lie over the bars; like the page it follows, it passes under them. */
 ::view-transition-group(swipe-to) { z-index: -1; }
-/* The item's bar is not there yet while Settings slide away, so it does not blur what passes either. */
-:root[data-swipe^='work'] .decide { -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Beside a preview the questions pass through their own pane, not over the preview. */
 :root:has(.with-preview)::view-transition-group(swipe-from), :root:has(.with-preview)::view-transition-group(swipe-to) { overflow: clip; }
 
@@ -966,12 +961,12 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 .keys-sheet {
   position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-start; justify-content: center;
   padding: clamp(var(--space-24), 12vh, 140px) var(--space-16) var(--space-24);
-  background: color-mix(in srgb, var(--work) calc(70% * (1 - var(--shut, 0))), transparent); -webkit-backdrop-filter: blur(calc(6px * (1 - var(--shut, 0)))); backdrop-filter: blur(calc(6px * (1 - var(--shut, 0))));
+  background: color-mix(in srgb, var(--work) calc(100% * (1 - var(--shut, 0))), transparent);
   animation: qr-fade var(--dur-fast) var(--ease-out);
 }
 .keys-card {
   width: 100%; max-width: 520px; max-height: 100%; overflow-y: auto; overscroll-behavior: none; padding: var(--space-16) var(--space-20) var(--space-20);
-  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
+  border: 1px solid var(--border-float); border-radius: var(--radius-lg); background: var(--surface);
   animation: cm-in var(--dur-fast) var(--ease-out);
 }
 .keys-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-8); }
