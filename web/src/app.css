@@ -262,12 +262,6 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-step.past { cursor: default; }
 .iv-step { transition: color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
 .interview .note { margin-bottom: var(--space-24); }
-/* The question arriving, where the browser has no view transitions; where it has, the swap is theirs ("Swaps"). */
-.iv-q { animation: qr-in-fwd var(--dur-base) var(--ease-out); }
-.iv-q.iv-back { animation-name: qr-in-back; }
-@supports (view-transition-name: none) { .iv-q { animation: none; } }
-@keyframes qr-in-fwd { from { opacity: 0; transform: translateX(calc(8px * var(--move))); } }
-@keyframes qr-in-back { from { opacity: 0; transform: translateX(calc(-8px * var(--move))); } }
 .iv-title { font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.25; letter-spacing: -0.012em; color: var(--ink); }
 .interview .q-body { margin: var(--space-12) 0 0; }
 /* Your comments on the question's words sit under them, in the reading measure, before the choices. They are the
@@ -922,8 +916,6 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 :root[data-swap] .bar { view-transition-name: bar; }
 :root[data-swap] .decide { view-transition-name: decide; }
 :root[data-swap='item'] .work { view-transition-name: work; }
-:root[data-swap='question'] .iv-main > .iv-q { view-transition-name: question; } /* not the copies in .iv-measure: a name is one element's */
-:root[data-swap='question'] .iv-preview { view-transition-name: preview; }
 :root[data-swap='zoom'] .zoomed { view-transition-name: zoomed; }
 ::view-transition-group(*) { animation-duration: var(--dur-swap); animation-timing-function: var(--ease-out); }
 ::view-transition-old(*) { animation-duration: var(--dur-instant); animation-timing-function: var(--ease-out); }
@@ -935,11 +927,6 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 ::view-transition-old(work) { animation: swap-out var(--dur-instant) var(--ease-out) both; }
 ::view-transition-new(work) { animation: bt-rise var(--dur-swap) var(--ease-out) 40ms both; }
 @keyframes swap-out { to { opacity: 0; } }
-/* A question after a key or a click fades where it stands, and the next waits 40ms so the two are never both there
-   to read. After a swipe it has moved with your fingers ("Swipes", below). */
-::view-transition-old(question) { animation: swap-out var(--dur-instant) var(--ease-out) both; }
-::view-transition-new(question) { animation: swap-in var(--dur-swap) var(--ease-out) 40ms both; }
-@keyframes swap-in { from { opacity: 0; } }
 /* The decision bar comes up from the foot of the window with the first item and goes back down after the last. */
 ::view-transition-new(decide):only-child { animation: decide-in var(--dur-swap) var(--ease-out) both; }
 ::view-transition-old(decide):only-child { animation: decide-out var(--dur-fast) var(--ease-out) both; }

@@ -23,9 +23,9 @@ interface Draft { choice: number | null; other: string; images?: string[]; writi
 const pics = (d: Draft) => d.images ?? [];
 const said = (d: Draft) => d.other.trim().length > 0 || pics(d).length > 0;
 
-// The next question comes once your pick is seen to land: the dot is in its place halfway through its settle
-// (--dur-spring, 320ms), and the rest of the spring is not worth the wait on every answer.
-const ADVANCE_MS = 160;
+// The next question comes once your pick is seen: a few frames of the option giving and its dot arriving. It was
+// half the dot's settle (160ms), which every answer of every round waited out.
+const ADVANCE_MS = 60;
 // How long the dots stay warm after the pointer leaves one: within it, the next dot's answer shows at once (app.css).
 const WARM_MS = 400;
 // How long the pointer rests on an option before its sound plays: crossing the list on the way somewhere stays silent.
@@ -454,6 +454,15 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
   return (
     <article ref={pageRef} className={`page interview asks arrive hue-${item.hue}${preview ? ' with-preview' : ''}`}>
       <div className="iv-main">
+      {/* The round's questions again, out of sight, for the height of the tallest (lib/fit.ts): every title of the
+          round then starts on the same line. Only where the drop applies: a question on its own, in a round of more.
+          Ahead of the question, not after it: what follows an element that comes or goes has its style worked out
+          again, all of it, and that was every question of the round with each one turned to. */}
+      {!preview && qs.length > 1 && (
+        <div className="iv-measure" aria-hidden inert>
+          {qs.map((x) => <Unanswered key={x.id} q={x} />)}
+        </div>
+      )}
         {/* The dots sit just above the question, where you are reading: how far through the round you are, at a glance.
             The interview's name rides on the same line, quiet, so what it is about is where you look too. */}
         <div className="iv-head">
@@ -654,13 +663,6 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
           </div>
         </div>
       </section>
-      )}
-      {/* The round's questions again, out of sight, for the height of the tallest (lib/fit.ts): every title of the
-          round then starts on the same line. Only where the drop applies: a question on its own, in a round of more. */}
-      {!preview && qs.length > 1 && (
-        <div className="iv-measure" aria-hidden inert>
-          {qs.map((x) => <Unanswered key={x.id} q={x} />)}
-        </div>
       )}
       </div>
 
