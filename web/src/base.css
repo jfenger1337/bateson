@@ -36,6 +36,7 @@
   --border-soft: rgba(30, 33, 38, 0.1);
   --border-strong: rgba(30, 33, 38, 0.15);
   --border-input: rgba(30, 33, 38, 0.18);
+  --border-float: rgba(30, 33, 38, 0.24);  /* what floats over the page: a menu, a tooltip, the list of keys. Its edge is all that sets it apart */
   --hover: rgba(30, 33, 38, 0.06);
   --ghost-hover: #EFEEEA;
   --tint: #F4F3EF;        /* a light pressed or chosen fill: a dragged-over drop, a chosen person, a quoted comment */

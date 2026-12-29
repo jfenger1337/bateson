@@ -8,9 +8,12 @@
 /* ---- The bar: where you are, in a sentence, and where the work came from. */
 .bar {
   position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: var(--space-16);
-  height: var(--bar-h); padding: 0 var(--space-24); background: color-mix(in srgb, var(--work) 90%, transparent);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  height: var(--bar-h); padding: 0 var(--space-24); background: var(--work);
+  border-bottom: 1px solid transparent; transition: border-color var(--dur-fast) var(--ease-out);
 }
+/* A line under it only while the page is scrolled (App.tsx): what passes under has an edge to go behind, and at the
+   top of a page there is nothing to mark off. */
+:root[data-scrolled] .bar { border-bottom-color: var(--border-soft); }
 /* Installed as an app from Edge or Chrome (Windows above all), the window draws no title bar of its own: the bar
    takes its place, as tall as the title bar would be, with the window's buttons over its right end. Its empty parts
    drag the window; what you click in it does not. The browser offers a toggle back to its own title bar. */
@@ -369,7 +372,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-preview-stage img { cursor: zoom-in; }
 .zoomed {
   position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: var(--space-24);
-  background: color-mix(in srgb, var(--work) calc(92% * (1 - var(--shut, 0))), transparent); -webkit-backdrop-filter: blur(calc(12px * (1 - var(--shut, 0)))); backdrop-filter: blur(calc(12px * (1 - var(--shut, 0))));
+  background: color-mix(in srgb, var(--work) calc(100% * (1 - var(--shut, 0))), transparent);
   cursor: zoom-out; animation: zoomed-in var(--dur-base) var(--ease-out);
 }
 @supports (view-transition-name: none) { .zoomed { animation: none; } }
@@ -423,7 +426,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-step-tip {
   position: absolute; top: calc(100% + 6px); left: -8px; z-index: 30; display: none; flex-direction: column; gap: var(--space-2);
   opacity: 0; translate: 0 calc(-3px * var(--move)); transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out), display var(--dur-fast) allow-discrete;
-  width: max-content; max-width: 320px; padding: var(--space-8) var(--space-12); border: 1px solid var(--border); border-radius: var(--radius);
+  width: max-content; max-width: 320px; padding: var(--space-8) var(--space-12); border: 1px solid var(--border-float); border-radius: var(--radius);
   background: var(--surface); text-align: left; white-space: normal; pointer-events: none;
 }
 /* It fades in a hair below where it started and fades out again (display is held until it has), where the browser
@@ -494,7 +497,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .decide {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
   padding: var(--space-12) var(--space-24);
-  background: color-mix(in srgb, var(--work) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  background: var(--work);
   border-top: 1px solid var(--border-soft);
 }
 .decide { display: grid; grid-template-columns: var(--cols); }
@@ -544,7 +547,6 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .point-mark:hover { border-color: var(--border-strong); color: var(--ink); }
 @keyframes bt-fade { from { opacity: 0; } }
 .note-card { padding: var(--space-12) var(--space-14); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); transition: border-color var(--dur-fast) var(--ease-out); }
-.note-card.active, .note-card.composing { border-color: var(--border-strong); }
 .note-where { font-size: var(--text-label); color: var(--muted); line-height: 1.45; }
 .note-where q { font-size: var(--text-meta); font-style: italic; color: var(--text-2); }
 .note-text { margin-top: var(--space-6); font-size: var(--text-body); line-height: 1.5; color: var(--ink); white-space: pre-wrap; }
@@ -691,7 +693,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
    fast, as anything you opened does. */
 .cm {
   z-index: 50; min-width: 208px; max-width: 300px; padding: var(--space-4);
-  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border-float); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink);
   font-size: var(--text-meta);
   transform-origin: var(--radix-context-menu-content-transform-origin);
   animation: cm-in var(--dur-fast) var(--ease-out);
@@ -810,6 +812,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .seg-item { height: 28px; padding: 0 var(--space-10); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-2); font-size: var(--text-meta); cursor: pointer; white-space: nowrap; }
 .seg-item:hover { color: var(--ink); }
 .seg-item.on { background: var(--surface); color: var(--ink); }
+.seg-item.on:not(:focus-visible) { outline: 1px solid var(--border); outline-offset: -1px; } /* focused, it has the focus ring */
 .switch { position: relative; width: 36px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-full); background: var(--switch-off); cursor: pointer; transition: background var(--dur-base) var(--ease-out); }
 .switch span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: transform var(--dur-spring) var(--ease-spring); }
 .switch.on { background: var(--ink); }
@@ -879,6 +882,7 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
   --border-soft: rgba(232, 227, 218, 0.09);
   --border-strong: rgba(232, 227, 218, 0.16);
   --border-input: rgba(232, 227, 218, 0.2);
+  --border-float: rgba(232, 227, 218, 0.26);
   --hover: rgba(232, 227, 218, 0.07);
   --ghost-hover: #262626;
   --tint: #222222;
@@ -957,8 +961,6 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 ::view-transition-group(swipe-from), ::view-transition-group(swipe-to), ::view-transition-old(swipe-from), ::view-transition-new(swipe-to) { animation: none; }
 /* New in this picture, so it would lie over the bars; like the page it follows, it passes under them. */
 ::view-transition-group(swipe-to) { z-index: -1; }
-/* The item's bar is not there yet while Settings slide away, so it does not blur what passes either. */
-:root[data-swipe^='work'] .decide { -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Beside a preview the questions pass through their own pane, not over the preview. */
 :root:has(.with-preview)::view-transition-group(swipe-from), :root:has(.with-preview)::view-transition-group(swipe-to) { overflow: clip; }
 
@@ -966,12 +968,12 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 .keys-sheet {
   position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-start; justify-content: center;
   padding: clamp(var(--space-24), 12vh, 140px) var(--space-16) var(--space-24);
-  background: color-mix(in srgb, var(--work) calc(70% * (1 - var(--shut, 0))), transparent); -webkit-backdrop-filter: blur(calc(6px * (1 - var(--shut, 0)))); backdrop-filter: blur(calc(6px * (1 - var(--shut, 0))));
+  background: color-mix(in srgb, var(--work) calc(100% * (1 - var(--shut, 0))), transparent);
   animation: qr-fade var(--dur-fast) var(--ease-out);
 }
 .keys-card {
   width: 100%; max-width: 520px; max-height: 100%; overflow-y: auto; overscroll-behavior: none; padding: var(--space-16) var(--space-20) var(--space-20);
-  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
+  border: 1px solid var(--border-float); border-radius: var(--radius-lg); background: var(--surface);
   animation: cm-in var(--dur-fast) var(--ease-out);
 }
 .keys-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-8); }
