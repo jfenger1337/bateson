@@ -52,7 +52,7 @@ const HELP = `bateson: a review queue for what needs human judgment.
 
 Interview round JSON:
   { "questions": [ { "id": "Q1", "title": "Install scope", "body": "markdown: the question and its trade-offs",
-                     "options": [ { "label": "Global", "description": "why" }, ... ], "recommended": 0,
+                     "options": [ { "label": "Global", "description": "why" }, ... ], "recommended": 1,
                      "recommendation": "markdown: why, and on what conditions, without repeating the option's name",
                      "show": "shots/install.png" } ] }
   A round has two or more questions: a single question is asked in chat, never sent.

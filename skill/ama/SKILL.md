@@ -29,7 +29,7 @@ Write each question the way you would in chat. bateson only needs it split into 
 
 - `title`: the question, ending in a question mark.
 - `body`: markdown, as long as the question needs, multiple paragraphs if it takes them. The choices go in `options`, not here.
-- `options`: the choices, 2 to 4. Each `label` should make sense on its own, because it is what comes back to you as their answer. `description` is optional. A yes or no question can have a single option, your answer, with `recommended` 0. Never add an "Other" option: they can always write their own.
+- `options`: the choices, 2 to 4. Each `label` should make sense on its own, because it is what comes back to you as their answer. `description` is optional. Order them naturally (smallest change first, cheapest first, the order things happen), never by preference: the one you recommend lands wherever it falls, so do not put it first. A yes or no question can have a single option, your answer, with `recommended` 0. Never add an "Other" option: they can always write their own.
 - `recommended`: the option you would pick. Pressing ⏎ accepts it, so leave it out on the rare question where you have no real view: a guess they accept becomes a decision.
 - `recommendation`: your recommended answer and why. It shows under that option. It carries only the decision asked: they accept all of it with one key, so a second decision in it is another question.
 
@@ -39,8 +39,8 @@ Number questions across the whole interview (Q1 to Q5, then Q6 onwards in round 
 bateson send --title "<what we are deciding>" --questions - <<'EOF_ROUND'
 { "questions": [
     { "id": "Q1", "title": "<the question?>", "body": "<markdown>",
-      "options": [ { "label": "<a choice>", "description": "<optional>" }, ... ],
-      "recommended": 0, "recommendation": "<your answer and why>" } ] }
+      "options": [ { "label": "<a choice>", "description": "<optional>" }, { "label": "<the one you would pick>" }, ... ],
+      "recommended": 1, "recommendation": "<your answer and why>" } ] }
 EOF_ROUND
 
 bateson send --item <id> --questions - <<'EOF_ROUND'

@@ -206,7 +206,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .letter-whole .letter-line { transform-box: fill-box; transform-origin: center; animation: bt-settle var(--dur-spring) var(--ease-spring); }
 .opt-text { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .opt-label { display: flex; align-items: baseline; font-size: var(--text-title); font-weight: 500; line-height: 1.4; }
-/* The label stays in one piece: "recommended" sits beside it when there is room and takes the next line when there is not. */
+/* The label stays in one piece: the Recommended label sits beside it when there is room and takes the next line when there is not. */
 .opt-name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-8); min-width: 0; }
 .opt-label.muted { font-weight: 400; color: var(--muted); }
 /* While an option's sound plays: a small speaker after its name, gone when the sound ends. */
@@ -218,8 +218,9 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .opt-why-arrow { flex: none; margin-top: 4px; color: var(--muted); }
 .opt-why .prose { font-size: var(--iv-text); line-height: var(--iv-leading); font-weight: 450; color: var(--ink); }
 .opt-why .prose > * + * { margin-top: 0.6em; }
-/* A quiet word after the name: the dark letter and its dashed line already point at it. */
-.opt-rec { font-size: var(--text-body); font-weight: 450; color: var(--muted); }
+/* The agent's pick, wherever it falls in the list: a label in the highlighter, so you find it without reading the options.
+   Not the brand yellow, which is only for what waits on you. */
+.opt-rec { padding: 1px var(--space-8); border-radius: var(--radius-full); background: var(--highlight); font-size: var(--text-meta); line-height: 1.5; font-weight: 500; color: var(--ink); white-space: nowrap; }
 .opt-desc { font-size: var(--text-meta); line-height: 1.5; color: var(--muted); }
 .opt.chosen .opt-desc { color: var(--text-2); }
 /* An interview reads in one size (--iv-text): the question's words, a choice's name, its description and the

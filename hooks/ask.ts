@@ -21,7 +21,9 @@ const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
 /**
  * AskUserQuestion's input as an interview round and the item's title, or null when it cannot be one. An option
- * the agent marked "(Recommended)", as Claude Code tells it to, is the round's recommendation.
+ * the agent marked "(Recommended)", as Claude Code tells it to, is the round's recommendation. Claude Code also has it
+ * put that option first, so its place says nothing: it is moved, to another place from one question to the next, and
+ * the reviewer reads the options and not only the top one.
  */
 export function toRound(asked: unknown): { title: string; questions: Loose[] } | null {
   if (!Array.isArray(asked) || !asked.length) return null;
@@ -39,6 +41,11 @@ export function toRound(asked: unknown): { title: string; questions: Loose[] } |
       if (MARK.test(label) && recommended === undefined) recommended = i;
       return { label: label.replace(MARK, '') || label, ...(text(o.description) ? { description: text(o.description) } : {}) };
     });
+    if (recommended === 0) {
+      const to = (questions.length + 1) % opts.length;
+      opts.splice(to, 0, ...opts.splice(0, 1));
+      recommended = to;
+    }
     // A round's title is the question itself and ends in a question mark (lib/kinds.ts).
     const title = /\?$/.test(asks) ? asks : `${asks.replace(/[.:;,\s]+$/, '')}?`;
     questions.push({ title, options: opts, ...(recommended === undefined ? {} : { recommended }) });

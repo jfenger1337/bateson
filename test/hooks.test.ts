@@ -300,12 +300,13 @@ test('a round asked with Claude Code\'s own form goes to the queue, and the agen
   assert.equal(store.readSession(it)?.sessionId, 'S', 'the item is tied to the session that asked');
   const qs = store.readQuestions(it, store.currentVersion(it));
   assert.deepEqual(qs.map((q) => q.title), ['Which auth should it use?', 'Where do sessions live?']);
-  assert.equal(qs[0].recommended, 0);
-  assert.equal(qs[0].options[0].label, 'Sessions');
+  // Claude Code has the agent put its pick first: here it stands in another place from one question to the next.
+  assert.deepEqual(qs.map((q) => q.recommended), [1, 0]);
+  assert.deepEqual(qs.map((q) => q.options[q.recommended!]), Array(2).fill({ label: 'Sessions', description: 'Cookies.' }), 'and is still the one it picked');
   // The command it is told to run starts the wake-up hook, which hands over the answers.
   const { done } = rewake(cli(['rearm', id], { CLAUDE_CODE_SESSION_ID: 'S' }).join('\n'), `bateson rearm ${id}`);
   await until(() => !!store.waiter(store.getItem(id)!));
-  store.decide(id, 1, { decision: 'answer', answers: [{ id: 'Q1', choice: 1 }, { id: 'Q2', choice: 0 }] });
+  store.decide(id, 1, { decision: 'answer', answers: [{ id: 'Q1', choice: 0 }, { id: 'Q2', choice: 0 }] });
   const { code, err } = await done;
   assert.equal(code, 2);
   assert.match(err, /Q1 Which auth should it use\?: .*Tokens/);

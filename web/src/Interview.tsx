@@ -606,7 +606,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
                   <span className="opt-label">
                     <span className="opt-name">
                       <span>{o.label}</span>
-                      {q.recommended === oi && <span className="opt-rec">recommended</span>}
+                      {q.recommended === oi && <span className="opt-rec">Recommended</span>}
                       {sound.on === `${q.id}:${oi}` && <Volume2 className="opt-sounding" size={15} aria-label="Playing" />}
                     </span>
                   </span>
