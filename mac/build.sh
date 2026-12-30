@@ -15,7 +15,7 @@ cp Notify.wav "$APP/Contents/Resources/Notify.wav"
 # the font it uses and the font's licence. lib/update.ts rebuilds the app when they change (MAC_APP_FILES there).
 cp ../web/public/waiting.html ../web/public/fonts/schibstedgrotesk-normal.woff2 ../web/public/fonts/LICENSE-SchibstedGrotesk.txt "$APP/Contents/Resources/"
 
-# The icon: bateson's mark in pixels, ink on paper. AppIcon.png is AppIcon.svg rendered at 1024;
+# The icon: bateson's mark in pixels, ink on yellow. AppIcon.png is AppIcon.svg rendered at 1024;
 # render it again after changing the SVG, e.g. with headless Chrome:
 #   chrome --headless --default-background-color=00000000 --window-size=1024,1024 --screenshot=AppIcon.png AppIcon.svg
 # 16, 32 and 64 are drawn for their size (AppIcon-16.png, -32, -64): scaled down, the pixels of the mark would blur.
