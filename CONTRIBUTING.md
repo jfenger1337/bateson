@@ -12,6 +12,14 @@ BATESON_HOME=/tmp/bateson-dev BATESON_PORT=4849 npm start
 
 this starts a server on its own queue and port. in a second terminal, `BATESON_HOME=/tmp/bateson-dev BATESON_PORT=4849 npm run dev` serves the app on http://localhost:5848 with live reload, and `BATESON_HOME=/tmp/bateson-dev BATESON_PORT=4849 node cli/bateson.ts send ...` puts items in that queue.
 
+the server answers only a page that is signed in, and `bateson open` opens the server's own port. to sign in on the dev page, get a one-time address, moved to its port:
+
+```bash
+BATESON_HOME=/tmp/bateson-dev BATESON_PORT=4849 BATESON_NO_OPEN=1 node cli/bateson.ts open | sed 's/:4849/:5848/'
+```
+
+open it within half a minute, with both the server and `npm run dev` running. that browser stays signed in to the dev page for as long as the queue's folder is there.
+
 [`docs/reference.md`](./docs/reference.md) says what each part of the code does.
 
 ## before you open a PR

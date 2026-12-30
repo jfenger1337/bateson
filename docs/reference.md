@@ -62,7 +62,7 @@ Open them with `⌘,` (`Ctrl+,` on Windows). They live in `~/.bateson/config.jso
 
 ## Working on it
 
-`npm start` runs the server. `npm run dev` runs Vite on `:5848` with the API proxied. `npm run typecheck` checks the app and the contract it shares with the server.
+`npm start` runs the server. `npm run dev` runs Vite on `:5848` with the API proxied; [`CONTRIBUTING.md`](../CONTRIBUTING.md) says how to open that page signed in. `npm run typecheck` checks the app and the contract it shares with the server.
 
 `BATESON_HOME` and `BATESON_PORT` point everything at another queue, so you can try changes without touching your own. An install with `--login` made with them set keeps them: the server at login is given both, and the Mac app the port and the queue (saved in its defaults, as `defaults read app.bateson` shows). `BATESON_CLAUDE_DIR` points at another list of running Claude Code sessions (normally `~/.claude/sessions`, with `BATESON_HOME` set or not). On Windows and in WSL, `bateson send` opens the page when none is open: in the app Chrome or Edge installed, where it is installed (its own window under its pinned taskbar button, found in the browser's profiles), else in a window of its own (Chrome's or Edge's `--app`, on bateson's own browser profile), else in the default browser ([`lib/window.ts`](../lib/window.ts)); `BATESON_NO_OPEN` turns that off, and `BATESON_OPEN_WITH` opens it with another program instead (`explorer.exe` for the default browser).
 
