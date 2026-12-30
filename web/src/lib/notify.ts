@@ -64,7 +64,7 @@ export function update(queue: QueueRow[], stuck: Stuck[], config: Config) {
       const n = new Notification(r.title, {
         body: r.body,
         tag: k,
-        icon: '/icons/bateson-paper-192.png',
+        icon: '/icons/bateson-yellow-192.png',
         silent: !config.sound,
       });
       n.onclick = () => { window.focus(); n.close(); };
