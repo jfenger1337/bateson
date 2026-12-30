@@ -13,7 +13,7 @@ const RIGHT_AT = 570; // then the right
 const ROW_MS = 80; // a ring fills a row at a time, three rows
 const LIFT_AT = 860; // settled a beat, and the page comes in
 const FADE_MS = 450; // --dur-arrive
-const DONE_AT = LIFT_AT + FADE_MS;
+export const DONE_AT = LIFT_AT + FADE_MS;
 const LONGEST_MS = 4000; // never in the way for longer, whatever happens
 
 // Not when something is waiting for you: on Windows a question opens the window, every time, and the splash stood

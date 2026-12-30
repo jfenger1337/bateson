@@ -891,29 +891,47 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 
 .agents { list-style: none; margin: var(--space-48) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-10); }
 .agents li { display: flex; align-items: center; gap: var(--space-10); font-size: var(--text-body); color: var(--muted); animation: bt-rise var(--dur-arrive) var(--ease-out) both; }
-.agents .ring { color: var(--ink); }
-.agent-repo { color: var(--ink); font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A row's mark (Mark.tsx), in the 13px the rings took. Placed from the top, not centred: half a pixel down, its pixels blur. */
+.mark { flex: none; display: block; align-self: flex-start; margin: 6px 2px 0 1px; } /* off-scale: (21px line - 10px) / 2, on a whole pixel */
+.mark-waiting { color: var(--ink); }
+.mark-lit { fill: var(--brand); }
+/* On the dark ground a light ring round yellow runs together with it, so there the ring itself is the yellow. */
+[data-theme='dark'] .mark-waiting { color: var(--brand); }
+[data-theme='dark'] .mark-lit { fill: none; }
+.mark-working { color: var(--faint); }
+.mark-decided { color: var(--faint-3); }
+.agent-repo { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-where { flex-shrink: 0; white-space: nowrap; }
 .agent-what { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .agents .ink { color: var(--ink); }
 
-/* The AMAs behind you (Empty.tsx): newest on top, each row fainter than the one above, so the list fades out. */
+/* The AMAs behind you (Empty.tsx): newest on top, all in the quiet grey. */
 .amas { list-style: none; margin: var(--space-48) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-10); }
-/* Agents waiting in a terminal of their own, above those at work. */
-.stuck { margin-top: var(--space-48); }
-.stuck .agents { margin-top: var(--space-12); }
+/* Agents waiting in a terminal of their own, above those at work. The only names in medium: these are the ones you act on. */
+.stuck .agent-repo { font-weight: 500; }
+.stuck li { border-radius: var(--radius-sm); outline-offset: var(--space-4); }
+/* What it wants in a few words, and the whole of it (the command, the question) in their place while you point at the
+   row or are on it with the keyboard. A screen reader always gets the whole, and a touch screen, with nothing to point, shows it. */
+.stuck li:not(:hover, :focus-visible) .wants-all { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.stuck li:is(:hover, :focus-visible) .wants { display: none; }
+/* In a narrow window what it wants takes a line of its own, so the name is not cut to make room for it. */
+@media (max-width: 760px) {
+  .stuck li { flex-wrap: wrap; row-gap: 0; }
+  .stuck .agent-repo { flex: 1 1 0; }
+  .stuck .agent-what { order: 1; flex: 0 0 100%; padding-left: 23px; } /* off-scale: the mark's 13px and the gap after it */
+}
+@media (hover: none) {
+  .stuck li .wants { display: none; }
+  .stuck li:not(:hover, :focus-visible) .wants-all { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+}
 .stuck + .agents { margin-top: var(--space-32); }
 .stuck + .amas { margin-top: var(--space-32); }
-.stuck-head { margin: 0; font-size: var(--text-meta); font-weight: 500; color: var(--muted); }
 .agent-since { margin-left: auto; padding-left: var(--space-10); flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .agents + .amas { margin-top: var(--space-32); }
-.amas li { --fade: calc(1 - var(--i, 0) * 0.12); display: flex; align-items: baseline; gap: var(--space-10); font-size: var(--text-body); color: var(--muted); opacity: max(0.12, var(--fade)); animation: ama-rise var(--dur-arrive) var(--ease-out) both; }
-.amas .ring { flex: none; align-self: center; color: var(--faint); }
-.ama-title { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amas li { display: flex; align-items: center; gap: var(--space-10); font-size: var(--text-body); color: var(--muted); animation: bt-rise var(--dur-arrive) var(--ease-out) both; }
+.ama-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ama-meta { flex: none; white-space: nowrap; }
 .ama-when { flex: none; margin-left: auto; padding-left: var(--space-16); font-size: var(--text-meta); color: var(--muted); white-space: nowrap; }
-/* bt-rise, but to the row's own faded opacity rather than to full. */
-@keyframes ama-rise { from { opacity: 0; translate: 0 calc(6px * var(--move)); } }
 .calm.again .amas li:not(.new) { animation: none; }
 
 /* ---- Settings (⌘,) */
@@ -963,14 +981,8 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .set-changes li + li { margin-top: var(--space-4); }
 .set-changes .more { list-style: none; margin-left: calc(-1 * var(--space-16)); color: var(--muted); }
 @media (max-width: 760px) { .set-row { flex-direction: column; align-items: flex-start; gap: var(--space-10); } .set-head-row { flex-direction: column; align-items: flex-start; gap: var(--space-10); } }
-/* An agent at work: Bateson's dashed ring for something automatic. It turns once as the agent arrives and then holds
-   still: the dashes already say it is at work, and a page with nothing waiting on you stays quiet until something changes. */
-.agents .ring-dashed { color: var(--ink); animation: check-spin 1.2s var(--ease-out), qr-arrive-ring var(--dur-arrive) var(--ease-out); }
-@keyframes qr-arrive-ring { from { opacity: 0; scale: calc(1 - 0.4 * var(--move)); } }
-:root[data-motion="reduced"] .agents .ring-dashed { animation: qr-arrive-ring var(--dur-arrive) var(--ease-out); } /* it arrives without its turn */
 /* Back on this page after the first time (Empty.tsx): nothing arrives again, it is simply there. */
 .calm.again :is(.calm-mark, .agents li) { animation: none; }
-.calm.again .agents .ring-dashed { animation: none; }
 
 /* The launch splash (Splash.tsx): bateson's mark settling on the bare ground, in its place on the page, until the ground lifts. */
 .splash { position: fixed; inset: 0; z-index: 100; cursor: pointer; }

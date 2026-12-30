@@ -46,6 +46,7 @@
   --late: #9A3412;   /* due today, stuck, flagged */
   --initials: #3D3D3A;
   --bottle: #1F5A46;
+  --brand: #FFD84A;       /* the app icon's yellow: what waits on you, and nothing else. A fill, never text */
 
   --sans: 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --serif: 'Newsreader', 'Newsreader Fallback', Georgia, serif;

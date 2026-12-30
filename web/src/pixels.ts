@@ -33,7 +33,7 @@
 
 export type PixelArt = { frames: string[]; seq: number[]; ms: number; loop: boolean; rest: number };
 
-export const PIXELS = {
+const ART = {
   // Nothing waiting on you (Empty.tsx). bateson's own mark: the two open rings fill in, left then right, until all three are dots.
   settle: {
     ms: 90, loop: false, rest: 6,
@@ -701,6 +701,12 @@ export const PIXELS = {
 `,
     ],
   },
+} satisfies Record<string, PixelArt>;
+
+export const PIXELS = {
+  ...ART,
+  // An agent waits on you in its terminal (Empty.tsx): the mark's settling run backwards, until both rings are open.
+  open: { ...ART.settle, rest: 0, seq: [6, 6, 6, 5, 4, 3, 3, 3, 2, 1, 0] },
 } satisfies Record<string, PixelArt>;
 
 export type PixelName = keyof typeof PIXELS;

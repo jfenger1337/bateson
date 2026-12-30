@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { State } from '@lib/types';
-import { Ring } from './Ring';
+import type { State, StuckKind } from '@lib/types';
+import { Mark } from './Mark';
 import { Pixel } from './Pixel';
+import { DONE_AT } from './Splash';
 import { RestartButton, UpdateButton } from './Update';
 import { Spinner } from './components/ui/spinner';
 
@@ -12,6 +13,13 @@ let arrived = false;
 // The AMAs already on the page: one that ends while you are here rises in at the top, as the page did when it arrived.
 const seen = new Set<string>();
 
+/** What an agent in its terminal wants of you, in a few words. The whole of it shows when you point at the row. */
+const WANTS: Record<StuckKind, string> = {
+  permission: 'needs permission in its terminal',
+  question: 'has a question in its terminal',
+  chat: 'has a question in its terminal',
+  plan: 'has a plan in its terminal',
+};
 
 export function Empty({ agents, stuck, writing, amas, update, onUpdate }: Pick<State, 'agents' | 'stuck' | 'writing' | 'amas'> & { update?: State['update']; onUpdate: () => void }) {
   const now = useNow(30_000);
@@ -26,6 +34,16 @@ export function Empty({ agents, stuck, writing, amas, update, onUpdate }: Pick<S
   const [thought, setThought] = useState(thinking);
   useEffect(() => { if (thinking) setThought(true); }, [thinking]);
 
+  // While an agent waits in its terminal the mark's rings are open. The launch splash always lands on the settled mark,
+  // so they open once it has gone; if they were open when the page came, they are simply open.
+  const [wasOpen] = useState(stuck.length > 0);
+  const [splashed, setSplashed] = useState(landed);
+  useEffect(() => {
+    if (!splashed) return;
+    const t = window.setTimeout(() => setSplashed(false), DONE_AT);
+    return () => clearTimeout(t);
+  }, [splashed]);
+
   const writingBySession = new Map(writing.filter((w) => w.sessionId).map((w) => [w.sessionId!, w]));
   // Each agent goes by its session's title; the repository is said only when they are not all in the same one.
   const manyRepos = new Set([...agents, ...stuck].map((a) => a.repo)).size > 1;
@@ -34,9 +52,12 @@ export function Empty({ agents, stuck, writing, amas, update, onUpdate }: Pick<S
   return (
     <div className={`calm${again ? ' again' : ''}`}>
       {/* bateson's mark settling: both open rings fill in until all three are dots, nothing left pending. While an
-          agent writes your next round, the settled mark thinks: its small dots take turns to empty and fill. */}
+          agent writes your next round, the settled mark thinks: its small dots take turns to empty and fill. While
+          one waits in its terminal, the rings are open. */}
       <div className={`calm-mark${landed ? ' landed' : ''}`} role="img" aria-label={stuck.length ? 'Nothing waiting on you here' : 'Nothing waiting on you'}>
-        {thinking ? <Pixel name="think" scale={2} /> : <Pixel name="settle" scale={2} still={again || thought || landed} />}
+        {stuck.length > 0 && !splashed ? <Pixel key="open" name="open" scale={2} still={wasOpen && !landed} />
+          : thinking ? <Pixel key="think" name="think" scale={2} />
+          : <Pixel key="settle" name="settle" scale={2} still={again || thought || landed} />}
       </div>
       {/* Said in full here, where nothing waits on you. Beside a question it is only a quiet link in the bar (App.tsx). */}
       {update?.state === 'available' && (
@@ -64,14 +85,16 @@ export function Empty({ agents, stuck, writing, amas, update, onUpdate }: Pick<S
       {/* Agents waiting on you somewhere else: bateson cannot answer these, so it says where to go and for what. */}
       {stuck.length > 0 && (
         <section className="stuck" aria-label="Waiting in a terminal">
-          <h2 className="stuck-head">Waiting in {stuck.length > 1 ? 'their terminals' : 'its terminal'}</h2>
           <ul className="agents">
             {stuck.map((a, i) => (
-              <li key={a.sessionId} style={{ animationDelay: `${wait + i * 70}ms` }}>
-                <Ring kind="dot" size={13} />
+              <li key={a.sessionId} tabIndex={0} style={{ animationDelay: `${wait + i * 70}ms` }}>
+                <Mark kind="waiting" />
                 <span className="agent-repo" title={a.repo}>{a.title || a.repo || 'a session'}</span>
                 {a.title && manyRepos && a.repo && <span className="agent-where">{a.repo}</span>}
-                <span className="agent-what" title={a.what}>{a.what}</span>
+                <span className="agent-what">
+                  <span className="wants" aria-hidden>{WANTS[a.kind]}</span>
+                  <span className="wants-all" title={a.what}>{a.what}</span>
+                </span>
                 <span className="agent-since">{ago(now - Date.parse(a.since), true)}</span>
               </li>
             ))}
@@ -85,7 +108,7 @@ export function Empty({ agents, stuck, writing, amas, update, onUpdate }: Pick<S
             const w = writingBySession.get(a.sessionId);
             return (
               <li key={a.sessionId} style={{ animationDelay: `${wait + i * 70}ms` }}>
-                <Ring kind="dashed" size={13} />
+                <Mark kind="working" />
                 <span className="agent-repo" title={a.repo}>{a.title || a.repo || 'a session'}</span>
                 {a.title && manyRepos && a.repo && <span className="agent-where">{a.repo}</span>}
                 <span className="agent-what">
@@ -96,20 +119,20 @@ export function Empty({ agents, stuck, writing, amas, update, onUpdate }: Pick<S
           })}
           {writing.filter((w) => !w.sessionId || !agents.some((a) => a.sessionId === w.sessionId)).map((w, i) => (
             <li key={w.id} style={{ animationDelay: `${wait + (agents.length + i) * 70}ms` }}>
-              <Ring kind="dashed" size={13} />
+              <Mark kind="working" />
               <span className="agent-what">Round {w.next} of <span className="ink">{w.title}</span> is being written</span>
             </li>
           ))}
         </ul>
       )}
 
-      {/* The AMAs behind you, newest on top, each fainter than the one above it. */}
+      {/* The AMAs behind you, newest on top. */}
       {amas.length > 0 && (
         <ul className="amas" aria-label="Recent AMAs">
           {amas.map((a, i) => (
             <li key={a.id} className={again && !seen.has(a.id) ? 'new' : undefined}
-              style={{ '--i': i, animationDelay: again ? undefined : `${wait + (agents.length + writing.length + i) * 70}ms` } as React.CSSProperties}>
-              <Ring kind="dot" size={13} />
+              style={{ animationDelay: again ? undefined : `${wait + (agents.length + writing.length + i) * 70}ms` }}>
+              <Mark kind="decided" />
               <span className="ama-title">{a.title}</span>
               {a.repo && manyAmaRepos && <span className="ama-meta">{a.repo}</span>}
               <span className="ama-when">{when(a.at, now)}</span>
