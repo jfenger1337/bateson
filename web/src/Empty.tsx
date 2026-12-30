@@ -17,7 +17,8 @@ const seen = new Set<string>();
 const WANTS: Record<StuckKind, string> = {
   permission: 'needs permission in its terminal',
   question: 'has a question in its terminal',
-  chat: 'has a question in its terminal',
+  // Read from its last message, so said as what was seen: it may not need an answer.
+  chat: 'ended on a question in its terminal',
   plan: 'has a plan in its terminal',
 };
 

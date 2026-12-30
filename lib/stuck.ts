@@ -43,12 +43,37 @@ export function askOfTool(tool: string | undefined, input: Loose = {}, cwd?: str
 /** A line of a list, or a recommendation: what may stand between a question and the end of the message asking it. */
 const CHOICE = /^\s*(?:[-*•]|➡️|\(?[A-Za-z0-9]{1,2}[.):])\s/;
 
+/** A line that opens a letter to someone ("Hi Sam,"), and one that closes it ("Thanks,"). */
+const GREETS = /^(?:hi|hey|hello|dear|good (?:morning|afternoon|evening)|hej|hejsa|kære|godmorgen)(?: [^\s,.!?:]+){0,4} ?[,!]?$/i;
+const SIGNS = /^(?:(?:many )?thanks|thank you|cheers|best|(?:best|kind|warm) regards|regards|sincerely|tak|(?:mange|på forhånd) tak|mvh|(?:med )?venlig hilsen|(?:de bedste |bedste )?hilsner)[,.!]?(?: [^\s,.!?:]+){0,2}$/i;
+/** What an agent asks you about a draft it has just shown, which may follow it with nothing in between. */
+const OFFERS = /^(?:want me to|do you want|would you like|should i|shall i|ok(?:ay)? to|does (?:this|that|it)|skal jeg|vil du have)\b/i;
+
+/**
+ * A message without the words it drafted for someone else: what it quotes, and a letter from its greeting to its
+ * sign-off. A question in there is for whoever it is sent to.
+ */
+function withoutDrafts(text: string) {
+  let letter = false, signed = false;
+  return text.split('\n').map((line) => {
+    if (/^\s*>/.test(line)) return '';
+    const l = line.replace(/[*_`#]+/g, '').trim();
+    if (GREETS.test(l)) { letter = true; signed = false; return ''; }
+    if (!letter) return line;
+    // The name under a sign-off is still the letter; the paragraph after it is not.
+    if ((signed && !l) || /^-{3,}$/.test(line.trim()) || OFFERS.test(l)) { letter = false; return line; }
+    if (SIGNS.test(l)) signed = true;
+    return '';
+  }).join('\n');
+}
+
 /**
  * The question a message ends on, or null when it does not end on one. "Ends on": in its last paragraph, or with
- * nothing after it but the choices and one more paragraph (which is where an agent says what it would pick).
+ * nothing after it but the choices and one more paragraph (which is where an agent says what it would pick). A
+ * question in a message it drafted for someone else is not one to you.
  */
 export function questionOf(message: string | undefined): Ask | null {
-  const text = (message || '').replace(/```[\s\S]*?(```|$)/g, '\n\n');
+  const text = withoutDrafts((message || '').replace(/```[\s\S]*?(```|$)/g, '\n\n'));
   const paragraphs = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   let others = 0;
   for (const p of paragraphs.reverse()) {

@@ -124,3 +124,17 @@ test('the question a message ends on', () => {
   assert.equal(asks('See https://x.test/a?b=1 for it.'), null);
   assert.equal(asks(''), null);
 });
+
+test('a question in a message drafted for someone else is not one to you', () => {
+  const asks = (m: string) => questionOf(m)?.what ?? null;
+  const letter = 'Hi Sam,\ncould you check that the app has the same one on the start page?';
+  assert.equal(asks(`Here is a reply:\n\n> Hi Sam,\n> could you check it?`), null, 'quoted');
+  assert.equal(asks(`Here is a reply:\n\n${letter}\n\nThanks,\nJo`), null, 'a letter');
+  assert.equal(asks(`Here is a reply:\n\n${letter}`), null, 'a letter with no sign-off');
+  assert.equal(asks(`**Hej Sam**\n\nKan du tjekke den?\n\nMvh Jo`), null, 'in Danish');
+  assert.equal(asks(`> could you check it?\n\nWant me to send it?`), 'asks: Want me to send it?', 'the one after a quote is');
+  assert.equal(asks(`${letter}\n\nThanks,\nJo\n\nIs the tone right?`), 'asks: Is the tone right?', 'and after a letter');
+  assert.equal(asks(`${letter}\n\nShould I send it?`), 'asks: Should I send it?', 'and after one with no sign-off');
+  assert.equal(asks('Hi! Should I push it?'), 'asks: Should I push it?', 'a greeting to you is not a letter');
+  assert.equal(asks('Best is the small one.\n\nShip it?'), 'asks: Ship it?');
+});
