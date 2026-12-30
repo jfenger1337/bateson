@@ -207,22 +207,57 @@ test('a waiter coming and going, and a decision, reach the pages; its heartbeat 
   const { id } = sent();
   const item = store.getItem(id)!;
   let calls = 0;
-  const settled = async () => { await quiet(600); const c = calls; calls = 0; return c; };
-  const watch = watchQueue(HOME, () => calls++, { settle: 50 });
+  // How many times the pages were told, once nothing has been for 600 ms. A real change is waited for first, however
+  // late a busy machine says so; that it is told once is the next test's, where the time is not the machine's.
+  const settled = async (change = false) => {
+    for (let i = 0; change && !calls && i < 100; i++) await quiet(50);
+    for (let seen = -1; seen !== calls;) { seen = calls; await quiet(600); }
+    const c = calls; calls = 0; return c;
+  };
+  const watch = watchQueue(HOME, () => calls++);
   try {
     await settled();
     store.writeWaiter(item, { pid: process.pid, n: 1 });
-    assert.equal(await settled(), 1, 'a waiter arrives');
+    assert.ok(await settled(true), 'a waiter arrives');
     for (let i = 0; i < 3; i++) { store.beat(item, process.pid); await quiet(150); }
     assert.equal(await settled(), 0, 'its heartbeat');
     fs.appendFileSync(path.join(HOME, 'hooks.log'), 'x\n');
     fs.appendFileSync(path.join(HOME, 'server.log'), 'x\n');
     assert.equal(await settled(), 0, 'the logs');
     store.decide(id, 1, { decision: 'approve' });
-    assert.equal(await settled(), 1, 'a decision');
+    assert.ok(await settled(true), 'a decision');
     store.clearWaiter(item);
-    assert.equal(await settled(), 1, 'the waiter goes');
+    assert.ok(await settled(true), 'the waiter goes');
   } finally { watch.close(); }
+});
+
+test('one change is told once, also where the system hands over its events in two goes, as macOS does', (t) => {
+  let event = (_event: string, _name: string) => {};
+  t.mock.method(fs, 'watch', (_root: string, _options: unknown, fn: typeof event) => { event = fn; return { on() {}, close() {} }; });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
+  const decision = path.join('items', 'q_1', 'v1', 'decision.json');
+  let calls = 0;
+  const told = () => { const c = calls; calls = 0; return c; };
+  // The file made, and what was written to it 50 ms later, or a little more.
+  const mac = watchQueue(HOME, () => calls++, { twoGoes: true });
+  for (const later of [50, 60]) {
+    event('rename', decision);
+    t.mock.timers.tick(later);
+    assert.equal(told(), 0, `not before the rest, ${later} ms later`);
+    event('change', decision);
+    t.mock.timers.tick(1000);
+    assert.equal(told(), 1, `once for both, ${later} ms apart`);
+  }
+  mac.close();
+  // Elsewhere they come together, and nothing more is waited for.
+  const other = watchQueue(HOME, () => calls++, { twoGoes: false });
+  event('rename', decision);
+  event('change', decision);
+  t.mock.timers.tick(40);
+  assert.equal(told(), 1);
+  t.mock.timers.tick(1000);
+  assert.equal(told(), 0);
+  other.close();
 });
 
 test('a stream of changes reaches the pages while it goes on, not only once it stops', async () => {

@@ -363,15 +363,22 @@ const UNSHOWN_ANYWHERE = /\.(tmp|tree)$|(^|[\\/])kept\.json$/;
 // What bateson worked out from the queue and kept (store.writeCache): it says nothing the queue's own files do not.
 const UNSHOWN_UNDER = /^cache([\\/]|$)/;
 
+// macOS may hand over the first event of a change at once and hold the rest back, to come together 50 ms later (the
+// latency Node asks it for): a decision made and then written, or a send's files, then come in two goes. Told after
+// 40 ms of quiet, the pages read the queue twice for one send in six. So there it is never told sooner than this
+// after the first.
+const SECOND_GO = 80;
+
 /**
  * Watch the queue's folder. Every change is told to the store, which drops what it kept of a done item that
  * changed (store.keepDone); one the pages may show calls `changed`, once things have been quiet for `settle` ms, and
- * never more than `most` ms after the first change, however long the changes go on.
+ * never more than `most` ms after the first change, however long the changes go on. `twoGoes`: one change's events
+ * may come in two goes (SECOND_GO), and the second is waited for.
  * A waiting agent touches its waiter.json every few seconds to say it is still there; only its coming and going
  * reaches the pages (one that stops touching it is caught by the pulse in start()). Before this, each touch had
  * every page read the whole queue again, every second for as long as an agent waited.
  */
-export function watchQueue(root: string, changed: () => void, { settle = 40, most = 250 } = {}) {
+export function watchQueue(root: string, changed: () => void, { settle = 40, most = 250, twoGoes = process.platform === 'darwin' } = {}) {
   const waiters = new Map<string, string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   // A send writes its files within a few milliseconds of each other, each renamed into place whole: a short quiet is
@@ -383,7 +390,8 @@ export function watchQueue(root: string, changed: () => void, { settle = 40, mos
     const now = Date.now();
     if (!first) first = now;
     clearTimeout(timer);
-    timer = setTimeout(tell, Math.max(0, Math.min(settle, first + most - now)));
+    const quiet = twoGoes ? Math.max(settle, first + SECOND_GO - now) : settle;
+    timer = setTimeout(tell, Math.max(0, Math.min(quiet, first + most - now)));
   };
   const watcher = fs.watch(root, { recursive: true }, (_event, name) => {
     // A change the system could not name (its list of changes overflowed): anything may have changed.
