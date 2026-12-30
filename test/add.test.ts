@@ -111,10 +111,80 @@ test('an early answer names what is still open, and its agent counts as waiting 
   assert.match(msg, /do not have yet: Q2 Is there a seat limit\?/);
   assert.match(msg, new RegExp(`bateson add ${id} --questions -`));
   assert.match(msg, /ids on from Q2/);
-  store.markEarlyReported(store.getItem(id)!, n, ['Q1']);
+  store.markEarlyReported(store.getItem(id)!, n, answers);
   assert.equal(reachOf(store.getItem(id)!), 'waiting');
   at('idle');
   assert.equal(reachOf(store.getItem(id)!), 'its-session', 'it ended its turn without taking up the wait');
+});
+
+// Q1 is marked `opens`, Q2 is not, and both recommend Yes (0).
+const heard = (id: string, n: number) => store.unreportedEarly(store.getItem(id)!, n);
+const tell = (id: string, n: number) => { const as = heard(id, n); store.markEarlyReported(store.getItem(id)!, n, as); return formatEarly(store.getItem(id)!, n, as); };
+
+test('an answer against the recommendation is told early on any question, one that takes it only where the agent asked', () => {
+  const { id, n } = round();
+  assert.equal(store.saveEarly(id, n, { id: 'Q2', choice: 0 }), false, 'the recommendation, on a question not marked');
+  assert.equal(store.saveEarly(id, n, { id: 'Q1', choice: 0 }), true, 'the recommendation, on one marked `opens`');
+  assert.equal(store.saveEarly(id, n, { id: 'Q2', choice: 1 }), true);
+  assert.deepEqual(heard(id, n).map((a) => a.id), ['Q1', 'Q2']);
+  assert.match(tell(id, n), /Q2 Is there a seat limit\?: No \(over your recommendation, "Yes"\)/);
+  const own = round();
+  assert.equal(store.saveEarly(own.id, own.n, { id: 'Q2', choice: null, other: 'Ten for now' }), true, 'their own words');
+  const shot = round();
+  assert.equal(store.saveEarly(shot.id, shot.n, { id: 'Q2', choice: null, other: '', images: ['a.png'] }), true, 'a screenshot alone');
+});
+
+test('without a recommendation, a picked option is not against anything, and their own words still are', () => {
+  const { id, n } = store.send({ kind: 'decision', bodyType: 'questions', title: 'Team accounts', source: { cwd: REPO, repo: 'repo' },
+    body: { questions: [q('Q1', 'Which name?', { recommended: undefined }), q('Q2', 'Is there a seat limit?')] } });
+  assert.equal(store.saveEarly(id, n, { id: 'Q1', choice: 1 }), false);
+  assert.equal(store.saveEarly(id, n, { id: 'Q1', choice: null, other: 'Neither' }), true);
+});
+
+test('going back to the recommendation: nothing is told if the agent had not heard, and the change if it had', () => {
+  const { id, n } = round();
+  store.saveEarly(id, n, { id: 'Q2', choice: 1 });
+  store.saveEarly(id, n, { id: 'Q2', choice: 0 });
+  assert.deepEqual(heard(id, n), []);
+  store.saveEarly(id, n, { id: 'Q2', choice: 1 });
+  tell(id, n);
+  store.saveEarly(id, n, { id: 'Q2', choice: 1, accepted: false });
+  assert.deepEqual(heard(id, n), [], 'the same answer is told once');
+  assert.equal(store.saveEarly(id, n, { id: 'Q2', choice: 0 }), true);
+  const msg = tell(id, n);
+  assert.match(msg, /Q2 Is there a seat limit\?: Yes\n {2}This replaces the answer you were given before: No/);
+  assert.match(msg, /changed an answer you already had/);
+  assert.deepEqual(heard(id, n), []);
+});
+
+test('an answer told early is not listed as still open when another one comes', () => {
+  const { id, n } = round();
+  store.saveEarly(id, n, { id: 'Q1', choice: 1 });
+  assert.match(tell(id, n), /do not have yet: Q2/);
+  store.saveEarly(id, n, { id: 'Q2', choice: 1 });
+  assert.doesNotMatch(tell(id, n), /do not have yet/);
+});
+
+test('a round whose early answer was told before bateson kept what it told is not told again', () => {
+  const { id, n } = round();
+  store.saveEarly(id, n, { id: 'Q1', choice: 1 });
+  fs.writeFileSync(path.join(store.getItem(id)!.dir, `v${n}`, 'early', 'Q1.reported.json'), JSON.stringify({ at: new Date().toISOString() }));
+  assert.deepEqual(heard(id, n), []);
+});
+
+test('an add written on an answer they have since changed puts nothing in the round until the agent has seen the change', () => {
+  const { id, n } = round();
+  store.saveEarly(id, n, { id: 'Q2', choice: 1 });
+  tell(id, n);
+  store.saveEarly(id, n, { id: 'Q2', choice: 0 });
+  const more = [q('Q3', 'Do invites expire?')];
+  const r = add(id, more);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, new RegExp(`^waiting ${id} v${n}\nNothing was added yet`), 'the line the wake-up hook reads');
+  assert.match(r.stdout, /This replaces the answer you were given before: No/);
+  assert.deepEqual(ids(id), ['Q1', 'Q2']);
+  assert.match(add(id, more).stdout, /Added Q3/);
+  assert.deepEqual(ids(id), ['Q1', 'Q2', 'Q3']);
 });
 
 test('after an add the wake-up hook goes on waiting for the whole round, and a git add in a folder called bateson starts none', async () => {

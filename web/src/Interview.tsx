@@ -139,17 +139,17 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
 
   const set = (id: string, patch: Partial<Draft>) => setDrafts((ds) => ({ ...ds, [id]: { ...ds[id], ...patch, touched: true } }));
 
-  // A question marked `opens` decides later ones: its answer goes to the agent as you move past it, so the
-  // agent can draft the follow-ups while you answer the rest.
+  // Each answer goes to the server as you move past it. One that goes against the recommendation, or that the agent
+  // asked for early (`opens`), it hands to the agent, which can write follow-ups while you answer the rest.
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
   // Kept across a reload too, so an early answer already sent is not sent again.
   const { ref: reported, save: saveReported } = useKeptRef<Record<string, string>>(`${kk}:reported`, () => ({}));
   const reportEarly = (qi: number) => {
     const x = qs[qi];
-    if (!x?.opens) return;
+    if (!x) return;
     const a = answerOf(x, draftsRef.current[x.id]);
-    if (a.choice == null && !a.other) return;
+    if (a.choice == null && !a.other && !a.images?.length) return;
     const key = JSON.stringify(a);
     if (reported.current[x.id] === key) return;
     reported.current[x.id] = key;

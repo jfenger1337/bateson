@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import store, { PORT, reviewer, Reviewer, BODY_TYPES } from '../lib/store.ts';
-import { KINDS, toAnswer, attachImages } from '../lib/kinds.ts';
+import { KINDS, toAnswer, attachImages, formatEarly } from '../lib/kinds.ts';
 import { peek, awaitDecision, collect, own, claim, pendingFor, mayWaitOn } from '../lib/delivery.ts';
 import { agent, canWake, currentSession } from '../lib/agent.ts';
 import { recall, formatRecalled } from '../lib/recall.ts';
@@ -54,12 +54,13 @@ Interview round JSON:
   { "questions": [ { "id": "Q1", "title": "Install scope", "body": "markdown: the question and its trade-offs",
                      "options": [ { "label": "Global", "description": "why" }, ... ], "recommended": 0,
                      "recommendation": "markdown: why, and on what conditions, without repeating the option's name",
-                     "opens": true, "show": "shots/install.png" } ] }
+                     "show": "shots/install.png" } ] }
   A round has two or more questions: a single question is asked in chat, never sent.
   Options come in a natural order (smallest change first, cheapest first), never by preference. A yes or no question
   has one option, your answer. "recommendation" shows under the recommended option; picking the recommended option accepts it whole, and the answer quotes it.
-  "opens": true marks a question whose answer decides later questions. Its answer reaches you early,
-  while they are on the rest of the round, so you can add its follow-ups with \`bateson add\`.
+  An answer that goes against your recommendation reaches you early, while they are on the rest of the round, so you
+  can add its follow-ups with \`bateson add\`. One that takes it does not, unless you mark the question "opens": true:
+  do that only when even your recommended answer leaves a detail they must decide.
   "show", on a question or on an option: the thing the question is about, shown with it. A path to an image (png, jpg,
   gif, webp, svg), a recording (mp4, webm, mov: played with a timeline) or a sound (wav, mp3, m4a, aiff: played when
   the reviewer points at its option), or to a text file with lines ("src/app.css:10-30", at most 60), or a localhost URL shown
@@ -373,6 +374,15 @@ function cmdAdd(o: Args) {
   const v = store.currentVersion(item);
   const round = readRound(o.questions, process.cwd(), store.attachments(item, v.n).length);
   if (!store.readConfig().preview && looksAt(round.questions)) die(`${Reviewer()} has the preview panel turned off in Settings, so nothing in "show" would be seen (a sound on an option still plays). Add the questions without it.`);
+  // An answer they changed while these were being written: the questions may follow from the old one, and nothing takes
+  // them out of the round again, so the agent looks at them once more first.
+  const changed = store.readDecision(item, v.n) ? [] : store.unreportedEarly(item, v.n).filter((a) => a.was);
+  if (changed.length) {
+    store.markEarlyReported(item, v.n, changed);
+    console.log(`waiting ${id} v${v.n}`);
+    console.log(`Nothing was added yet: ${reviewer()} changed an answer while you wrote. Check your questions against it, then run the command again with those that still hold.\n\n${formatEarly(item, v.n, changed)}`);
+    return;
+  }
   const { n, late } = check(() => store.addQuestions(id, round.questions, round.files.filter((f) => typeof f !== 'string')));
   if (late) {
     // Sent in the meantime: hand the answers over here, if they are this session's to take, as rearm does.

@@ -74,7 +74,7 @@ The queue is plain files in `~/.bateson/` (or `$BATESON_HOME`). This is the cont
 { "questions": [ { "id": "Q1", "title": "...", "body": "markdown", "options": [ { "label": "...", "description": "..." } ], "recommended": 0 } ] }
 ```
 
-A question with `"opens": true` decides later ones: its answer reaches the agent as you go past it. One with `added` (a time) was put in the round while it waited, by `bateson add`; those added together share it. Adding rewrites `body.json` and leaves an `added-<id>.json` beside it, which tells the app to look: the version keeps its number and its `createdAt`, so your answers so far, and a decision on it, still count. A question that came as you sent the round has no answer, and the agent is told it may not have been seen.
+An answer that goes against the recommendation (another option, or your own) reaches the agent as you go past it. With `"opens": true` on the question, so does any other answer to it. One with `added` (a time) was put in the round while it waited, by `bateson add`; those added together share it. Adding rewrites `body.json` and leaves an `added-<id>.json` beside it, which tells the app to look: the version keeps its number and its `createdAt`, so your answers so far, and a decision on it, still count. A question that came as you sent the round has no answer, and the agent is told it may not have been seen.
 
 ## body.json (findings)
 

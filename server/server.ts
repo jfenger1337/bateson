@@ -195,7 +195,8 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
     return c.json({ ok: store.saveKept(c.req.param('id'), n, at, { savedAt, values: values as Record<string, unknown> }) });
   });
 
-  // An answer to a question marked `opens`, given before the rest of the round: the waiting agent drafts its follow-ups.
+  // An answer, as you go past its question. The store keeps the ones the waiting agent should have before the rest of
+  // the round, to write follow-ups (store.ts tellsEarly).
   app.post('/api/items/:id/early', async (c) => {
     const { n, answer } = ((await json(c)) || {}) as { n?: unknown; answer?: unknown };
     try { return c.json({ ok: store.saveEarly(c.req.param('id'), typeof n === 'number' ? n : NaN, answer) }); }
