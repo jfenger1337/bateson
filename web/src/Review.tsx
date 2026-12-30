@@ -458,7 +458,7 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
 
   // Jumping between a reply's card and its passage: the view glides to it, and both light up for a moment.
   const glide = (top: number, bottom: number) => {
-    const upper = (document.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0) + 16;
+    const upper = underBar() + 16;
     const foot = (document.querySelector('.decide')?.getBoundingClientRect().top ?? window.innerHeight) - 16;
     if (top >= upper && bottom <= foot) return;
     const by = top - upper - Math.max(0, (foot - upper - (bottom - top)) / 3);
@@ -779,6 +779,9 @@ function Where({ anchor }: { anchor: Anchor }) {
 
 const focusNote = () => document.querySelector<HTMLTextAreaElement>('.note-field')?.focus({ preventScroll: true });
 
+/** Where the page is clear of what sits over it at the top: the bar, and on a diff the name of the file under it. */
+const underBar = () => (document.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0) + (document.querySelector<HTMLElement>('.diff-path')?.offsetHeight ?? 0);
+
 /** Focus the open note and bring it into view, with the passage it is about above it when both fit: between the
  *  bar at the top and the decision bar at the foot, which both sit over the page. */
 function reveal() {
@@ -788,7 +791,7 @@ function reveal() {
   // Where it lands, not where its drop-in starts (8px higher): offsets from the notes, which are not animated.
   const notes = card.offsetParent?.getBoundingClientRect().top ?? 0;
   const box = { top: notes + card.offsetTop, bottom: notes + card.offsetTop + card.offsetHeight };
-  const top = (document.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0) + 16;
+  const top = underBar() + 16;
   const foot = (document.querySelector('.decide')?.getBoundingClientRect().top ?? window.innerHeight) - 16;
   // The passage is the block just above the note; 120px of it is enough to see what the note is on.
   const from = Math.max(box.top - 120, box.bottom - (foot - top));

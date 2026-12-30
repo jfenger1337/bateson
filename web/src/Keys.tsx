@@ -41,12 +41,14 @@ const SECTIONS: { where: Where | 'anywhere'; title: string; rows: Row[] }[] = [
       ['Send back', 'S'],
       ['Comment on what you selected', 'Type'],
       ['Comment on what you point at', 'C'],
+      ['Go to a file of a diff', 'F'],
       ['Later', 'L'],
       ['Drop', '⇧D'],
     ],
   },
   {
     where: 'anywhere', title: 'Anywhere', rows: [
+      ['What is next', 'Q'],
       ['Undo a decision', `${MOD}Z`],
       ['Settings', `${MOD},`],
       ['The keys of the buttons on screen', `Hold ${MOD.replace('+', '')}`],

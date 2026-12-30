@@ -70,9 +70,12 @@ enum Main {
 
 struct Summary: Decodable {
   struct Waiting: Decodable { let id: String; let n: Int?; let title: String; let repo: String? }
+  /// An agent waiting on you in its own terminal (lib/store.ts stuck). Absent from a server older than the app.
+  struct Stuck: Decodable { let sessionId: String; let repo: String; let title: String?; let what: String; let since: String }
   struct Config: Decodable { let blocked: String; let sound: Bool; let hotkey: String; let theme: String? }
   let count: Int
   let waiting: [Waiting]
+  let stuck: [Stuck]?
   let config: Config?
 }
 
@@ -408,8 +411,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
       showing.insert(round(w))
       if mode == "notify-forward" { show() }
     }
+    // An agent waiting in its own terminal: said once per prompt there. bateson is not brought forward for it, whatever
+    // the setting, since the answer is not given here.
+    let prompt = { (w: Summary.Stuck) in "terminal:\(w.sessionId)#\(w.since)" }
+    let stuck = s.stuck ?? []
+    for w in stuck where !notified.contains(prompt(w)) {
+      notified.insert(prompt(w))
+      if firstPoll || mode == "none" { continue }
+      let content = UNMutableNotificationContent()
+      content.title = "An agent is waiting in its terminal"
+      content.body = "\(w.title ?? (w.repo.isEmpty ? "A session" : w.repo)) \(w.what)"
+      if s.config?.sound ?? true { content.sound = UNNotificationSound(named: UNNotificationSoundName("Notify.wav")) }
+      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: prompt(w), content: content, trigger: nil))
+      showing.insert(prompt(w))
+    }
     // A session that stopped waiting (answered, or cancelled by its agent) takes its notification with it.
-    let stale = showing.subtracting(s.waiting.map(round))
+    let stale = showing.subtracting(s.waiting.map(round) + stuck.map(prompt))
     if !stale.isEmpty {
       UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: Array(stale))
       showing.subtract(stale)

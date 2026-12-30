@@ -13,10 +13,10 @@ import { Loading } from './Loading';
 import { Spinner } from '@/components/ui/spinner';
 import { Toaster, toast } from 'sonner';
 import { Settings as Gear, Keyboard } from 'lucide-react';
-import { MAC, MOD, MOD_KEY, modHeld } from './lib/keys';
+import { keyOf, MAC, MOD, MOD_KEY, modHeld } from './lib/keys';
 import { setTheme } from '@/lib/theme';
 import { setMotion, swap } from '@/lib/motion';
-import { forgetKept } from '@/lib/kept';
+import { forgetKept, takeKept } from '@/lib/kept';
 import * as notify from '@/lib/notify';
 import { Logo } from './Logo';
 import { Pixel } from './Pixel';
@@ -24,6 +24,7 @@ import { QueueCount, useArrival } from './Queue';
 import { RestartButton } from './Update';
 import { AppMenu } from './Menu';
 import { KeysSheet, type Where } from './Keys';
+import { Next } from './Next';
 
 const KEYS_HOLD_MS = 500; // ⌘ held alone this long shows the key hints: the wait a resting pointer gets (app.css)
 
@@ -49,7 +50,7 @@ function early(): Promise<Answer> | undefined {
   return p instanceof Promise ? (p as Promise<Answer>) : undefined;
 }
 
-interface Held { id: string; n: number; at: string; decision: Decision; label: string; timer: number; done?: boolean; undone?: boolean; sent?: boolean; undo?: () => void }
+interface Held { id: string; n: number; at: string; decision: Decision; label: string; timer: number; until?: number; done?: boolean; undone?: boolean; sent?: boolean; undo?: () => void }
 
 export function App() {
   const [state, setState] = useState<State | null>(null);
@@ -78,6 +79,9 @@ export function App() {
   // The item on screen stays in front while it is still waiting, so a revision or a waiting session arriving
   // elsewhere does not pull it away mid-comment. Later clears it, to let the queue move on.
   const shownRef = useRef<string | undefined>(undefined);
+  // Those you left for one you picked from the list of what is next, the latest first: they come back in that order,
+  // before the rest of the queue.
+  const leftRef = useRef<string[]>([]);
 
   // The server says "change" for any file in the queue, agents' comings and goings included, and every 15 seconds
   // regardless. Most of those change nothing on screen, so an answer like the last one is let go, and the item in
@@ -97,7 +101,8 @@ export function App() {
     const q = new URLSearchParams();
     const skip = heldRef.current.map((h) => h.id).join(',');
     if (skip) q.set('skip', skip);
-    if (shownRef.current) q.set('prefer', shownRef.current);
+    const prefer = [shownRef.current, ...leftRef.current].filter(Boolean).join(',');
+    if (prefer) q.set('prefer', prefer);
     const mine = ++asked.current;
     flying.current++;
     try {
@@ -115,6 +120,10 @@ export function App() {
       setFailed(false);
       if (text === lastText.current) { shownRef.current = lastShown.current; return; }
       const s: State = JSON.parse(text);
+      const view = s.current ? `${s.current.id}:${s.current.version.n}:${s.current.version.createdAt}` : '';
+      // What was left unsent on an item coming to the front, here or in another window. Not on the one already in
+      // front, where this page goes on from its own; and not part of the item, which reads the same without it.
+      if (s.current) { if (lastView.current !== view) takeKept(s.current); delete s.current.kept; }
       // The item in front of you went because its agent cancelled it (you told it to stop, in its terminal):
       // say so, rather than have it vanish.
       const gone = lastShown.current && lastShown.current !== s.current?.id ? s.cancelled?.find((c) => c.id === lastShown.current) : undefined;
@@ -123,12 +132,12 @@ export function App() {
       for (const c of s.cancelled || []) forgetKept(c.id);
       lastText.current = text;
       shownRef.current = lastShown.current = s.current?.id;
+      leftRef.current = leftRef.current.filter((id) => s.queue.some((x) => x.id === id) || heldRef.current.some((h) => h.id === id));
       // Where there is no Mac app to say a session is waiting on you, the page says it (lib/notify.ts).
-      if (!MAC) notify.update(s.queue, s.config);
+      if (!MAC) notify.update(s.queue, s.stuck ?? [], s.config);
       const put = () => setState((prev) => (prev?.current && s.current && JSON.stringify(prev.current) === JSON.stringify(s.current) ? { ...s, current: prev.current } : s));
       // Another thing in front (the next item, a new version of this one, the empty page): the old leaves as it
       // arrives. Behind settings nothing on screen changes, and the first answer has nothing to leave.
-      const view = s.current ? `${s.current.id}:${s.current.version.n}:${s.current.version.createdAt}` : '';
       if (lastView.current !== undefined && lastView.current !== view && !settingsRef.current) swap('item', () => flushSync(put)); else put();
       lastView.current = view;
       if (s.config) { undoMs.current = s.config.undoSeconds * 1000; setTheme(s.config.theme); setMotion(s.config.motion); }
@@ -226,6 +235,7 @@ export function App() {
     heldRef.current = [...heldRef.current, h]; // at once, not at the next render
     if (ms <= 0) { setHeld((hs) => [...hs, h]); commit(h); return; }
     h.timer = window.setTimeout(() => commit(h), ms);
+    h.until = Date.now() + ms;
     const undo = () => {
       if (h.done) return;
       h.done = true;
@@ -247,6 +257,16 @@ export function App() {
       return;
     }
     if (shownRef.current === item.id) shownRef.current = undefined;
+    leftRef.current = leftRef.current.filter((id) => id !== item.id);
+    load();
+  }, [load]);
+
+  /** One picked from the list of what is next: it comes to the front, and the one it takes the place of is next. */
+  const [nextOpen, setNextOpen] = useState(false);
+  const pick = useCallback((id: string) => {
+    const from = shownRef.current;
+    leftRef.current = [from, ...leftRef.current].filter((x, i, all): x is string => !!x && x !== id && all.indexOf(x) === i);
+    shownRef.current = id;
     load();
   }, [load]);
 
@@ -343,6 +363,21 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
+  // Q opens the list of what is next. In it, every key is its own (Next.tsx).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (keyOf(e) !== 'q' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
+      // With words selected it is the first letter of a comment on them (typeToComment.ts), and over a picture at full
+      // size any key puts the picture back, and does only that.
+      if (!listedRef.current || document.querySelector('.pick-btn, .zoomed')) return;
+      // Caught on the way down and stopped here: a letter with no meaning of its own starts your own answer on a question.
+      e.preventDefault(); e.stopImmediatePropagation();
+      setNextOpen(true);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+
   // ⌘Z undoes the newest decision still on hold: the one the bar offers to take back.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -382,6 +417,13 @@ export function App() {
   // How much is waiting besides what is on screen: a quiet count, so one thing at a time never hides how many.
   const others = state ? state.queue.filter((r) => settings || r.id !== item?.id) : [];
   const arrival = useArrival(state?.queue, item?.id);
+  // And who is waiting on you outside bateson, in a terminal of their own.
+  const stuck = state?.stuck ?? [];
+  // The list of both is beside an item only: the empty page has nothing waiting, and says who is in a terminal itself.
+  const listed = !failed && !locked && !settings && !!item && others.length + stuck.length > 0;
+  const listedRef = useRef(false);
+  listedRef.current = listed;
+  useEffect(() => { if (!listed) setNextOpen(false); }, [listed]);
   const where: Where = settings || !item ? 'none' : item.kind === 'interview' ? 'interview' : item.kind === 'findings' ? 'findings' : 'review';
 
   // Toasts sit just above the decision bar, which grows to two rows in a narrow window and is gone when the
@@ -426,7 +468,7 @@ export function App() {
           {said ? (
             <span key={said.id} className="bar-sentence said" role="status">
               <span>{said.label}</span>
-              <button type="button" className="btn-link inline bar-undo" onClick={said.undo}>Undo</button>
+              <button type="button" className="btn-link inline bar-undo" onClick={said.undo}>Undo<UndoLeft until={said.until ?? 0} ms={undoMs.current} /></button>
               <span className="bar-key" aria-hidden>{MOD}Z</span>
             </span>
           ) : named && (!titleOnPage || project) && (
@@ -456,8 +498,10 @@ export function App() {
               <RestartButton className="btn-link inline" state={state.update.state} label="Restart to finish" />
             </span>
           )}
-          {!failed && !locked && others.length > 0 && (
-            <QueueCount rows={others} arrival={arrival} label={settings ? `${others.length} waiting` : `${others.length} more after this`} />
+          {listed && <Next rows={others} stuck={stuck} arrival={arrival} open={nextOpen} onOpen={setNextOpen} onPick={pick} />}
+          {/* Over Settings there is nothing to pick for: the count, and what they are when you point at it. */}
+          {!failed && !locked && settings && others.length > 0 && (
+            <QueueCount rows={others} arrival={arrival} label={`${others.length} waiting`} />
           )}
         </div>
       </header>
@@ -473,7 +517,7 @@ export function App() {
               ? <Findings key={viewKey} item={item} onDecide={decide} onLater={later} />
               : <Review key={viewKey} item={item} onDecide={decide} onLater={later} />
         ) : (
-          <Empty agents={state.agents ?? []} writing={state.writing ?? []} amas={state.amas ?? []} update={state.update} onUpdate={() => setSettings(true)} />
+          <Empty agents={state.agents ?? []} stuck={state.stuck ?? []} writing={state.writing ?? []} amas={state.amas ?? []} update={state.update} onUpdate={() => setSettings(true)} />
         )}
       </main>
 
@@ -504,6 +548,15 @@ export function App() {
 }
 
 
+/**
+ * The line under Undo, running out with the time to press it. Worked out once, as it appears: the decision before this
+ * one, back in the bar after an Undo, has only what is left of its own.
+ */
+function UndoLeft({ until, ms }: { until: number; ms: number }) {
+  const [style] = useState(() => ({ animationDuration: `${ms}ms`, animationDelay: `${Math.min(0, until - Date.now() - ms)}ms` }));
+  return <span className="undo-left" style={style} aria-hidden />;
+}
+
 /** Where an answer goes when no agent is waiting for it, so you know it will not wake anything now. */
 /** Whether the answer reaches the agent that asked, said above the decision buttons when it would not at once. */
 export function Reach({ item }: { item: Item }) {
@@ -529,6 +582,8 @@ function reachLine(item: Item, short = false) {
 let tabbed = false;
 window.addEventListener('keydown', (e) => { if (e.key === 'Tab') tabbed = true; }, true);
 window.addEventListener('pointerdown', () => { tabbed = false; }, true);
+/** Whether the focus is where the mouse, or a shortcut, left it: not moved there with Tab. */
+export const byMouse = () => !tabbed;
 
 /**
  * A key pressed on a button, a link, or anything else Tab brought the focus to: the key is that element's. An

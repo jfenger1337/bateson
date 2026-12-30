@@ -69,6 +69,8 @@ const ENTRIES = () => (built ??= {
     { matcher: 'Bash', hooks: [hook('rewake.mjs', { asyncRewake: true, timeout: REWAKE_TIMEOUT_S, rewakeSummary: 'bateson: a response arrived, or a wait was renewed', rewakeMessage: 'From bateson' })] },
     { matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash', hooks: [hook('remind.mjs', { timeout: 10 })] },
   ],
+  // Not waited for (async): the prompt it reports on is never held up by it, nor answered.
+  PermissionRequest: { hooks: [hook('stuck.mjs', { async: true, timeout: 10 })] },
   UserPromptSubmit: { hooks: [hook('catchup.mjs', { timeout: 10 })] },
   SessionStart: { hooks: [hook('catchup.mjs', { timeout: 10 })] },
   Stop: { hooks: [hook('nudge.mjs', { timeout: 10 })] },
@@ -126,7 +128,7 @@ export function writeHooks({ file = SETTINGS, uninstall = false } = {}): { chang
     const isOurs = (h: unknown) => String((h as Loose | null | undefined)?.command || '').includes(quoted(HOOKS + '/').slice(1, -1));
     // In an entry with the mark, a bateson hook from another checkout (the folder moved, or a second clone installed
     // from) is ours too: kept as yours, it would run beside the new one, and no uninstall would ever take it out.
-    const OTHER = /[\\/]hooks[\\/](ask|rewake|remind|catchup|nudge)\.(mjs|ts)"$/;
+    const OTHER = /[\\/]hooks[\\/](ask|rewake|remind|catchup|nudge|stuck)\.(mjs|ts)"$/;
     const isAnyOurs = (h: unknown) => isOurs(h) || OTHER.test(String((h as Loose | null | undefined)?.command || ''));
     hooks[event] = listed.flatMap((x) => {
       const e = x as Loose | null | undefined;

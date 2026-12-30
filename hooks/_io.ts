@@ -9,6 +9,10 @@ import { logHookError } from '../lib/store.ts';
 export interface HookInput {
   hook_event_name?: string; session_id?: string; cwd?: string; transcript_path?: string; tool_name?: string; prompt?: string;
   tool_input?: { command?: string; file_path?: string; notebook_path?: string; questions?: unknown };
+  /** tool_input as it came, whatever the tool: nothing in it is checked. */
+  tool_given?: { [key: string]: unknown };
+  /** Stop: the words the turn ended with. */
+  last_assistant_message?: string;
   tool_response?: unknown;
 }
 
@@ -27,6 +31,7 @@ export function input(): HookInput {
     hook_event_name: str(h.hook_event_name), session_id: str(h.session_id), cwd: str(h.cwd),
     transcript_path: str(h.transcript_path), tool_name: str(h.tool_name), prompt: str(h.prompt),
     tool_input: t && { command: str(t.command), file_path: str(t.file_path), notebook_path: str(t.notebook_path), questions: t.questions },
+    tool_given: t, last_assistant_message: str(h.last_assistant_message),
     tool_response: h.tool_response,
   };
 }

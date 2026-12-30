@@ -28,6 +28,8 @@ const DIST = path.join(HERE, '..', 'web', 'dist');
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 const PAGE_SEEN_MS = 20_000;
 const TICKET_MS = 30_000;
+/** The most of your unsent work kept for one item, in characters: it is words, pictures are saved apart. */
+const KEPT_MAX = 1_000_000;
 
 /** The app without a socket. `changed` and `rebuilt` are how pages hear about the queue and a new build. */
 export function createApp({ dist = DIST, updater: given, key = accessKey(), reveal = showFile }: { dist?: string | null; updater?: ReturnType<typeof openUpdater>; key?: string; reveal?: (file: string) => boolean } = {}) {
@@ -155,10 +157,15 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
     c.header('x-bateson-told', String(told));
     const state = stateView({
       skip: (c.req.query('skip') || '').split(',').filter(Boolean),
-      prefer: c.req.query('prefer') || undefined,
+      prefer: (c.req.query('prefer') || '').split(',').filter(Boolean),
     });
     // How the page names the item's files: by an address of their own, which a picture or a video can load.
-    if (state.current) state.current.fileToken = fileToken(key, state.current.id);
+    if (state.current) {
+      state.current.fileToken = fileToken(key, state.current.id);
+      const item = store.getItem(state.current.id);
+      const kept = item && store.readKept(item);
+      if (kept) state.current.kept = kept;
+    }
     return c.json(state);
   });
 
@@ -174,6 +181,18 @@ export function createApp({ dist = DIST, updater: given, key = accessKey(), reve
     try { store.decide(item.id, typeof n === 'number' ? n : NaN, decision, { at: typeof at === 'string' ? at : undefined }); }
     catch (e) { const { message, code } = e as NodeJS.ErrnoException; return c.json({ error: message, code }, 409); }
     return c.json({ ok: true });
+  });
+
+  // What you have done on an item and not sent, saved as you go, so closing bateson loses none of it. One that comes
+  // too late (you sent it, or a newer version is there) is let go: there is nothing left for it to be about.
+  app.put('/api/items/:id/kept', async (c) => {
+    const text = await c.req.text();
+    if (text.length > KEPT_MAX) return c.json({ error: 'Too much to keep' }, 413);
+    let body: { n?: unknown; at?: unknown; savedAt?: unknown; values?: unknown } | null = null;
+    try { body = JSON.parse(text); } catch { /* said below */ }
+    const { n, at, savedAt, values } = body || {};
+    if (typeof n !== 'number' || typeof at !== 'string' || typeof savedAt !== 'number' || !values || typeof values !== 'object' || Array.isArray(values)) return c.json({ error: 'Bad request' }, 400);
+    return c.json({ ok: store.saveKept(c.req.param('id'), n, at, { savedAt, values: values as Record<string, unknown> }) });
   });
 
   // An answer to a question marked `opens`, given before the rest of the round: the waiting agent drafts its follow-ups.
@@ -338,7 +357,8 @@ export function pagePolicy(html: string) {
 // Files in the queue's folder that no page shows: the logs and the server's own marks, the last colour given, a session's working-tree
 // record (lib/worktree.ts), and a file still being written (it is renamed into place, and that is seen).
 const UNSHOWN = /^(server\.(log|pid|stop|error)|hooks\.log(\.old)?|hue\.json|key)$/;
-const UNSHOWN_ANYWHERE = /\.(tmp|tree)$/;
+// Nor what a page keeps of your unsent work: it is written as you type, and the page that wrote it has it already.
+const UNSHOWN_ANYWHERE = /\.(tmp|tree)$|(^|[\\/])kept\.json$/;
 // What bateson worked out from the queue and kept (store.writeCache): it says nothing the queue's own files do not.
 const UNSHOWN_UNDER = /^cache([\\/]|$)/;
 
@@ -391,6 +411,34 @@ export function watchQueue(root: string, changed: () => void, { settle = 40, mos
   return { close: () => { clearTimeout(timer); watcher.close(); } };
 }
 
+/**
+ * Agents waiting on you in their own terminals (store.stuck) are found in Claude Code's list of running sessions, which
+ * is not in the queue's folder: that list is watched too. Pages, and the Mac app, are told only when who is stuck
+ * changed, not each time a session starts or ends a turn. One that has not waited long enough to be said is looked
+ * at again when it has. Returns the look itself, for the pulse in start(): a folder that is not there yet, and a
+ * terminal closed on its prompt, are caught by that.
+ */
+export function watchStuck(changed: () => void, dir = store.claudeSessionsDir()) {
+  let said = JSON.stringify(store.stuck().list);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let watcher: fs.FSWatcher | null = null;
+  const soon = (ms = 50) => { clearTimeout(timer); timer = setTimeout(look, ms); };
+  function look() {
+    if (!watcher && dir) try {
+      watcher = fs.watch(dir, () => soon());
+      watcher.on('error', () => { watcher?.close(); watcher = null; });
+    } catch { /* no such folder yet */ }
+    try {
+      const { list, next } = store.stuck();
+      const now = JSON.stringify(list);
+      if (now !== said) { said = now; changed(); }
+      if (next !== null) soon(Math.max(50, next - Date.now() + 20));
+    } catch (e) { console.error('bateson: looking for agents stuck in a terminal failed:', e); }
+  }
+  look();
+  return Object.assign(look, { close: () => { clearTimeout(timer); watcher?.close(); } });
+}
+
 /** A file selected in Finder or Explorer; where there is neither, its folder opened, if anything can open one. */
 function showFile(file: string): boolean {
   const onPath = (exe: string) => (process.env.PATH || '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, exe)));
@@ -423,15 +471,16 @@ export async function start() {
   // Once a day, if Settings allows, ask GitHub whether there is a newer version. The first look waits a minute,
   // so a server that keeps restarting does not ask each time.
   updater.recover();
-  const look = () => { if (store.readConfig().updates && due(updater.read())) updater.check().catch(() => {}); };
-  setTimeout(look, 60_000);
-  setInterval(look, 3600_000);
+  const newer = () => { if (store.readConfig().updates && due(updater.read())) updater.check().catch(() => {}); };
+  setTimeout(newer, 60_000);
+  setInterval(newer, 3600_000);
   // Every minute: has the checkout moved to another commit than this server runs (lib/update.ts)? Two git commands
   // when it has not.
   setInterval(() => { updater.sync().catch(() => {}); }, 60_000);
   // Done items are read once and kept, which needs the watcher to say what changed.
   store.keepDone();
   watchQueue(store.ROOT, changed);
+  const look = watchStuck(changed);
   // Some changes leave no file event: a waiting hook that dies, a Claude Code session that ends, an answer older
   // than a window the page counts in. So every 15 seconds, while a page is open, the state is worked out here, and
   // the pages hear of it only if it reads differently, with each waiting item's reach (lib/delivery.ts) too. Each
@@ -440,6 +489,7 @@ export async function start() {
   // open nothing is dropped, so the window a question opens is not kept waiting for the whole history to be read.
   let pulse = '';
   setInterval(() => {
+    look();
     if (!pages()) return;
     // An error here would end the server (nothing catches it in a timer): it is logged, and the next pulse tries again.
     try {

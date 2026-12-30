@@ -111,7 +111,7 @@ test('outside Claude Code, a hook on an old Node does nothing, as it would on a 
 });
 
 test('every hook in the settings is a launcher that runs on this Node', () => {
-  for (const name of ['catchup', 'nudge', 'remind', 'rewake']) {
+  for (const name of ['catchup', 'nudge', 'remind', 'rewake', 'stuck']) {
     const r = spawnSync(process.execPath, [path.join(ROOT, 'hooks', `${name}.mjs`)], { env: childEnv(), cwd: REPO, input: '{}', encoding: 'utf8' });
     assert.equal(r.status, 0, `${name}: ${r.stderr}`);
   }

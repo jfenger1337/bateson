@@ -8,6 +8,7 @@ import { keyOf } from './lib/keys';
 import type { Decision, Finding, Item, Mark } from '@lib/types';
 import { Markdown } from './Markdown';
 import { Ring } from './Ring';
+import { CodeLines } from './Code';
 import { isTyping, onTabbedButton, Reach } from './App';
 
 // Findings one at a time, like an interview. K keeps, X dismisses (with an optional reason), C comments. A finding
@@ -166,12 +167,7 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
             {f.file && <span className="rec">{f.file}{f.line ? `:${f.line}` : ''}</span>}
           </p>
           {f.excerpt && (
-            <div className="fd-code" aria-label={`${f.file} around line ${f.line}`}>
-              {f.excerpt.lines.map((l, i) => {
-                const n = f.excerpt!.start + i;
-                return <div key={n} className={`fd-line${n === f.line ? ' here' : ''}`} data-n={n}><code>{l || '​'}</code></div>;
-              })}
-            </div>
+            <CodeLines file={f.file ?? ''} start={f.excerpt.start} lines={f.excerpt.lines} here={f.line} label={`${f.file} around line ${f.line}`} />
           )}
           {f.body && <Markdown className="prose q-body" text={f.body} />}
           {!!f.images?.length && (

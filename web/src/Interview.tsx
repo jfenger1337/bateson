@@ -5,6 +5,7 @@ import { easeHeight, easeNote, press, reduced, swap } from './lib/motion';
 import type { Anchor, Answer, Asked, Comment, Decision, Item, Question, Round, Show } from '@lib/types';
 import { Markdown } from './Markdown';
 import { Ring } from './Ring';
+import { CodeLines } from './Code';
 import { isTyping, onTabbedButton, Reach } from './App';
 import { ArrowRight, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -886,29 +887,12 @@ function Example({ html }: { html: string }) {
   return <iframe key={html} ref={ref} className="shown-live" src="/example.html" onLoad={give} title="Example" sandbox="allow-scripts" style={{ '--fit-h': `${Math.max(200, h)}px` } as React.CSSProperties} />;
 }
 
-// highlight.js is a third of the app's library code, and only lines shown with a question use it: it is fetched
-// the first time some are, and they show plain until it arrives (a moment, from this machine).
-let highlighter: typeof import('./lib/highlight') | null = null;
-let fetching: Promise<void> | null = null;
-
-/** Lines of a file, in colour. Coloured once per excerpt, not on every keystroke in the answer below them. */
+/** Lines of a file, in colour, under its name. */
 function Lines({ show: s }: { show: Extract<Show, { lines: string[] }> }) {
-  const [, arrived] = useState(!!highlighter);
-  useEffect(() => {
-    if (!highlighter) (fetching ??= import('./lib/highlight').then((m) => { highlighter = m; })).then(() => arrived(true), () => {});
-  }, []);
-  const hl = highlighter;
-  const html = useMemo(() => s.lines.map((l) => (l && hl ? hl.highlightLine(s.file, l) : null)), [s.file, s.lines, hl]);
   return (
     <figure className="shown-text">
       <figcaption className="rec">{s.file}</figcaption>
-      <div className="fd-code" aria-label={`${s.file} from line ${s.start}`}>
-        {s.lines.map((l, k) => (
-          <div key={k} className="fd-line" data-n={s.start + k}>
-            {html[k] != null ? <code dangerouslySetInnerHTML={{ __html: html[k]! }} /> : <code>{l || '\u200b'}</code>}
-          </div>
-        ))}
-      </div>
+      <CodeLines file={s.file} start={s.start} lines={s.lines} label={`${s.file} from line ${s.start}`} />
     </figure>
   );
 }
