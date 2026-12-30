@@ -183,7 +183,7 @@
 
 .options { margin: var(--space-16) 0 0 28px; display: flex; flex-direction: column; gap: var(--space-2); }
 .opt, .own-open {
-  display: grid; grid-template-columns: 30px 1fr auto; align-items: start; width: 100%; padding: var(--space-10) var(--space-12);
+  display: grid; grid-template-columns: 24px 1fr auto; align-items: start; width: 100%; padding: var(--space-10) var(--space-12);
   border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--ink);
   font: inherit; text-align: left; cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), scale var(--dur-instant) var(--ease-out);
@@ -195,20 +195,20 @@ button.opt:active, .own-open:active { scale: 0.985; }
    are the transition's above, in its order, with the background's taken out. */
 .opt:hover, .own-open:hover { background: var(--hover); transition-duration: 0s, var(--dur-fast), var(--dur-instant); }
 .opt.chosen { background: var(--surface); border-color: var(--border); }
-/* The recommendation, preselected but not yet yours: the dashed ring and the word say so; the row itself stays bare. */
+/* The recommendation, preselected but not yet yours: the dashed line and the word say so; the row itself stays bare. */
 .opt.assumed { background: transparent; border-color: transparent; }
 .opt.assumed:hover { background: var(--hover); }
-.opt-ring { display: flex; padding-top: 1px; color: var(--faint); }
-.opt.chosen .opt-ring { color: var(--ink); }
-/* The letter that picks the option sits in its ring: what you read is the key you press. Muted until you point
-   at the option or it is yours. */
+/* The letter that picks the option (Letter.tsx): what you read is the key you press. Muted until you point at the
+   option or it is chosen. */
+.opt-letter { display: flex; padding-top: 5px; color: var(--placeholder); } /* off-scale: a capital's top in the 25px line beside it, on a whole pixel */
+.opt.chosen .opt-letter, .opt:hover .opt-letter, .own-open:hover .opt-letter, .opt:focus-visible .opt-letter, .own-open:focus-visible .opt-letter { color: var(--ink); }
+.letter { flex: none; display: block; overflow: visible; }
+.letter-whole .letter-line { transform-box: fill-box; transform-origin: center; animation: bt-settle var(--dur-spring) var(--ease-spring); }
+/* The letter in a ring: a finding's three keys. */
 .ring-letter { fill: var(--muted); font-family: var(--sans); font-size: 10.5px; font-weight: 600; }
-.opt:hover .opt-ring, .own-open:hover .opt-ring, .opt:focus-visible .opt-ring, .own-open:focus-visible .opt-ring { color: var(--ink); }
-.opt:hover .ring-letter, .own-open:hover .ring-letter, .opt.chosen .ring-letter { fill: var(--ink); }
-.opt.chosen .opt-ring .ring-dot { animation: bt-settle var(--dur-spring) var(--ease-spring); }
 .opt-text { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .opt-label { display: flex; align-items: baseline; font-size: var(--text-title); font-weight: 500; line-height: 1.4; }
-/* The label stays in one piece: the pill sits beside it when there is room and takes the next line when there is not. */
+/* The label stays in one piece: "recommended" sits beside it when there is room and takes the next line when there is not. */
 .opt-name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-8); min-width: 0; }
 .opt-label.muted { font-weight: 400; color: var(--muted); }
 /* While an option's sound plays: a small speaker after its name, gone when the sound ends. */
@@ -220,7 +220,8 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .opt-why-arrow { flex: none; margin-top: 4px; color: var(--muted); }
 .opt-why .prose { font-size: var(--iv-text); line-height: var(--iv-leading); font-weight: 450; color: var(--ink); }
 .opt-why .prose > * + * { margin-top: 0.6em; }
-.opt-rec { display: inline-block; padding: 1px var(--space-8); border-radius: var(--radius-full); background: var(--highlight); font-size: var(--text-label); font-weight: 500; color: var(--ink); vertical-align: 1px; }
+/* A quiet word after the name: the dark letter and its dashed line already point at it. */
+.opt-rec { font-size: var(--text-body); font-weight: 450; color: var(--muted); }
 .opt-desc { font-size: var(--text-meta); line-height: 1.5; color: var(--muted); }
 .opt.chosen .opt-desc { color: var(--text-2); }
 /* An interview reads in one size (--iv-text): the question's words, a choice's name, its description and the
@@ -235,12 +236,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
    on a bright ground. */
 .interview .iv-text .prose { font-weight: 450; color: var(--ink); }
 .interview .opt-why .prose { color: var(--muted); }
-/* The rings and their letters are a step darker than elsewhere: they are how you tell the choices apart. */
-.interview .opt-ring { color: var(--text-2); }
-.interview .ring-letter { fill: var(--text-2); font-size: var(--text-micro); }
 .interview .opt-text { gap: var(--space-4); }
-/* Recommended sits on its own line above the choice's name, so it is the first thing you read in that choice. */
-.interview .opt-text > .opt-rec { align-self: flex-start; }
 .interview .opt-desc, .interview .opt.chosen .opt-desc { font-weight: 450; color: var(--muted); }
 .interview .opt-label { font-weight: 500; }
 .interview .opt-label.muted { font-weight: 450; }
@@ -288,6 +284,9 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-round { display: flex; align-items: center; gap: var(--space-2); color: var(--hue-ink); }
 .iv-round + .iv-round { margin-left: var(--space-6); }
 .iv-round .iv-step { color: inherit; }
+/* A question's own marks are grey: the one you are on is lit (Mark.tsx), and is the only colour among them. */
+.interview .iv-round { color: var(--faint); }
+.iv-step .mark { align-self: center; margin: 0; }
 /* Questions added while you are on the round: room opens for them after the ones there, and each dot lands in it. */
 .iv-round.fresh { animation: iv-room var(--dur-settle) var(--ease-out); }
 .iv-round.fresh .iv-step { animation: own-pop var(--dur-spring) var(--ease-spring) both; animation-delay: 80ms; }
@@ -298,8 +297,6 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-more > span { display: inline-block; margin-left: var(--space-8); animation: said-in var(--dur-spring) var(--ease-out) both; }
 .iv-round .iv-step.here { color: var(--ink); }
 .iv-count { margin-left: var(--space-8); font-size: var(--text-body); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* The page wears its item's colour in its accents: the Recommended tag. The words and the buttons stay ink. */
-.interview .opt-rec { background: rgba(var(--hue-rgb), 0.22); color: var(--hue-ink); font-size: var(--text-meta); }
 .interview .iv-name { font-size: var(--text-body); }
 .iv-step.past { cursor: default; }
 .iv-step { transition: color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
@@ -898,8 +895,8 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 /* On the dark ground a light ring round yellow runs together with it, so there the ring itself is the yellow. */
 [data-theme='dark'] .mark-waiting { color: var(--brand); }
 [data-theme='dark'] .mark-lit { fill: none; }
-.mark-working { color: var(--faint); }
-.mark-decided { color: var(--faint-3); }
+.agents .mark-dashed { color: var(--faint); }
+.mark-past { color: var(--faint-3); }
 .agent-repo { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-where { flex-shrink: 0; white-space: nowrap; }
 .agent-what { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

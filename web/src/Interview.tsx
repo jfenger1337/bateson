@@ -4,7 +4,8 @@ import { flushSync } from 'react-dom';
 import { easeHeight, easeNote, press, reduced, swap } from './lib/motion';
 import type { Anchor, Answer, Asked, Comment, Decision, Item, Question, Round, Show } from '@lib/types';
 import { Markdown } from './Markdown';
-import { Ring } from './Ring';
+import { Letter } from './Letter';
+import { Mark } from './Mark';
 import { CodeLines } from './Code';
 import { isTyping, onTabbedButton, Reach } from './App';
 import { ArrowRight, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
@@ -476,7 +477,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
             {past.length > 0 && (
               <span className="iv-round">
                 <span className="iv-step past earlier" aria-label={`${past.reduce((n, r) => n + r.questions.length, 0)} answers from earlier rounds`}>
-                  <Ring kind="dot" size={12} />
+                  <Mark kind="dot" />
                   <span className="iv-step-tip" aria-hidden>
                     {[...past].reverse().flatMap((r) => r.questions.map((x) => (
                       <span key={`${r.n}:${x.id}`} className="iv-step-pair">
@@ -501,7 +502,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
                   aria-current={i === at ? 'step' : undefined}
                   aria-label={`${x.title} ${answer || 'Not answered'}`}
                 >
-                  <Ring kind={i !== at && answered(x.id) && drafts[x.id].touched ? 'dot' : i !== at && answered(x.id) ? 'dashed' : 'open'} size={12} />
+                  <Mark kind={i === at ? 'waiting' : !answered(x.id) ? 'open' : drafts[x.id].touched ? 'dot' : 'dashed'} />
                   {/* Pointing at a dot shows that question and your answer, so you can check one without leaving this one. */}
                   <span className="iv-step-tip" aria-hidden>
                     <span className="iv-step-q">{x.title}</span>
@@ -513,8 +514,9 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
             })}
             </span>
             ))}
-            {/* The dots say where you are by shape; this says it in words. */}
-            {at < 0 ? <span className="iv-count">Before round {item.version.n}</span> : qs.length > 1 && <span className="iv-count">{at + 1} of {qs.length}</span>}
+            {/* The lit mark says which question you are on, so no count is written beside them: only ahead of the
+                first question, where none is lit, do words say where you are. */}
+            {at < 0 && <span className="iv-count">Before round {item.version.n}</span>}
             {/* Why the round just grew, or why this question stands apart from the first ones. */}
             <span className="iv-more" role="status">
               {justAdded > 0 ? <span key={qs.length}>{justAdded} just added</span> : q?.added ? <span key="later">Added later</span> : null}
@@ -599,12 +601,12 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
                 onFocus={() => setPeek(`${q.id}:${oi}`)}
                 onBlur={() => setPeek(null)}
               >
-                <span className="opt-ring"><Ring kind={chosen ? (d.touched ? 'dot' : 'dashed') : 'open'} size={20} letter={LETTERS[oi]?.toUpperCase()} /></span>
+                <span className="opt-letter"><Letter letter={LETTERS[oi]?.toUpperCase()} line={chosen ? (d.touched ? 'whole' : 'dashed') : undefined} /></span>
                 <span className="opt-text">
-                  {q.recommended === oi && <span className="opt-rec">Recommended</span>}
                   <span className="opt-label">
                     <span className="opt-name">
                       <span>{o.label}</span>
+                      {q.recommended === oi && <span className="opt-rec">recommended</span>}
                       {sound.on === `${q.id}:${oi}` && <Volume2 className="opt-sounding" size={15} aria-label="Playing" />}
                     </span>
                   </span>
@@ -628,7 +630,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
           >
             {d.writing || said(d) ? (
               <>
-                <span className="opt-ring"><Ring kind={d.writing && said(d) ? 'dot' : 'open'} size={20} letter={d.writing ? undefined : 'W'} /></span>
+                <span className="opt-letter"><Letter letter="W" line={d.writing && said(d) ? 'whole' : undefined} /></span>
                 <div className="own-body">
                 <textarea
                   ref={otherRef}
@@ -666,7 +668,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
               </>
             ) : (
               <button className="own-open" onClick={() => write()}>
-                <span className="opt-ring"><Ring kind="open" size={20} letter="W" /></span>
+                <span className="opt-letter"><Letter letter="W" /></span>
                 <span className="opt-label muted">Write your own</span>
               </button>
             )}

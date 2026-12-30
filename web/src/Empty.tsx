@@ -108,7 +108,7 @@ export function Empty({ agents, stuck, writing, amas, update, onUpdate }: Pick<S
             const w = writingBySession.get(a.sessionId);
             return (
               <li key={a.sessionId} style={{ animationDelay: `${wait + i * 70}ms` }}>
-                <Mark kind="working" />
+                <Mark kind="dashed" />
                 <span className="agent-repo" title={a.repo}>{a.title || a.repo || 'a session'}</span>
                 {a.title && manyRepos && a.repo && <span className="agent-where">{a.repo}</span>}
                 <span className="agent-what">
@@ -119,7 +119,7 @@ export function Empty({ agents, stuck, writing, amas, update, onUpdate }: Pick<S
           })}
           {writing.filter((w) => !w.sessionId || !agents.some((a) => a.sessionId === w.sessionId)).map((w, i) => (
             <li key={w.id} style={{ animationDelay: `${wait + (agents.length + i) * 70}ms` }}>
-              <Mark kind="working" />
+              <Mark kind="dashed" />
               <span className="agent-what">Round {w.next} of <span className="ink">{w.title}</span> is being written</span>
             </li>
           ))}
@@ -132,7 +132,7 @@ export function Empty({ agents, stuck, writing, amas, update, onUpdate }: Pick<S
           {amas.map((a, i) => (
             <li key={a.id} className={again && !seen.has(a.id) ? 'new' : undefined}
               style={{ animationDelay: again ? undefined : `${wait + (agents.length + writing.length + i) * 70}ms` }}>
-              <Mark kind="decided" />
+              <Mark kind="past" />
               <span className="ama-title">{a.title}</span>
               {a.repo && manyAmaRepos && <span className="ama-meta">{a.repo}</span>}
               <span className="ama-when">{when(a.at, now)}</span>

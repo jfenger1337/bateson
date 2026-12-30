@@ -1,17 +1,21 @@
-// How a row on the empty page stands (Empty.tsx), in the pixels of bateson's mark above it: 2px each, as there. It is
-// Ring.tsx's notation at that size: an open ring waits on you, and is the one thing on the page in bateson's yellow,
-// a dashed ring is an agent at work, and a small dot is decided.
-const RINGS = {
-  waiting: 'M1 0h3v1h-3zM0 1h1v3h-1zM4 1h1v3h-1zM1 4h3v1h-3z',
-  working: 'M1 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM4 1h1v1h-1zM0 3h1v1h-1zM4 3h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1z',
-  decided: 'M1 1h3v3h-3z',
+// How something stands, in the pixels of bateson's mark: 2px each, as the mark on the empty page is. It is Ring.tsx's
+// notation at that size: an open ring is pending, a dashed one is an agent's (at work, or its pick you have not
+// touched), and a dot is decided. The one that waits on you now is lit in bateson's yellow, and nothing else is.
+const RING = 'M1 0h3v1h-3zM0 1h1v3h-1zM4 1h1v3h-1zM1 4h3v1h-3z';
+const MARKS = {
+  waiting: RING,
+  open: RING,
+  dashed: 'M1 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM4 1h1v1h-1zM0 3h1v1h-1zM4 3h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1z',
+  dot: 'M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z',
+  /** Decided and behind you, in a list of them (Empty.tsx): smaller, so the list stays quiet. */
+  past: 'M1 1h3v3h-3z',
 };
 
-export function Mark({ kind }: { kind: keyof typeof RINGS }) {
+export function Mark({ kind }: { kind: keyof typeof MARKS }) {
   return (
     <svg className={`mark mark-${kind}`} width="10" height="10" viewBox="0 0 5 5" shapeRendering="crispEdges" aria-hidden>
       {kind === 'waiting' && <path className="mark-lit" d="M1 1h3v3h-3z" />}
-      <path d={RINGS[kind]} fill="currentColor" />
+      <path d={MARKS[kind]} fill="currentColor" />
     </svg>
   );
 }
