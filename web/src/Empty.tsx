@@ -13,7 +13,7 @@ let arrived = false;
 const seen = new Set<string>();
 
 
-export function Empty({ agents, writing, amas, update, onUpdate }: Pick<State, 'agents' | 'writing' | 'amas'> & { update?: State['update']; onUpdate: () => void }) {
+export function Empty({ agents, stuck, writing, amas, update, onUpdate }: Pick<State, 'agents' | 'stuck' | 'writing' | 'amas'> & { update?: State['update']; onUpdate: () => void }) {
   const now = useNow(30_000);
   const [again] = useState(arrived);
   // Under the launch splash: its mark lands as this one, settled, and the rows come in as soon as it lifts.
@@ -28,14 +28,14 @@ export function Empty({ agents, writing, amas, update, onUpdate }: Pick<State, '
 
   const writingBySession = new Map(writing.filter((w) => w.sessionId).map((w) => [w.sessionId!, w]));
   // Each agent goes by its session's title; the repository is said only when they are not all in the same one.
-  const manyRepos = new Set(agents.map((a) => a.repo)).size > 1;
+  const manyRepos = new Set([...agents, ...stuck].map((a) => a.repo)).size > 1;
   const manyAmaRepos = new Set(amas.map((a) => a.repo)).size > 1;
 
   return (
     <div className={`calm${again ? ' again' : ''}`}>
       {/* bateson's mark settling: both open rings fill in until all three are dots, nothing left pending. While an
           agent writes your next round, the settled mark thinks: its small dots take turns to empty and fill. */}
-      <div className={`calm-mark${landed ? ' landed' : ''}`} role="img" aria-label="Nothing waiting on you">
+      <div className={`calm-mark${landed ? ' landed' : ''}`} role="img" aria-label={stuck.length ? 'Nothing waiting on you here' : 'Nothing waiting on you'}>
         {thinking ? <Pixel name="think" scale={2} /> : <Pixel name="settle" scale={2} still={again || thought || landed} />}
       </div>
       {/* Said in full here, where nothing waits on you. Beside a question it is only a quiet link in the bar (App.tsx). */}
@@ -59,6 +59,24 @@ export function Empty({ agents, writing, amas, update, onUpdate }: Pick<State, '
       )}
       {update?.state === 'failed' && (
         <p className="calm-update"><Pixel name="gift" still={again} />The update did not go through. <button type="button" className="btn-link" onClick={onUpdate}>See why</button></p>
+      )}
+
+      {/* Agents waiting on you somewhere else: bateson cannot answer these, so it says where to go and for what. */}
+      {stuck.length > 0 && (
+        <section className="stuck" aria-label="Waiting in a terminal">
+          <h2 className="stuck-head">Waiting in {stuck.length > 1 ? 'their terminals' : 'its terminal'}</h2>
+          <ul className="agents">
+            {stuck.map((a, i) => (
+              <li key={a.sessionId} style={{ animationDelay: `${wait + i * 70}ms` }}>
+                <Ring kind="dot" size={13} />
+                <span className="agent-repo" title={a.repo}>{a.title || a.repo || 'a session'}</span>
+                {a.title && manyRepos && a.repo && <span className="agent-where">{a.repo}</span>}
+                <span className="agent-what" title={a.what}>{a.what}</span>
+                <span className="agent-since">{ago(now - Date.parse(a.since), true)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {(agents.length > 0 || writing.length > 0) && (
@@ -123,7 +141,8 @@ function useNow(every: number) {
   return now;
 }
 
-function ago(ms: number, bare = false) {
+/** How long, as you would say it. `bare`: without "ago". */
+export function ago(ms: number, bare = false) {
   const m = Math.round(ms / 60_000);
   const s = m < 1 ? (bare ? 'a moment' : 'just now') : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ''}`.trim();
   return bare || m < 1 ? s : `${s} ago`;

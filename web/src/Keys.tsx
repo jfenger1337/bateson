@@ -48,6 +48,7 @@ const SECTIONS: { where: Where | 'anywhere'; title: string; rows: Row[] }[] = [
   },
   {
     where: 'anywhere', title: 'Anywhere', rows: [
+      ['What is next', 'Q'],
       ['Undo a decision', `${MOD}Z`],
       ['Settings', `${MOD},`],
       ['The keys of the buttons on screen', `Hold ${MOD.replace('+', '')}`],

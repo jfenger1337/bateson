@@ -1,8 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Hue, KindName, QueueRow } from '@lib/types';
 
-// How much is waiting besides what is on screen: a quiet count in the bar. Pointing at it lists what they are, to
-// look at and not to pick from: the queue still hands you one thing at a time.
+// How much is waiting, over Settings: a quiet count in the bar. Pointing at it lists what they are, to look at and not
+// to pick from. Beside an item the count opens a list you can pick from instead (Next.tsx).
 
 const KIND: Record<KindName, string> = { interview: 'Questions', findings: 'Findings', review: 'To review' };
 /** More than this and the rest are a number: the list is a glance, not a page. */
