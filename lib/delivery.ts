@@ -71,7 +71,7 @@ export type Outcome = { kind: 'decision' | 'early'; message: string } | { kind: 
  * Wait for the decision on version n of an item (the current version when n is left out).
  * Resolves to one of:
  *   { kind: 'decision', message }  the decision, claimed for this caller
- *   { kind: 'early', message }     answers to questions that open others, given before the rest of the round
+ *   { kind: 'early', message }     answers worth telling before the rest of the round is given (store.ts tellsEarly)
  *   { kind: 'elsewhere' }          someone else took the decision, a newer version arrived, or a newer waiter took over
  *   { kind: 'gone' }               the item no longer exists
  *   { kind: 'withdrawn' }          its agent cancelled it (`bateson cancel`): there is nothing to wait for
@@ -133,7 +133,7 @@ async function waitFor(id: string, { n, pid, by, to, alive, until, every, early,
     if (early) {
       const answers = store.unreportedEarly(item, want);
       if (answers.length) {
-        store.markEarlyReported(item, want, answers.map((a) => a.id));
+        store.markEarlyReported(item, want, answers);
         if (pid != null) store.clearWaiter(item, pid);
         return { kind: 'early', message: formatEarly(item, want, answers) };
       }

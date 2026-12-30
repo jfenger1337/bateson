@@ -308,16 +308,21 @@ export function formatDecision(item: StoredItem, n: number) {
   return `${head}\n${body}`;
 }
 
-export function formatEarly(item: StoredItem, n: number, answers: Answer[]) {
+export function formatEarly(item: StoredItem, n: number, answers: (Answer & { was?: Answer })[]) {
   const qs = store.readQuestions(item, store.versionOf(item, n)!);
   const lines = answers.map((a) => {
     const q: Partial<Question> = qs.find((x) => x.id === a.id) || {};
-    return `- ${a.id} ${q.title || ''}: ${describeAnswer(item, n, q, a)}`;
+    const rec = !isOwn(a) && a.choice !== q.recommended && q.recommended != null ? q.options?.[q.recommended]?.label : undefined;
+    return `- ${a.id} ${q.title || ''}: ${describeAnswer(item, n, q, a)}${rec ? ` (over your recommendation, "${rec}")` : ''}${a.was ? `\n  This replaces the answer you were given before: ${describeAnswer(item, n, q, a.was)}` : ''}`;
   });
+  const changed = answers.some((a) => a.was)
+    ? `\n${Reviewer()} changed an answer you already had. Ask nothing that only followed from the old one, and leave out of the next round what you drafted for it. A question you already added for it stays in this round: where the new answer makes it pointless, take no decision from what ${reviewer()} says to it.\n`
+    : '';
   // What the agent has to check a follow-up against before it asks it now: the questions it has no answer to yet.
-  const open = qs.filter((q) => !answers.some((a) => a.id === q.id)).map((q) => `${q.id} ${q.title}`);
+  const told = store.toldEarly(item, n);
+  const open = qs.filter((q) => !answers.some((a) => a.id === q.id) && !told.includes(q.id)).map((q) => `${q.id} ${q.title}`);
   const last = qs.at(-1)?.id;
-  return `bateson: early answer${answers.length > 1 ? 's' : ''} in "${item.title}" (${item.id}, round ${n}). ${Reviewer()} is still answering the rest of the round.\n${lines.join('\n')}\n${open.length ? `\nThe rest of the round, whose answers you do not have yet: ${open.join('; ')}.\n` : ''}\nWrite only the follow-up questions this opens: no research, no building. Be quick, ${reviewer()} is on the round now. Then sort them:\n- Those that make sense whatever the rest of the round is answered go into the round now: \`bateson add ${item.id} --questions -\` (same JSON as a round, one question is fine, ids on from ${last}). ${Reviewer()} gets them after the questions already there.\n- Those whose wording, options or point hang on a question above wait for its answer: \`bateson draft ${item.id} --questions -\` keeps them, hidden, for the next round.\nIf nothing follows, run \`bateson draft ${item.id} --none\`. Each of these keeps you waiting for the rest of the round, so run at least one, then end your turn.`;
+  return `bateson: early answer${answers.length > 1 ? 's' : ''} in "${item.title}" (${item.id}, round ${n}). ${Reviewer()} is still answering the rest of the round.\n${lines.join('\n')}\n${open.length ? `\nThe rest of the round, whose answers you do not have yet: ${open.join('; ')}.\n` : ''}${changed}\nWrite only the follow-up questions this opens: no research, no building. Be quick, ${reviewer()} is on the round now. Then sort them:\n- Those that make sense whatever the rest of the round is answered go into the round now: \`bateson add ${item.id} --questions -\` (same JSON as a round, one question is fine, ids on from ${last}). ${Reviewer()} gets them after the questions already there.\n- Those whose wording, options or point hang on a question above wait for its answer: \`bateson draft ${item.id} --questions -\` keeps them, hidden, for the next round.\nIf nothing follows, run \`bateson draft ${item.id} --none\`. Each of these keeps you waiting for the rest of the round, so run at least one, then end your turn.`;
 }
 
 // ---- Checking bodies as they are sent: JSON an agent wrote, so nothing about it is taken on trust until it

@@ -11,7 +11,7 @@ Interview the user relentlessly until you reach a shared understanding. Map this
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Put first the questions the most hangs on: if they send the round early, what stays open is then the leaves. Then wait for the user's answers before the next round.
 
-Round one opens with one extra question: your reading of what they are trying to do, with one or two other readings as options. Mark it `"opens": true`, and with it every question whose answer lets you ask more (see *Adding to the round they are on*).
+Round one opens with one extra question: your reading of what they are trying to do, with one or two other readings as options. If they pick another reading, or write their own, you hear at once (see *Adding to the round they are on*).
 
 Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one. One that depends on nothing still open can join the round they are on.
 
@@ -82,8 +82,10 @@ EOF_MORE
 
 Two things give you questions to add:
 
-- **An early answer.** An answer to a question marked `opens` reaches you while they are still on the rest of the round. Write the follow-ups it opens, with no research and no building: they are on the round now.
+- **An early answer.** An answer that goes against your recommendation, another option or their own words, reaches you while they are still on the rest of the round, whatever the question. You had planned for a different answer, so ask what this one opens. Write the follow-ups with no research and no building: they are on the round now. Often there are none.
 - **A fact you were waiting for**, such as a sub-agent's report, that lets you ask something new.
+
+An answer that takes your recommendation waits for the rest of the round, since it tells you what you already assumed. Mark a question `"opens": true` only when even the recommended answer leaves a detail they must decide ("invites expire", so after how long?): then every answer to it reaches you early. Few questions need it.
 
 Add a question only if all of this holds. Check it against each question whose answer you do not have yet:
 
@@ -96,7 +98,7 @@ A question that fails one of these waits: save it with `bateson draft <id> --que
 
 They read an added question cold, a moment after the others, so its body says in half a sentence what led to it ("You want invites to expire, so..."). Number on from the last question. Add to a round twice at most: after that, let them finish.
 
-After an early answer, always run one of these commands: it keeps you waiting for the rest. Then end your turn. If they sent the round before your questions were in it, `bateson add` says so and hands you the answers: ask what still matters in the next round. Where nothing can wake you (the send says so), no early answer arrives, and the mark does no harm. When the full round arrives, read your drafts with `bateson draft <id> --show`, check them against every answer, and send the next round.
+After an early answer, always run one of these commands: it keeps you waiting for the rest. Then end your turn. If they changed an answer you had while you wrote, `bateson add` adds nothing and tells you the new one: check your questions against it and run it again with those that still hold. If they sent the round before your questions were in it, `bateson add` says so and hands you the answers: ask what still matters in the next round. Where nothing can wake you (the send says so), no early answer arrives, and a mark does no harm. When the full round arrives, read your drafts with `bateson draft <id> --show`, check them against every answer, and send the next round.
 
 ## Confirming
 

@@ -69,7 +69,8 @@ export interface Waiter { pid: number; sessionId?: string; n: number }
 export interface Withdrawn { at: string; by?: string; n: number }
 /** session.json: the Claude Code session that sent the item, and so the only one its decision goes to while it runs. */
 export interface ItemSession { agent?: string; sessionId: string; cwd?: string; transcriptPath?: string }
-export type EarlyAnswer = Answer & { at: string };
+/** `was`: what the agent was told before, when this changes it. */
+export type EarlyAnswer = Answer & { at: string; was?: Answer };
 export interface Draft { questions: Question[] }
 /** sessions/<id>.json. */
 export interface SessionRecord {
@@ -894,11 +895,27 @@ export function openStore(
     });
   }
 
-  // ---- Early answers and drafts. A question marked `opens` has follow-ups that depend on it. Its answer goes to
-  // the agent as soon as it is given. The agent adds the follow-ups that can be asked already to the round itself
-  // (addQuestions), and drafts those that hang on another open question, which are handed back with the rest of it.
+  // ---- Early answers and drafts. Some answers go to the agent as soon as they are given: one that goes against its
+  // recommendation, whatever the question, since the agent had planned for another; and any answer to a question it
+  // marked `opens`. The agent adds the follow-ups that can be asked already to the round itself (addQuestions), and
+  // drafts those that hang on another open question, which are handed back with the rest of it.
 
-  /** `answer` as the app sent it: anything with a plain id is kept as it came. */
+  /** Whether an answer is worth the agent's while before the round is sent. Taking the recommendation tells it nothing new. */
+  function tellsEarly(q: Question, a: Partial<Answer>) {
+    const own = !!a.other || !!a.images?.length;
+    return !!q.opens || own || (a.choice != null && q.recommended != null && a.choice !== q.recommended);
+  }
+
+  const sameAnswer = (a: Partial<Answer>, b: Partial<Answer>) =>
+    (a.choice ?? null) === (b.choice ?? null) && (a.other || '') === (b.other || '') && (a.images || []).join() === (b.images || []).join();
+
+  /** What the agent was last told of an answer; null when it was told nothing. `answer` is missing in a round from before it was kept. */
+  const readTold = (item: StoredItem, n: number, aid: string) => readJson(path.join(vfile(item, n, 'early'), `${aid}.reported.json`)) as { at: string; answer?: Answer } | null;
+
+  /**
+   * An answer as you go past its question. Kept for the agent only when it is worth telling (tellsEarly), or changes
+   * one it was told. `answer` as the app sent it: anything with a plain id is kept as it came.
+   */
   function saveEarly(id: string, n: number, answer: unknown) {
     const item = getItem(id);
     if (!item) throw new Error('No such item');
@@ -908,25 +925,40 @@ export function openStore(
     if (!answer || typeof answer !== 'object' || !('id' in answer) || typeof answer.id !== 'string' || !/^[\w-]+$/.test(answer.id)) throw new Error('Bad answer');
     const aid = answer.id;
     const q = readQuestions(item, v).find((x) => x.id === aid);
-    if (!q?.opens) return false;
-    fs.mkdirSync(vfile(item, n, 'early'), { recursive: true });
-    writeJson(path.join(vfile(item, n, 'early'), `${aid}.json`), { ...answer, at: now() });
+    if (!q) return false;
+    const file = path.join(vfile(item, n, 'early'), `${aid}.json`);
+    if (!tellsEarly(q, answer as Answer) && !readTold(item, n, aid)) {
+      // You went back to the recommendation before the agent heard otherwise: there is nothing left to tell it.
+      fs.rmSync(file, { force: true });
+      return false;
+    }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    writeJson(file, { ...answer, at: now() });
     return true;
   }
 
-  /** Early answers no agent has seen yet. */
-  function unreportedEarly(item: StoredItem, n: number) {
+  /** Early answers no agent has seen yet. `was`: the answer it was told before, when this one changes it. */
+  function unreportedEarly(item: StoredItem, n: number): EarlyAnswer[] {
     const d = vfile(item, n, 'early');
     try {
       return fs.readdirSync(d).filter((f) => f.endsWith('.json') && !f.endsWith('.reported.json'))
-        .filter((f) => !fs.existsSync(path.join(d, f.replace(/\.json$/, '.reported.json'))))
-        .map((f) => readJson(path.join(d, f)) as EarlyAnswer | null).filter((a): a is EarlyAnswer => !!a && typeof a.id === 'string' && /^[\w-]+$/.test(a.id));
+        .map((f) => readJson(path.join(d, f)) as EarlyAnswer | null).filter((a): a is EarlyAnswer => !!a && typeof a.id === 'string' && /^[\w-]+$/.test(a.id))
+        .flatMap((a): EarlyAnswer[] => {
+          const told = readTold(item, n, a.id);
+          if (!told) return [a];
+          return told.answer && !sameAnswer(told.answer, a) ? [{ ...a, was: told.answer }] : [];
+        });
     } catch { return []; }
   }
 
-  function markEarlyReported(item: StoredItem, n: number, ids: string[]) {
+  function markEarlyReported(item: StoredItem, n: number, answers: EarlyAnswer[]) {
     // The ids come from early/*.json, which anything can write: only a plain one names a file in that folder.
-    for (const id of ids) if (/^[\w-]+$/.test(id)) writeJson(path.join(vfile(item, n, 'early'), `${id}.reported.json`), { at: now() });
+    for (const { was: _, ...answer } of answers) if (/^[\w-]+$/.test(answer.id)) writeJson(path.join(vfile(item, n, 'early'), `${answer.id}.reported.json`), { at: now(), answer });
+  }
+
+  /** The questions whose answers the agent has been told early. */
+  function toldEarly(item: StoredItem, n: number): string[] {
+    try { return fs.readdirSync(vfile(item, n, 'early')).filter((f) => f.endsWith('.reported.json')).map((f) => f.replace(/\.reported\.json$/, '')); } catch { return []; }
   }
 
   const readDraft = (item: StoredItem, n: number) => readJson(vfile(item, n, 'draft.json')) as Draft | null;
@@ -1260,7 +1292,7 @@ export function openStore(
     readWithdrawn, withdraw, withdrawnSince,
     claimDelivery, fileAway, readSession, writeSession, readWaiter, writeWaiter, clearWaiter, waiter, undelivered,
     watchItem, beat, ownerGone, isConfirmed, confirmDelivery, claimRedelivery, unconfirmed,
-    saveEarly, unreportedEarly, markEarlyReported, readDraft, saveDraft, addQuestions, followingUp,
+    saveEarly, unreportedEarly, markEarlyReported, toldEarly, readDraft, saveDraft, addQuestions, followingUp,
     pending, hueOf, writing, markStopped,
     validSession, touchSession, noteAsk, stuck, claudeSessionsDir, sessionRecord, activeSessions, liveSessions, claudeSession, claudeProcess, sessionsDir,
     logHookError, hookErrors, keepDone, forget, forgetOldest,
@@ -1287,7 +1319,7 @@ export const {
   readWithdrawn, withdraw, withdrawnSince,
   claimDelivery, fileAway, readSession, writeSession, readWaiter, writeWaiter, clearWaiter, waiter, undelivered,
   watchItem, beat, ownerGone, isConfirmed, confirmDelivery, claimRedelivery, unconfirmed,
-  saveEarly, unreportedEarly, markEarlyReported, readDraft, saveDraft, addQuestions, followingUp,
+  saveEarly, unreportedEarly, markEarlyReported, toldEarly, readDraft, saveDraft, addQuestions, followingUp,
   pending, hueOf, writing, markStopped,
   validSession, touchSession, noteAsk, stuck, claudeSessionsDir, sessionRecord, activeSessions, liveSessions, claudeSession, claudeProcess, sessionsDir,
   logHookError, hookErrors, keepDone, forget, forgetOldest,
