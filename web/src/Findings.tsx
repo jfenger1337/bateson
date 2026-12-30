@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { filesBase as filesOf } from './lib/api';
 import { flushSync } from 'react-dom';
+import { ArrowRight } from 'lucide-react';
 import { swap } from './lib/motion';
 import { keptKey, useKept } from './lib/kept';
 import { useSwipe, type Way } from './lib/swipe';
 import { keyOf } from './lib/keys';
 import type { Decision, Finding, Item, Mark } from '@lib/types';
 import { Markdown } from './Markdown';
-import { Ring } from './Ring';
+import { Letter } from './Letter';
+import { Mark as Standing } from './Mark';
 import { CodeLines } from './Code';
 import { isTyping, onTabbedButton, Reach } from './App';
 
 // Findings one at a time, like an interview. K keeps, X dismisses (with an optional reason), C comments. A finding
-// you pass without marking counts as kept: its ring stays dashed until you touch it.
+// you pass without marking counts as kept: its mark stays dashed until you touch it.
 
 interface Draft { mark: 'keep' | 'dismiss'; reason: string; comment: string; touched: boolean; field: 'reason' | 'comment' | null }
 
@@ -105,34 +107,33 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const ring = (x: Finding) => {
+  const standing = (x: Finding) => {
     const dx = drafts[x.id];
-    return dx.touched ? 'dot' : 'dashed';
+    return dx.mark === 'dismiss' ? 'cross' : dx.touched ? 'dot' : 'dashed';
   };
+  const SAID = { cross: 'dismissed', dot: 'kept', dashed: 'kept, not marked' };
 
   return (
     <article className={`page interview findings arrive hue-${item.hue}`}>
-      {/* The dots sit just above the finding, where you are reading: how far through the list you are, at a glance.
-          The set's name and its note beside them, on one line, as an interview's name sits beside its dots: both are
-          about the whole set, so they stay put from one finding to the next, never read as part of one, and leave
-          the title on the line every other title starts on. */}
+      {/* The marks sit just above the finding, where you are reading: the lit one is where you are in the list, so no
+          count is written beside them. The set's name is on their line, as an interview's is, and its note shows when
+          you point at the name: both are about the whole set, and never read as part of one finding. */}
       <div className="iv-head">
         <nav className="iv-steps iv-round" aria-label="Findings">
           {list.map((x, i) => (
             <button
               key={x.id}
-              className={`iv-step${i === at ? ' here' : ''}${drafts[x.id].mark === 'dismiss' ? ' gone' : ''}`}
+              className={`iv-step${i === at ? ' here' : ''}`}
               onClick={() => go(i)}
               aria-current={i === at ? 'step' : undefined}
+              aria-label={`${x.id} ${x.title}, ${SAID[standing(x)]}`}
               title={`${x.id} ${x.title}`}
             >
-              <Ring kind={i === at ? 'open' : ring(x)} size={12} />
+              <Standing kind={i === at ? 'waiting' : standing(x)} />
             </button>
           ))}
-          {list.length > 1 && !reviewing && <span className="iv-count">{at + 1} of {list.length}</span>}
         </nav>
-        <span className="iv-name" title={item.title}>{item.title}</span>
-        {item.version.note && <span className="fd-note" title={item.version.note}>{item.version.note}</span>}
+        <span className="iv-name" title={[item.title, item.version.note].filter(Boolean).join('\n')}>{item.title}</span>
       </div>
 
       {reviewing ? (
@@ -162,8 +163,7 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
         <section key={f.id} className={`iv-q iv-${dir}`}>
           <h1 className="iv-title">{f.title}</h1>
           <p className="kicker fd-kicker">
-            <span className={`fd-sev fd-${f.severity}`}>{SEVERITY[f.severity]}</span>
-            <span>{f.id}</span>
+            <span className="fd-sev">{SEVERITY[f.severity]}</span>
             {f.file && <span className="rec">{f.file}{f.line ? `:${f.line}` : ''}</span>}
           </p>
           {f.excerpt && (
@@ -180,8 +180,8 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
           )}
           {/* The fix before the choice: you decide having read what the agent would do. */}
           {f.fix && (
-            <div className="fd-fix">
-              <p className="fd-fix-head">Suggested fix</p>
+            <div className="opt-why fd-fix">
+              <ArrowRight className="opt-why-arrow" size={16} aria-label="Suggested fix" />
               <Markdown className="prose" text={f.fix} />
             </div>
           )}
@@ -220,13 +220,13 @@ export function Findings({ item, onDecide, onLater }: { item: Item; onDecide: (i
           {f && d && (
             <div className="fd-marks" role="radiogroup" aria-label={`What to do with ${f.id}`}>
               <button type="button" role="radio" aria-checked={plainKeep} className={`fd-mark${plainKeep ? ' chosen' : ''}`} onClick={keep} title="The agent fixes it. A finding you leave unmarked counts as kept.">
-                <Ring kind={plainKeep ? (d.touched ? 'dot' : 'dashed') : 'open'} size={20} letter="K" />Keep
+                <Letter letter="K" line={plainKeep ? (d.touched ? 'whole' : 'dashed') : undefined} />Keep
               </button>
               <button type="button" role="radio" aria-checked={commenting} className={`fd-mark${commenting ? ' chosen' : ''}`} onClick={comment} title="Keep it, and say how to fix it.">
-                <Ring kind={commenting ? 'dot' : 'open'} size={20} letter="C" />Comment
+                <Letter letter="C" line={commenting ? 'whole' : undefined} />Comment
               </button>
               <button type="button" role="radio" aria-checked={d.mark === 'dismiss'} className={`fd-mark${d.mark === 'dismiss' ? ' chosen' : ''}`} onClick={dismiss} title="The agent leaves it and does not raise it again.">
-                <Ring kind={d.mark === 'dismiss' ? 'dot' : 'open'} size={20} letter="X" />Dismiss
+                <Letter letter="X" line={d.mark === 'dismiss' ? 'whole' : undefined} />Dismiss
               </button>
             </div>
           )}

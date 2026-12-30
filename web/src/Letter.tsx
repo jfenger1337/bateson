@@ -1,4 +1,4 @@
-// The key that picks an answer (Interview.tsx), in the pixels of bateson's mark: 2px each, five across and seven down.
+// The key that picks an answer (Interview.tsx) or a mark on a finding (Findings.tsx), in the pixels of bateson's mark: 2px each, five across and seven down.
 // It stands bare, and the line under it says how it stands, as the rings do (Mark.tsx): dashed for the agent's pick
 // you have not touched, whole for yours.
 const LETTERS = {
@@ -11,7 +11,9 @@ const LETTERS = {
   G: '.###. #...# #.... #.### #...# #...# .###.',
   H: '#...# #...# #...# ##### #...# #...# #...#',
   I: '.###. ..#.. ..#.. ..#.. ..#.. ..#.. .###.',
+  K: '#...# #..#. #.#.. ##... #.#.. #..#. #...#',
   W: '#...# #...# #...# #.#.# #.#.# ##.## #...#',
+  X: '#...# #...# .#.#. ..#.. .#.#. #...# #...#',
 };
 
 /** A letter's grid as path data: each run of pixels along a row is one rectangle. */
