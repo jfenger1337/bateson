@@ -20,6 +20,7 @@ import { forgetKept, takeKept } from '@/lib/kept';
 import * as notify from '@/lib/notify';
 import { Logo } from './Logo';
 import { Pixel } from './Pixel';
+import { QueueCount, useArrival } from './Queue';
 import { RestartButton } from './Update';
 import { AppMenu } from './Menu';
 import { KeysSheet, type Where } from './Keys';
@@ -413,7 +414,8 @@ export function App() {
   // What the bar names: the item in front, or Settings while they are open (never the item hidden behind them).
   const named = settings ? { id: 'settings', title: 'Settings' } : item;
   // How much is waiting besides what is on screen: a quiet count, so one thing at a time never hides how many.
-  const others = state?.queue.filter((r) => r.id !== item?.id) ?? [];
+  const others = state ? state.queue.filter((r) => settings || r.id !== item?.id) : [];
+  const arrival = useArrival(state?.queue, item?.id);
   // And who is waiting on you outside bateson, in a terminal of their own.
   const stuck = state?.stuck ?? [];
   // The list of both is beside an item only: the empty page has nothing waiting, and says who is in a terminal itself.
@@ -495,9 +497,10 @@ export function App() {
               <RestartButton className="btn-link inline" state={state.update.state} label="Restart to finish" />
             </span>
           )}
-          {listed && <Next rows={others} stuck={stuck} open={nextOpen} onOpen={setNextOpen} onPick={pick} />}
-          {!failed && !locked && settings && (state?.queue.length ?? 0) > 0 && (
-            <span key={state!.queue.length} className="bar-sentence bar-count">{state!.queue.length} waiting</span>
+          {listed && <Next rows={others} stuck={stuck} arrival={arrival} open={nextOpen} onOpen={setNextOpen} onPick={pick} />}
+          {/* Over Settings there is nothing to pick for: the count, and what they are when you point at it. */}
+          {!failed && !locked && settings && others.length > 0 && (
+            <QueueCount rows={others} arrival={arrival} label={`${others.length} waiting`} />
           )}
         </div>
       </header>

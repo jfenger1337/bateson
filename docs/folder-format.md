@@ -74,6 +74,8 @@ The queue is plain files in `~/.bateson/` (or `$BATESON_HOME`). This is the cont
 { "questions": [ { "id": "Q1", "title": "...", "body": "markdown", "options": [ { "label": "...", "description": "..." } ], "recommended": 0 } ] }
 ```
 
+A question with `"opens": true` decides later ones: its answer reaches the agent as you go past it. One with `added` (a time) was put in the round while it waited, by `bateson add`; those added together share it. Adding rewrites `body.json` and leaves an `added-<id>.json` beside it, which tells the app to look: the version keeps its number and its `createdAt`, so your answers so far, and a decision on it, still count. A question that came as you sent the round has no answer, and the agent is told it may not have been seen.
+
 ## body.json (findings)
 
 ```json
@@ -111,7 +113,7 @@ A version sent after a send-back answers every comment on the version before it,
   { "comment": 3, "addressed": false, "answered": true, "text": "Yes, the FAQ says so in section 3.8." } ]
 ```
 
-The CLI writes it from `--done "1: ..."`, `--not "2: ..."` and `--answered "3: ..."` (a comment that asked a question: answered, nothing changed), and refuses a revision that leaves a comment unanswered. The app shows the revision with what is new since the version before marked, and each comment with its answer in the margin beside it (one line under its passage on a narrow window or a diff), where you can reply to it. What changed is underlined, and the open comment's passage is tinted. An answer that changed nothing against the comment says so. After a round, the comments and their answers are a page of their own before the first question of the next round, or show under the summary, each with the question it was in.
+The CLI writes it from `--done "1: ..."`, `--not "2: ..."` and `--answered "3: ..."` (a comment that asked a question: answered, nothing changed), and refuses a revision that leaves a comment unanswered. The app shows the revision with what is new since the version before marked, and each comment with its answer in the margin beside it (one line under its passage on a narrow window or a diff), where you can reply to it. What changed has a bar beside it, strong for the open comment's change; a sentence changed inside a paragraph is underlined too. An answer that changed nothing against the comment says so. After a round, the comments and their answers are a page of their own before the first question of the next round, or show under the summary, each with the question it was in.
 
 ## config.json
 

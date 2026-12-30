@@ -11,9 +11,9 @@ Interview the user relentlessly until you reach a shared understanding. Map this
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Put first the questions the most hangs on: if they send the round early, what stays open is then the leaves. Then wait for the user's answers before the next round.
 
-Round one opens with one extra question: your reading of what they are trying to do, with one or two other readings as options. Mark it `"opens": true` (see *Early answers*).
+Round one opens with one extra question: your reading of what they are trying to do, with one or two other readings as options. Mark it `"opens": true`, and with it every question whose answer lets you ask more (see *Adding to the round they are on*).
 
-Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
+Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one. One that depends on nothing still open can join the round they are on.
 
 Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, their earlier answers: `bateson recall <a few words>` prints them one line each), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
 
@@ -50,7 +50,7 @@ EOF_ROUND
 
 A round needs at least two questions: when the frontier is a single question, ask it in chat instead.
 
-Sending the item again while a round waits replaces that round, and what they had answered early and what you had drafted goes with it. Do it only when a fact in a waiting question turned out wrong, for example when a sub-agent reports back. Everything else waits for the next round.
+Sending the item again while a round waits replaces that round, and what they had answered early and what you had drafted goes with it. Do it only when a fact in a waiting question turned out wrong, for example when a sub-agent reports back. A new question never needs it: add it to the round, or keep it for the next one.
 
 ## Unslop before sending
 
@@ -70,9 +70,33 @@ After sending, do what the command's last line says: end your turn where their a
 - A round can come back early, with only some questions answered (they pressed Send now). The rest are still open, not accepted: recompute the frontier from the answers you got, and ask the open ones again in the next round, reworded where those answers changed them.
 - A round can come back with comments on passages of its questions: they selected words in a question and said what is wrong, out of date or missing. They still answered, so every answer was given to the question as you wrote it. Correct your understanding first. Then check every question of the round against each comment: an answer to a question that rested on what was wrong is not settled, so ask that question again in the next round, its body saying in one sentence what you corrected. Answers the comments do not touch stand. If nothing needed asking again, the summary has one line per comment saying what you now take as true. Whatever you send next answers each comment by its number, as the response says: `--done "1: what you changed"`, `--not "1: why it changes nothing"`, or `--answered "1: the answer"`. They read the replies on their own page before the first question: one or two short sentences each, in plain words, with no question numbers.
 
-## Early answers
+## Adding to the round they are on
 
-An answer to a question marked `opens` reaches you while they are still on the rest of the round. Draft only the follow-ups that depend on it (no research, no building), save them with `bateson draft <id> --questions -`, or run `bateson draft <id> --none` if nothing follows. Always run one: it keeps you waiting for the rest. Then end your turn. Where nothing can wake you (the send says so), no early answer arrives, and the mark does no harm. When the full round arrives, read your drafts with `bateson draft <id> --show`, check them against every answer, and send the next round.
+A round can grow while they answer it. `bateson add <id> --questions -` puts a mini-round, one to three questions, after the questions already there. What they have answered stands, and all of it comes back to you together.
+
+```bash
+bateson add <id> --questions - <<'EOF_MORE'
+{ "questions": [ { "id": "Q6", "title": "<the question?>", ... } ] }
+EOF_MORE
+```
+
+Two things give you questions to add:
+
+- **An early answer.** An answer to a question marked `opens` reaches you while they are still on the rest of the round. Write the follow-ups it opens, with no research and no building: they are on the round now.
+- **A fact you were waiting for**, such as a sub-agent's report, that lets you ask something new.
+
+Add a question only if all of this holds. Check it against each question whose answer you do not have yet:
+
+- Its wording, its options and your recommendation stay the same whichever way that question is answered.
+- No answer to that question makes it pointless.
+- It does not ask the same thing again, or a thing that could contradict what they are about to say.
+- They need to decide it. A round that grows for a detail you could settle costs them more than it gives you.
+
+A question that fails one of these waits: save it with `bateson draft <id> --questions -`, hidden, for the next round. When you cannot tell, it waits. If nothing follows from an early answer, run `bateson draft <id> --none`.
+
+They read an added question cold, a moment after the others, so its body says in half a sentence what led to it ("You want invites to expire, so..."). Number on from the last question. Add to a round twice at most: after that, let them finish.
+
+After an early answer, always run one of these commands: it keeps you waiting for the rest. Then end your turn. If they sent the round before your questions were in it, `bateson add` says so and hands you the answers: ask what still matters in the next round. Where nothing can wake you (the send says so), no early answer arrives, and the mark does no harm. When the full round arrives, read your drafts with `bateson draft <id> --show`, check them against every answer, and send the next round.
 
 ## Confirming
 

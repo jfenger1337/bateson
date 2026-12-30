@@ -248,11 +248,12 @@ export function collect(who: Who, by: string) {
 }
 
 /**
- * Where an undecided item's decision will go, for the app: a hook is waiting for it ('waiting'), the session
+ * Where an undecided item's decision will go, for the app: a hook is waiting for it, or its agent is writing
+ * follow-ups to an early answer and waits again after ('waiting'), the session
  * that sent it is still open and gets it on its next prompt ('its-session'), or that session has ended and gets
  * it if resumed, or `bateson inbox` in its checkout takes it ('ended').
  */
 export function reachOf(item: StoredItem, live = store.liveSessions()): 'waiting' | 'its-session' | 'ended' {
-  if (store.waiter(item)) return 'waiting';
+  if (store.waiter(item) || store.followingUp(item, live)) return 'waiting';
   return store.ownerGone(item, live) ? 'ended' : 'its-session';
 }

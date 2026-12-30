@@ -43,15 +43,31 @@ type Doc = Document & { startViewTransition?: (update: () => void) => { finished
  * A change of what is on screen, with the old leaving as the new arrives (the browser's view transition). `update`
  * makes the change and must have it on the page when it returns (flushSync). Where the browser has no view
  * transitions, and under the launch splash, the change is made at once. With reduced motion it is the fades alone.
+ *
+ * A question is not swapped that way: it is on the page in the task of the key that asked for it, and comes in
+ * from there (turn). A view transition first draws and keeps a picture of the page as it was, and only then makes
+ * the change: two frames at best, and on a slow machine longer than the change itself took, on every answer.
  */
 export function swap(kind: Swap, update: () => void) {
   const doc = document as Doc;
   const root = document.documentElement;
+  if (kind === 'question') { update(); turn(); return; }
   if (!doc.startViewTransition || document.hidden || document.querySelector('.splash')) { update(); return; }
   root.dataset.swap = kind;
   const done = () => { if (root.dataset.swap === kind && now === running) delete root.dataset.swap; };
   const now = ++running;
   try { doc.startViewTransition(update).finished.then(done, done); } catch { done(); update(); }
+}
+
+/** The question now on the page comes in: a short fade, from the side it was asked from (the fade alone, reduced). */
+function turn() {
+  if (document.hidden || document.querySelector('.splash')) return;
+  const how = { duration: dur('--dur-fast', 120), easing: ease('--ease-out', 'ease-out') };
+  for (const el of document.querySelectorAll('.iv-main > .iv-q, .iv-preview')) {
+    if (!el.animate) return;
+    const by = reduced() || !el.matches('.iv-q') ? 0 : el.matches('.iv-back') ? -8 : 8;
+    try { el.animate([{ opacity: 0, translate: `${by}px 0` }, { opacity: 1, translate: '0 0' }], how); } catch { /* an easing this browser does not know: it is simply there */ }
+  }
 }
 let running = 0;
 

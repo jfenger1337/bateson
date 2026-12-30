@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import * as Radix from '@radix-ui/react-dropdown-menu';
 import { ChevronDown, SquareTerminal } from 'lucide-react';
-import type { QueueRow, Stuck } from '@lib/types';
+import type { Hue, QueueRow, Stuck } from '@lib/types';
 import { Ring } from './Ring';
 import { ago } from './Empty';
 import { byMouse } from './App';
@@ -26,15 +26,15 @@ function count(rows: number, stuck: number) {
   return rows ? `${more}, ${stuck} in a terminal` : `${stuck} waiting in a terminal`;
 }
 
-export function Next({ rows, stuck, open, onOpen, onPick }: { rows: QueueRow[]; stuck: Stuck[]; open: boolean; onOpen: (v: boolean) => void; onPick: (id: string) => void }) {
+export function Next({ rows, stuck, arrival, open, onOpen, onPick }: { rows: QueueRow[]; stuck: Stuck[]; arrival: { k: number; hue?: Hue }; open: boolean; onOpen: (v: boolean) => void; onPick: (id: string) => void }) {
   const [now, setNow] = useState(() => Date.now());
   const picked = useRef(false);
   const said = count(rows.length, stuck.length);
   return (
     <Radix.Root open={open} onOpenChange={(v) => { if (v) { setNow(Date.now()); picked.current = false; } onOpen(v); }}>
       <Radix.Trigger className="next-count" title="What is next  Q">
-        {/* Keyed by what it says, so a new arrival is seen to land. */}
-        <span key={said}>{said}</span>
+        {/* Lit once in the colour of what joins the queue, as the count over Settings is (Queue.tsx useArrival). */}
+        <span key={arrival.k} className={arrival.k ? `bar-count-n landed hue-${arrival.hue}` : 'bar-count-n'}>{said}</span>
         <ChevronDown size={12} strokeWidth={2} aria-hidden />
       </Radix.Trigger>
       <Radix.Portal>

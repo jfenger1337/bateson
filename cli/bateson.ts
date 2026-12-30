@@ -32,8 +32,11 @@ const HELP = `bateson: a review queue for what needs human judgment.
       --not "<n>: <text>"      on a revision: comment <n> not addressed, and why
       --answered "<n>: <text>" on a revision: comment <n> asked a question, and the answer (nothing changed)
 
+  bateson add <id> --questions <file|->
+                             add one or more questions to the round they are answering now. Their answers so far
+                             stand. Only for questions that hold whatever the open ones are answered
   bateson draft <id> --questions -|--none|--show
-                             follow-ups drafted after an early answer; hidden until the round is sent
+                             follow-ups that hang on a question still open; hidden until the round is sent
   bateson status <id>       where an item stands, and the response if there is one
   bateson wait <id> [--timeout <s>]   wait for the response and print it (where nothing can wake you)
   bateson rearm <id>        keep waiting to be woken, when bateson tells you the wait is about to run out
@@ -55,7 +58,8 @@ Interview round JSON:
   A round has two or more questions: a single question is asked in chat, never sent.
   Options come in a natural order (smallest change first, cheapest first), never by preference. A yes or no question
   has one option, your answer. "recommendation" shows under the recommended option; picking the recommended option accepts it whole, and the answer quotes it.
-  "opens": true marks a question whose answer decides later questions. Its answer reaches you early.
+  "opens": true marks a question whose answer decides later questions. Its answer reaches you early,
+  while they are on the rest of the round, so you can add its follow-ups with \`bateson add\`.
   "show", on a question or on an option: the thing the question is about, shown with it. A path to an image (png, jpg,
   gif, webp, svg), a recording (mp4, webm, mov: played with a timeline) or a sound (wav, mp3, m4a, aiff: played when
   the reviewer points at its option), or to a text file with lines ("src/app.css:10-30", at most 60), or a localhost URL shown
@@ -268,15 +272,11 @@ async function cmdSend(o: Args) {
     shown = found.files;
   } else if (o.questions) {
     bodyType = 'questions';
-    const raw = o.questions === '-' ? readStdin() : fs.readFileSync(o.questions, 'utf8');
-    let parsed: unknown;
-    try { parsed = JSON.parse(raw); } catch (e) { die(`--questions is not valid JSON: ${(e as Error).message}`); }
-    const round = check(() => KINDS.interview.validate(parsed, process.cwd()));
+    const round = readRound(o.questions, process.cwd());
     body = round;
     if (round.questions.length < 2) die(`a single question is not sent to bateson. Ask it in chat, with your recommendation; bateson is for rounds of two or more questions.`);
     shown = round.files;
-    const looks = round.questions.some((q) => [q.show, ...q.options.map((x) => x.show)].some((list) => list?.some((s) => !('audio' in s))));
-    if (!store.readConfig().preview && (looks || o.attach.length)) die(`${Reviewer()} has the preview panel turned off in Settings, so a question is shown as words only and nothing in "show" or --attach would be seen (a sound on an option still plays). Send the round without them, and put what they need to know in the question and the options.`);
+    if (!store.readConfig().preview && (looksAt(round.questions) || o.attach.length)) die(`${Reviewer()} has the preview panel turned off in Settings, so a question is shown as words only and nothing in "show" or --attach would be seen (a sound on an option still plays). Send the round without them, and put what they need to know in the question and the options.`);
   } else if (o.file) {
     if (!fs.existsSync(o.file)) die(`no file ${o.file}`);
     body = fs.readFileSync(o.file, 'utf8');
@@ -350,6 +350,45 @@ function parseReplies(o: Args): Reply[] {
   return replies;
 }
 
+/** The questions of --questions, from a file or stdin, checked. `from`: see validateQuestions. */
+function readRound(where: string, cwd?: string, from = 0) {
+  const raw = where === '-' ? readStdin() : fs.readFileSync(where, 'utf8');
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch (e) { die(`--questions is not valid JSON: ${(e as Error).message}`); }
+  return check(() => KINDS.interview.validate(parsed, cwd, from));
+}
+
+/** Whether any of these questions has something to look at, which only the preview panel shows. */
+const looksAt = (questions: Question[]) => questions.some((q) => [q.show, ...q.options.map((x) => x.show)].some((list) => list?.some((s) => !('audio' in s))));
+
+/**
+ * Add questions to the round the reviewer is on (store.addQuestions): what they have answered stands, and the new
+ * ones come after the ones already there.
+ */
+function cmdAdd(o: Args) {
+  const item = findOrDie(o._[1]);
+  const { id } = item;
+  if (!mayWaitOn(item, { sessionId: currentSession(), cwd: process.cwd() })) die(`${id} was sent by another session that is still open, so its round is not yours to add to.`);
+  if (o.questions !== '-' && !(typeof o.questions === 'string' && fs.existsSync(o.questions))) die('add needs --questions <file|->.');
+  const v = store.currentVersion(item);
+  const round = readRound(o.questions, process.cwd(), store.attachments(item, v.n).length);
+  if (!store.readConfig().preview && looksAt(round.questions)) die(`${Reviewer()} has the preview panel turned off in Settings, so nothing in "show" would be seen (a sound on an option still plays). Add the questions without it.`);
+  const { n, late } = check(() => store.addQuestions(id, round.questions, round.files.filter((f) => typeof f !== 'string')));
+  if (late) {
+    // Sent in the meantime: hand the answers over here, if they are this session's to take, as rearm does.
+    console.log(`bateson: ${reviewer()} sent the round before these questions could be seen. Ask the ones that still matter in the next round, with \`bateson send --item ${id} --questions -\`.`);
+    const mine = pendingFor({ sessionId: currentSession() }).some((it) => it.id === id);
+    const msg = mine ? claim(id, n, 'add') : null;
+    if (msg) console.log(`\n${msg}`);
+    return;
+  }
+  // The rewake hook reads the first line, so keep its shape.
+  console.log(`waiting ${id} v${n}`);
+  console.log(`Added ${round.questions.map((q) => q.id).join(', ')} to the round ${reviewer()} is on. ${canWake()
+    ? 'End your turn; you will be woken with the answers to all of it.'
+    : `Nothing can wake you here: run \`bateson wait ${id}\` for the answers to all of it.`}`);
+}
+
 async function cmdDraft(o: Args) {
   const id = o._[1];
   const item = findOrDie(id);
@@ -362,10 +401,7 @@ async function cmdDraft(o: Args) {
   let questions: Question[] = [];
   if (!o.none) {
     if (o.questions !== '-' && !(typeof o.questions === 'string' && fs.existsSync(o.questions))) die('draft needs --questions <file|-> or --none.');
-    const raw = o.questions === '-' ? readStdin() : fs.readFileSync(o.questions, 'utf8');
-    let parsed: unknown;
-    try { parsed = JSON.parse(raw); } catch (e) { die(`--questions is not valid JSON: ${(e as Error).message}`); }
-    questions = check(() => KINDS.interview.validate(parsed)).questions;
+    questions = readRound(o.questions).questions;
   }
   const res = questions.length ? store.saveDraft(id, questions) : { n: store.currentVersion(item).n, count: 0 };
   // The rewake hook reads the first line, so keep its shape.
@@ -513,6 +549,7 @@ const o = parseArgs(process.argv.slice(2));
 const cmd = o._[0];
 try {
   if (cmd === 'send') await cmdSend(o);
+  else if (cmd === 'add') cmdAdd(o);
   else if (cmd === 'draft') await cmdDraft(o);
   else if (cmd === 'status') cmdStatus(o);
   else if (cmd === 'wait') await cmdWait(o);

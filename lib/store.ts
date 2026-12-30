@@ -11,6 +11,7 @@
 //   <root>/items/<id>/v<N>/redelivered.json   a wake-up's delivery was lost and the decision handed over again, once
 //   <root>/items/<id>/v<N>/early/<Q>.json     answers given before the round was sent (and <Q>.reported.json)
 //   <root>/items/<id>/v<N>/draft.json         follow-ups the agent drafted after an early answer
+//   <root>/items/<id>/v<N>/added-<Q>.json     questions added to the round while it waited, from <Q> on: { at, ids }
 //   <root>/items/<id>/v<N>/stopped.json       the session that was writing the next round ended its turn
 //   <root>/items/<id>/session.json            the agent session that sent it
 //   <root>/items/<id>/waiter.json             a live hook waiting on it: { pid, sessionId, n }; touched every poll
@@ -894,8 +895,8 @@ export function openStore(
   }
 
   // ---- Early answers and drafts. A question marked `opens` has follow-ups that depend on it. Its answer goes to
-  // the agent as soon as it is given, the agent drafts just those follow-ups, and the drafts are handed back
-  // with the rest of the round.
+  // the agent as soon as it is given. The agent adds the follow-ups that can be asked already to the round itself
+  // (addQuestions), and drafts those that hang on another open question, which are handed back with the rest of it.
 
   /** `answer` as the app sent it: anything with a plain id is kept as it came. */
   function saveEarly(id: string, n: number, answer: unknown) {
@@ -942,6 +943,52 @@ export function openStore(
     }
     writeJson(vfile(item, n, 'draft.json'), draft);
     return { n, count: draft.questions.length };
+  }
+
+  /**
+   * Add questions to the round that is waiting, after the ones it has. The version stays the one on screen (its
+   * number and its createdAt), so what the reviewer has answered stands and a decision still lands on it. `late`:
+   * the round was decided before they were in it, or as they went in, so they may not have been seen.
+   */
+  function addQuestions(id: string, questions: Question[], files: Exclude<Attachment, string>[] = []): { n: number; late: boolean } {
+    const item = getItem(id);
+    if (!item) throw new Error(`No item ${id}`);
+    const v = currentVersion(item);
+    if (readWithdrawn(item)) throw new Error(`${id} was cancelled.`);
+    if (v.bodyType !== 'questions') throw new Error(`${id} is not an interview round, so there is nothing to add questions to.`);
+    if (replacing(item)) throw new Error(`${id} is being sent again right now. Try once more in a moment.`);
+    if (readDecision(item, v.n)) return { n: v.n, late: true };
+    const body = readBody(item, v) as Round;
+    const twice = questions.find((q) => body.questions.some((x) => x.id === q.id));
+    if (twice) throw new Error(`the round already has a question ${twice.id}: number on from the last one asked (it has ${body.questions.map((q) => q.id).join(', ')}).`);
+    if (files.length) {
+      fs.mkdirSync(vfile(item, v.n, 'files'), { recursive: true });
+      for (const f of files) fs.copyFileSync(f.path, path.join(vfile(item, v.n, 'files'), f.name));
+    }
+    const added = now();
+    writeJson(vfile(item, v.n, 'body.json'), { ...body, questions: [...body.questions, ...questions.map((q) => ({ ...q, added }))] });
+    // Said with a file of its own as well: on Linux a watched file replaced once is not heard of again, and the page
+    // showed a second lot of questions only at the server's next look, up to 15 seconds later.
+    writeJson(vfile(item, v.n, `added-${questions[0].id}.json`), { at: added, ids: questions.map((q) => q.id) });
+    // Asked now, so no longer a draft for the round after.
+    const draft = readDraft(item, v.n);
+    if (draft?.questions.some((d) => questions.some((q) => q.id === d.id))) {
+      writeJson(vfile(item, v.n, 'draft.json'), { questions: draft.questions.filter((d) => !questions.some((q) => q.id === d.id)) });
+    }
+    return { n: v.n, late: !!readDecision(item, v.n) };
+  }
+
+  /**
+   * Whether the agent is at work on an early answer: it was handed one lately and its session has not gone idle
+   * since. No hook waits meanwhile, but it takes up the wait again with `bateson add` or `draft`.
+   */
+  function followingUp(item: StoredItem, live = liveSessions()) {
+    const sessionId = readSession(item)?.sessionId;
+    if (!sessionId || !live || !stillBusy(live, sessionId)) return false;
+    const d = vfile(item, currentVersion(item).n, 'early');
+    try {
+      return fs.readdirSync(d).some((f) => f.endsWith('.reported.json') && Date.now() - fs.statSync(path.join(d, f)).mtimeMs < 15 * 60 * 1000);
+    } catch { return false; }
   }
 
   // ---- The queue in review order, and what the empty queue shows.
@@ -1213,7 +1260,7 @@ export function openStore(
     readWithdrawn, withdraw, withdrawnSince,
     claimDelivery, fileAway, readSession, writeSession, readWaiter, writeWaiter, clearWaiter, waiter, undelivered,
     watchItem, beat, ownerGone, isConfirmed, confirmDelivery, claimRedelivery, unconfirmed,
-    saveEarly, unreportedEarly, markEarlyReported, readDraft, saveDraft,
+    saveEarly, unreportedEarly, markEarlyReported, readDraft, saveDraft, addQuestions, followingUp,
     pending, hueOf, writing, markStopped,
     validSession, touchSession, noteAsk, stuck, claudeSessionsDir, sessionRecord, activeSessions, liveSessions, claudeSession, claudeProcess, sessionsDir,
     logHookError, hookErrors, keepDone, forget, forgetOldest,
@@ -1240,7 +1287,7 @@ export const {
   readWithdrawn, withdraw, withdrawnSince,
   claimDelivery, fileAway, readSession, writeSession, readWaiter, writeWaiter, clearWaiter, waiter, undelivered,
   watchItem, beat, ownerGone, isConfirmed, confirmDelivery, claimRedelivery, unconfirmed,
-  saveEarly, unreportedEarly, markEarlyReported, readDraft, saveDraft,
+  saveEarly, unreportedEarly, markEarlyReported, readDraft, saveDraft, addQuestions, followingUp,
   pending, hueOf, writing, markStopped,
   validSession, touchSession, noteAsk, stuck, claudeSessionsDir, sessionRecord, activeSessions, liveSessions, claudeSession, claudeProcess, sessionsDir,
   logHookError, hookErrors, keepDone, forget, forgetOldest,

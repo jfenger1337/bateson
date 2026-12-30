@@ -3,6 +3,7 @@
 .frame { min-height: 100dvh; display: flex; flex-direction: column; }
 
 /* The bar's height, which what scrolls under it keeps clear of. */
+:root { --fresh: #5F7F52; --fresh-soft: #BFCDB8; } /* what is new in a revision: the bar beside it, lit and at rest */
 :root { --bar-h: 52px; --work-top: var(--space-80); } /* --work-top: the room between the bar and the work */
 
 /* ---- The bar: where you are, in a sentence, and where the work came from. */
@@ -23,7 +24,7 @@
     -webkit-app-region: drag; app-region: drag;
     padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + var(--space-16));
   }
-  .bar :is(a, button, [role='status'], .bar-name) { -webkit-app-region: no-drag; app-region: no-drag; }
+  .bar :is(a, button, [role='status'], .bar-name, .bar-count) { -webkit-app-region: no-drag; app-region: no-drag; }
 }
 .bar-left, .bar-right { display: flex; align-items: center; gap: var(--space-16); min-width: 0; }
 .bar-left { flex: 1; }
@@ -57,7 +58,28 @@
 @keyframes said-in { from { opacity: 0; transform: translateY(calc(4px * var(--move))); filter: blur(calc(3px * var(--move))); } }
 .bar-sentence .bar-undo { font-weight: 600; color: var(--ink); }
 /* How many more are waiting: there when you look for it, changing in place. */
-.bar-count { font-variant-numeric: tabular-nums; }
+.bar-count { position: relative; border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; cursor: default; }
+.bar-count-n { margin: 0 calc(-1 * var(--space-6)); padding: 2px var(--space-6); border-radius: var(--radius-sm); }
+/* Something joined the queue: the count is lit in its colour for a moment. Nothing moves, and a count that goes down
+   says nothing (Queue.tsx useArrival). */
+.bar-count-n.landed { animation: bt-tint var(--dur-flash) var(--ease-out); }
+/* What is waiting, under the count: a glance at the titles, in the queue's order. It is the dots' tooltip, longer. */
+.queue-tip {
+  position: absolute; top: calc(100% + var(--space-8)); right: 0; z-index: 30; display: none; flex-direction: column; gap: var(--space-10);
+  opacity: 0; translate: 0 calc(-3px * var(--move)); transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out), display var(--dur-fast) allow-discrete;
+  width: max-content; max-width: min(360px, calc(100vw - var(--space-48))); padding: var(--space-10) var(--space-14); border: 1px solid var(--border-float); border-radius: var(--radius);
+  background: var(--surface); text-align: left; pointer-events: none;
+}
+.queue-row { display: grid; grid-template-columns: 8px minmax(0, 1fr); column-gap: var(--space-8); max-width: 100%; }
+.queue-row::before { content: ''; align-self: center; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--hue-rgb)); }
+.queue-title { overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.queue-meta { font-size: var(--text-label); }
+.queue-row .queue-meta { grid-column: 2; }
+.bar-count:focus-visible .queue-tip { display: flex; opacity: 1; translate: none; }
+@media (hover: hover) and (pointer: fine) {
+  .bar-count:hover .queue-tip { display: flex; opacity: 1; translate: none; }
+  @starting-style { .bar-count:hover .queue-tip { opacity: 0; translate: 0 calc(-3px * var(--move)); } }
+}
 /* A new version ready, or installed and waiting for a restart: a link with the gift the empty page shows it with. */
 .bar-update { animation: bt-rise var(--dur-settle) var(--ease-out); }
 .bar-key { margin-left: calc(-1 * var(--space-2)); padding: 1px var(--space-4); border-radius: var(--radius-sm); background: var(--hover); font-size: var(--text-micro); color: var(--muted); }
@@ -129,12 +151,15 @@
 .page.review .prose { font-weight: 450; }
 /* An interview's summary: each topic in the margin and its lines beside it, so you find the part you want to check
    without reading the rest (Markdown.tsx inTopics). The lines stop 40px short of the column, room for a reply's number. */
-.topic { display: grid; grid-template-columns: 168px minmax(0, 560px); column-gap: var(--space-32); padding: var(--space-24) 0; border-top: 1px solid var(--border); line-height: 1.5; }
+.topic { display: grid; grid-template-columns: 168px minmax(0, 560px); column-gap: var(--space-32); padding: var(--space-24) 0; border-top: 1px solid var(--border); line-height: 1.6; }
 .prose > .topic { margin-top: 0; }
 .prose .topic > h2 { align-self: start; margin: 0; font-size: var(--work-md); }
 .prose .topic-lines { margin-top: 0; }
 .topic-lines > * + * { margin-top: var(--space-14); }
+/* Each line has a small bullet, so where one ends and the next begins shows when they wrap. */
 .prose .topic-lines > ul { margin: 0; padding: 0; list-style: none; }
+.prose .topic-lines > ul > li { position: relative; padding-left: 18px; } /* off-scale: the bullet and its gap */
+.prose .topic-lines > ul > li::before { content: ''; position: absolute; left: 2px; top: calc(0.8em - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
 .prose .topic-lines > * + ul { margin-top: var(--space-14); }
 .prose .topic-lines > :is(ul, ol) > li + li { margin-top: var(--space-14); }
 /* The one to read first: the tint of a recommendation, running a little past the column on both sides. */
@@ -228,7 +253,7 @@ button.opt:active, .own-open:active { scale: 0.985; }
 }
 /* Where you type, the caret is in the item's colour: the one moving thing on the page is yours. What you type is
    never animated: a letter is on the page the moment its key goes down. */
-.own-field, .note-field, .fd-reason { caret-color: var(--hue-ink, var(--ink)); }
+.own-field, .note-field { caret-color: var(--hue-ink, var(--ink)); }
 /* Screenshots pasted or dropped into your own answer, small under what you wrote: a click shows one large. */
 .own-body { display: grid; gap: var(--space-10); min-width: 0; }
 .own-pics { display: flex; flex-wrap: wrap; gap: var(--space-8); }
@@ -256,6 +281,14 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-round { display: flex; align-items: center; gap: var(--space-2); color: var(--hue-ink); }
 .iv-round + .iv-round { margin-left: var(--space-6); }
 .iv-round .iv-step { color: inherit; }
+/* Questions added while you are on the round: room opens for them after the ones there, and each dot lands in it. */
+.iv-round.fresh { animation: iv-room var(--dur-settle) var(--ease-out); }
+.iv-round.fresh .iv-step { animation: own-pop var(--dur-spring) var(--ease-spring) both; animation-delay: 80ms; }
+.iv-round.fresh .iv-step:nth-child(n + 2) { animation-delay: 140ms; }
+@keyframes iv-room { from { margin-left: 0; max-width: calc(var(--n) * 24px * (1 - var(--move))); } to { max-width: calc(var(--n) * 24px); } }
+.iv-more { font-size: var(--text-body); color: var(--hue-ink); white-space: nowrap; }
+.iv-more:empty { display: none; }
+.iv-more > span { display: inline-block; margin-left: var(--space-8); animation: said-in var(--dur-spring) var(--ease-out) both; }
 .iv-round .iv-step.here { color: var(--ink); }
 .iv-count { margin-left: var(--space-8); font-size: var(--text-body); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The page wears its item's colour in its accents: the Recommended tag. The words and the buttons stay ink. */
@@ -264,12 +297,6 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-step.past { cursor: default; }
 .iv-step { transition: color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
 .interview .note { margin-bottom: var(--space-24); }
-/* The question arriving, where the browser has no view transitions; where it has, the swap is theirs ("Swaps"). */
-.iv-q { animation: qr-in-fwd var(--dur-base) var(--ease-out); }
-.iv-q.iv-back { animation-name: qr-in-back; }
-@supports (view-transition-name: none) { .iv-q { animation: none; } }
-@keyframes qr-in-fwd { from { opacity: 0; transform: translateX(calc(8px * var(--move))); } }
-@keyframes qr-in-back { from { opacity: 0; transform: translateX(calc(-8px * var(--move))); } }
 .iv-title { font-family: var(--serif); font-size: var(--work-title); font-weight: 400; line-height: 1.2; letter-spacing: -0.012em; color: var(--ink); }
 .interview .q-body { margin: var(--space-12) 0 0; }
 /* Your comments on the question's words sit under them, in the reading measure, before the choices. They are the
@@ -512,7 +539,13 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 :root.own-selection ::selection { background: transparent; }
 :root.own-selection :is(textarea, input)::selection { background: var(--highlight); }
 ::highlight(qr-selection) { background-color: color-mix(in srgb, var(--highlight) 75%, transparent); color: var(--ink); }
-/* What changed is underlined; the passage of the open comment, or the one you point at, is filled. */
+/* What changed has a bar beside it (lib/fresh.ts), strong for the open reply or the one you point at, and a grey one
+   beside a long passage a reply is about that did not change. A sentence changed inside a paragraph is underlined too.
+   The fill is for what has no bar: code, and a passage inside one paragraph. */
+.fresh-bars { position: absolute; top: 0; left: 0; right: 0; height: 0; pointer-events: none; }
+.fresh-bars > i { position: absolute; width: 3px; border-radius: var(--radius-xs); background: var(--fresh-soft); }
+.fresh-bars > .lit { background: var(--fresh); }
+.fresh-bars > .about { background: var(--faint-3); }
 ::highlight(qr-new) { text-decoration: underline 1px rgba(116, 143, 104, 0.6); text-underline-offset: 4px; }
 ::highlight(qr-new-hot) { background-color: rgba(141, 165, 131, 0.38); color: var(--ink); }
 ::highlight(qr-note) { background-color: var(--highlight); color: var(--ink); }
@@ -572,13 +605,31 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .findings .fd-code + .q-body { margin-top: var(--space-20); }
 .fd-shots { margin-top: var(--space-20); display: flex; flex-direction: column; gap: var(--space-12); }
 .fd-shots img { display: block; max-width: 100%; max-height: 60vh; object-fit: contain; align-self: flex-start; border: 1px solid var(--border); border-radius: var(--radius-lg); cursor: zoom-in; }
-.fd-shots + .fd-marks { margin-top: var(--space-20); }
-.fd-fix + .fd-marks { margin-top: var(--space-20); }
 .fd-fix { margin-top: var(--space-20); padding: var(--space-12) var(--space-16); border-radius: var(--radius-lg); background: var(--linen); }
 .fd-fix-head { margin-bottom: var(--space-6); font-size: var(--text-label); color: var(--muted); }
-.fd-dismissed { width: 100%; }
-.fd-reason { margin-top: var(--space-4); font-weight: 400; font-size: var(--text-body); color: var(--text-2); outline: none; }
-.fd-reason::placeholder { color: var(--placeholder); }
+/* The decision bar on a finding: what you make of it on the left, where the finding's words start, and the way on at
+   the right. What you write about it opens above them, as wide as the work. */
+.fd-bar { flex-wrap: wrap; row-gap: var(--space-10); }
+.fd-bar > .decide-sentence, .fd-say { flex: 1 0 100%; }
+.fd-bar .decide-actions { margin-left: auto; }
+.fd-marks { display: flex; align-items: center; gap: var(--space-4); margin-left: calc(-1 * var(--space-8)); }
+.fd-mark {
+  display: inline-flex; align-items: center; gap: var(--space-8); height: var(--control-page); padding: 0 var(--space-10) 0 var(--space-8);
+  border: 0; border-radius: var(--radius); background: transparent; color: var(--text-2); font-size: var(--text-body); white-space: nowrap; cursor: pointer;
+  transition: scale var(--dur-instant) var(--ease-out);
+}
+.fd-mark:hover { background: var(--hover); color: var(--ink); }
+.fd-mark:active { scale: 0.98; }
+:root[data-motion="reduced"] .fd-mark:active { scale: none; }
+.fd-mark.chosen { color: var(--ink); font-weight: 500; }
+.fd-mark.chosen .ring-letter { fill: var(--ink); }
+.fd-mark.chosen .ring-dot { animation: bt-settle var(--dur-spring) var(--ease-spring); }
+.fd-say { display: grid; grid-template-rows: 1fr; animation: fd-open var(--dur-base) var(--ease-out); }
+.fd-say-in { min-height: 0; overflow: hidden; border: 1px solid var(--border-input); border-radius: var(--radius); background: var(--surface); }
+.fd-say-in:focus-within { border-color: var(--ink); }
+.fd-say .own-field { display: block; min-height: 0; max-height: 30vh; padding: var(--space-8) var(--space-12); font-weight: 400; }
+@keyframes fd-open { from { grid-template-rows: 0fr; opacity: 0; } }
+:root[data-motion="reduced"] .fd-say { animation-name: qr-fade; }
 .iv-step.gone { opacity: 0.45; }
 .fd-summary .iv-sum-a { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-title); }
 .fd-summary .fd-gone { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint-3); }
@@ -766,6 +817,9 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   .decide { padding: var(--space-10) var(--space-16); }
   .decide-in { flex-direction: column; align-items: stretch; gap: var(--space-8); }
   .decide-actions { justify-content: flex-end; flex-wrap: wrap; }
+  /* A finding's marks have a row of their own, and the buttons the one under it. */
+  .fd-bar { flex-wrap: nowrap; }
+  .fd-bar > .decide-sentence, .fd-bar > .fd-say { flex: none; }
   .decide-reach { display: inline; }
   .decide-reach::after { content: ' '; }
   .reach-long { display: none; }
@@ -916,6 +970,8 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
   --bottle: #6FB899;
   --ink-hover: #FFFFFF;
   --switch-off: #3A3A3A;
+  --fresh: #9DBB8F;
+  --fresh-soft: #46533F;
 }
 /* The people's hues keep their tint; the ink of each lightens to read on it. */
 [data-theme='dark'], [data-theme='dark'] .hue-stone { --hue-ink: #B8B5A9; }
@@ -946,8 +1002,6 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 :root[data-swap] .bar { view-transition-name: bar; }
 :root[data-swap] .decide { view-transition-name: decide; }
 :root[data-swap='item'] .work { view-transition-name: work; }
-:root[data-swap='question'] .iv-main > .iv-q { view-transition-name: question; }
-:root[data-swap='question'] .iv-preview { view-transition-name: preview; }
 :root[data-swap='zoom'] .zoomed { view-transition-name: zoomed; }
 ::view-transition-group(*) { animation-duration: var(--dur-swap); animation-timing-function: var(--ease-out); }
 ::view-transition-old(*) { animation-duration: var(--dur-instant); animation-timing-function: var(--ease-out); }
@@ -959,11 +1013,6 @@ body:has(:is(.splash-ground, .splash-playing, .splash-lifting)) .calm-mark { vis
 ::view-transition-old(work) { animation: swap-out var(--dur-instant) var(--ease-out) both; }
 ::view-transition-new(work) { animation: bt-rise var(--dur-swap) var(--ease-out) 40ms both; }
 @keyframes swap-out { to { opacity: 0; } }
-/* A question after a key or a click fades where it stands, and the next waits 40ms so the two are never both there
-   to read. After a swipe it has moved with your fingers ("Swipes", below). */
-::view-transition-old(question) { animation: swap-out var(--dur-instant) var(--ease-out) both; }
-::view-transition-new(question) { animation: swap-in var(--dur-swap) var(--ease-out) 40ms both; }
-@keyframes swap-in { from { opacity: 0; } }
 /* The decision bar comes up from the foot of the window with the first item and goes back down after the last. */
 ::view-transition-new(decide):only-child { animation: decide-in var(--dur-swap) var(--ease-out) both; }
 ::view-transition-old(decide):only-child { animation: decide-out var(--dur-fast) var(--ease-out) both; }
