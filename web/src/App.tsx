@@ -49,7 +49,7 @@ function early(): Promise<Answer> | undefined {
   return p instanceof Promise ? (p as Promise<Answer>) : undefined;
 }
 
-interface Held { id: string; n: number; at: string; decision: Decision; label: string; timer: number; done?: boolean; undone?: boolean; sent?: boolean; undo?: () => void }
+interface Held { id: string; n: number; at: string; decision: Decision; label: string; timer: number; until?: number; done?: boolean; undone?: boolean; sent?: boolean; undo?: () => void }
 
 export function App() {
   const [state, setState] = useState<State | null>(null);
@@ -226,6 +226,7 @@ export function App() {
     heldRef.current = [...heldRef.current, h]; // at once, not at the next render
     if (ms <= 0) { setHeld((hs) => [...hs, h]); commit(h); return; }
     h.timer = window.setTimeout(() => commit(h), ms);
+    h.until = Date.now() + ms;
     const undo = () => {
       if (h.done) return;
       h.done = true;
@@ -426,7 +427,7 @@ export function App() {
           {said ? (
             <span key={said.id} className="bar-sentence said" role="status">
               <span>{said.label}</span>
-              <button type="button" className="btn-link inline bar-undo" onClick={said.undo}>Undo</button>
+              <button type="button" className="btn-link inline bar-undo" onClick={said.undo}>Undo<UndoLeft until={said.until ?? 0} ms={undoMs.current} /></button>
               <span className="bar-key" aria-hidden>{MOD}Z</span>
             </span>
           ) : named && (!titleOnPage || project) && (
@@ -503,6 +504,15 @@ export function App() {
   );
 }
 
+
+/**
+ * The line under Undo, running out with the time to press it. Worked out once, as it appears: the decision before this
+ * one, back in the bar after an Undo, has only what is left of its own.
+ */
+function UndoLeft({ until, ms }: { until: number; ms: number }) {
+  const [style] = useState(() => ({ animationDuration: `${ms}ms`, animationDelay: `${Math.min(0, until - Date.now() - ms)}ms` }));
+  return <span className="undo-left" style={style} aria-hidden />;
+}
 
 /** Where an answer goes when no agent is waiting for it, so you know it will not wake anything now. */
 /** Whether the answer reaches the agent that asked, said above the decision buttons when it would not at once. */

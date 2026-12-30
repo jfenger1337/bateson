@@ -41,6 +41,7 @@ const SECTIONS: { where: Where | 'anywhere'; title: string; rows: Row[] }[] = [
       ['Send back', 'S'],
       ['Comment on what you selected', 'Type'],
       ['Comment on what you point at', 'C'],
+      ['Go to a file of a diff', 'F'],
       ['Later', 'L'],
       ['Drop', '⇧D'],
     ],

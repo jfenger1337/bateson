@@ -57,6 +57,13 @@
 .bar-sentence.said > :nth-child(3) { animation-delay: 100ms; }
 @keyframes said-in { from { opacity: 0; transform: translateY(calc(4px * var(--move))); filter: blur(calc(3px * var(--move))); } }
 .bar-sentence .bar-undo { font-weight: 600; color: var(--ink); }
+/* The line under Undo is the time there is left to press it: it runs out as the decision goes through. A fainter one
+   stays under it, so it is a link to the end. With reduced motion it fades instead. */
+.bar-sentence.said .bar-undo { position: relative; line-height: 1.3; border-bottom: 1.5px solid var(--faint-3); text-decoration: none; }
+.undo-left { position: absolute; left: 0; right: 0; bottom: -1.5px; height: 1.5px; background: var(--ink); transform-origin: left; animation: undo-left linear both; }
+@keyframes undo-left { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes undo-fades { from { opacity: 1; } to { opacity: 0; } }
+:root[data-motion="reduced"] .undo-left { animation-name: undo-fades; }
 /* How many more are waiting: there when you look for it, changing in place. */
 .bar-count { position: relative; border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; cursor: default; }
 .bar-count-n { margin: 0 calc(-1 * var(--space-6)); padding: 2px var(--space-6); border-radius: var(--radius-sm); }
@@ -377,13 +384,23 @@ button.opt:active, .own-open:active { scale: 0.985; }
 .iv-preview-stage.top { justify-content: flex-start; align-items: stretch; }
 .iv-preview-stage.top .shown-text { max-width: none; }
 .iv-preview-stage.top .shown-text figcaption { margin: 0 0 var(--space-8); }
-.fd-line .hljs-comment, .fd-line .hljs-quote { color: var(--code-comment); font-style: italic; }
-.fd-line .hljs-keyword, .fd-line .hljs-selector-tag, .fd-line .hljs-literal, .fd-line .hljs-built_in, .fd-line .hljs-type { color: var(--code-keyword); }
-.fd-line .hljs-string, .fd-line .hljs-regexp, .fd-line .hljs-attr, .fd-line .hljs-attribute, .fd-line .hljs-symbol { color: var(--code-string); }
-.fd-line .hljs-number, .fd-line .hljs-variable, .fd-line .hljs-template-variable { color: var(--code-number); }
-.fd-line .hljs-title, .fd-line .hljs-name, .fd-line .hljs-selector-class, .fd-line .hljs-selector-id, .fd-line .hljs-section { color: var(--code-name); }
-:root { --code-comment: #8A8D93; --code-keyword: #8B4A9E; --code-string: #3E7A4E; --code-number: #A8642A; --code-name: #2F6690; }
-[data-theme='dark'] { --code-comment: #77746E; --code-keyword: #C79BD6; --code-string: #9CC7A4; --code-number: #DDAE7C; --code-name: #8FBEE0; }
+/* Code in colour: a name for each kind of thing, as a class in an excerpt (Code.tsx) and painted over a diff
+   (lib/paint.ts), where a slant is not possible. Each reads at 4.5:1 or close to it on every ground code sits on: an
+   added line, a removed one, those new in a revision, and the line a finding is about. The painted ones are for a
+   diff's code alone: for any element, the browser worked them out for each of a long diff's 50,000. */
+.tok-comment { color: var(--code-comment); font-style: italic; }
+.tok-keyword { color: var(--code-keyword); }
+.tok-string { color: var(--code-string); }
+.tok-number { color: var(--code-number); }
+.tok-name { color: var(--code-name); }
+.dl code::highlight(tok-comment) { color: var(--code-comment); }
+.dl code::highlight(tok-keyword) { color: var(--code-keyword); }
+.dl code::highlight(tok-string) { color: var(--code-string); }
+.dl code::highlight(tok-number) { color: var(--code-number); }
+.dl code::highlight(tok-name) { color: var(--code-name); }
+:root { --code-comment: #62656B; --code-keyword: #844398; --code-string: #336A42; --code-number: #8A4F1D; --code-name: #2F6690; }
+[data-theme='dark'] { --code-comment: #A8A49B; --code-keyword: #CDA5DB; --code-string: #9CC7A4; --code-number: #DDAE7C; --code-name: #8FBEE0; }
+[data-theme='dark'] .fd-line.here { --code-comment: #C6C1B7; --code-keyword: #E0C0EA; --code-number: #EDC79E; --code-name: #A9D0EC; }
 .iv-preview-stage img { cursor: zoom-in; }
 .zoomed {
   position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: var(--space-24);
@@ -685,9 +702,37 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 
 /* ---- Diffs: line numbers are drawn from data attributes, so they are never part of a selection. */
 .diff-sum { margin-bottom: var(--space-12); font-size: var(--text-meta); color: var(--muted); }
-.diff-file { margin-bottom: var(--space-20); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
-.diff-path { padding: var(--space-10) var(--space-14); border-bottom: 1px solid var(--border-soft); background: var(--linen); font-size: var(--text-label); color: var(--ink); }
+.diff-file { margin-bottom: var(--space-20); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: clip; scroll-margin-top: calc(var(--bar-h) + var(--space-12)); }
+/* The files' line opens the list of them (Diff.tsx FileList), and so does a file's place among them ("2 of 6"). */
+.diff-files, .diff-nth { padding: 2px var(--space-6); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.diff-files { margin: 0 calc(-1 * var(--space-6)); }
+:is(.diff-files, .diff-nth):hover { background: var(--hover); color: var(--ink); }
+/* A file's name stays under the bar while its lines pass, until the next file's takes its place. clip above, not
+   hidden: hidden would make the file a box that scrolls, and the name would stick to that. */
+.diff-path {
+  position: sticky; top: var(--bar-h); z-index: 2; display: flex; align-items: baseline; padding: var(--space-8) var(--space-8) var(--space-8) var(--space-14);
+  border-bottom: 1px solid var(--border-soft); background: var(--linen); font-size: var(--text-label); line-height: 22px; color: var(--ink); white-space: nowrap;
+}
+.diff-dir { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.diff-name { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .diff-status { margin-left: var(--space-8); color: var(--muted); }
+.diff-n { flex: none; margin-left: auto; padding: 0 var(--space-8) 0 var(--space-16); color: var(--muted); font-variant-numeric: tabular-nums; }
+.diff-n::before { content: attr(data-add); margin-right: var(--space-6); }
+.diff-n::after { content: attr(data-del); }
+.diff-nth { flex: none; }
+.diff-nth::before { content: attr(data-nth); }
+/* The list of files: it floats and opens as the right-click menu does. */
+.files-menu {
+  position: fixed; z-index: 50; width: max-content; min-width: 260px; max-width: min(560px, calc(100vw - var(--space-32))); padding: var(--space-4); overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--border-float); border-radius: var(--radius-lg); background: var(--surface); animation: cm-in var(--dur-fast) var(--ease-out);
+}
+.files-row {
+  display: flex; align-items: center; width: 100%; height: var(--control); padding: 0 var(--space-10); border: 0; border-radius: var(--radius-md);
+  background: transparent; color: var(--ink); font-size: var(--text-label); text-align: left; white-space: nowrap; cursor: pointer; outline: none;
+}
+.files-row:focus { background: var(--hover); }
+.files-row[aria-current]::before { content: ''; flex: none; width: 6px; height: 6px; margin: 0 var(--space-8) 0 calc(-1 * var(--space-2)); border-radius: 50%; background: var(--ink); }
+.files-n { margin-left: auto; padding-left: var(--space-24); color: var(--muted); font-variant-numeric: tabular-nums; }
 .diff-gap { height: 12px; background: var(--linen); border-block: 1px solid var(--border-soft); }
 .dl { display: grid; grid-template-columns: 44px 44px 1fr; grid-template-areas: 'o n c'; font-family: var(--mono); font-size: var(--text-meta); line-height: 20px; }
 /* A line off screen is not laid out until it comes near: each line is a grid with two numbers drawn beside it, and

@@ -10,7 +10,7 @@ Hold `⌘` in the app to see the keys for the screen you are on, or rest the poi
 |---|---|
 | Interview | `A`–`I` choose an option, `W` write your own (`⌘V` or a drop puts a screenshot in it), `←`/`→` or a two-finger swipe move between questions, `⏎` next (on the last question it sends), `⇧⏎` send now: only the answers you gave so far, and the interview goes on. `L` later: to the back of the queue, with your answers so far kept. Select words in a question and type to say what is wrong or missing: it goes with your answers without holding them up, and the agent asks again any question it undermines. |
 | Findings | `K` keep, `X` dismiss (type a reason if you like), `C` comment: the three are in the bar at the bottom. `←`/`→` or a two-finger swipe move, `⏎` next, `⌘⏎` send, `L` later, `⇧D` drop. |
-| Review | Select a passage, or lines of code, and type to comment on it; `C` comments on the paragraph you point at. `Esc` lets the selection go. Click the title to comment on the whole piece. `A` approve, `S` send back, `L` later, `⇧D` drop. |
+| Review | Select a passage, or lines of code, and type to comment on it; `C` comments on the paragraph you point at. `Esc` lets the selection go. Click the title to comment on the whole piece. On a diff, `F` lists its files, to go to one. `A` approve, `S` send back, `L` later, `⇧D` drop. |
 | Anywhere | `⌘Z` undoes a decision for a few seconds. `⌘,` opens settings. `?` lists every key. `Esc`, or a two-finger swipe back, closes settings, a picture at full size or the list of keys. |
 
 ## Settings
