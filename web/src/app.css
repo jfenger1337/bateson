@@ -173,6 +173,29 @@
 .prose > .topic-check { margin-inline: calc(-1 * var(--space-20)); padding-inline: var(--space-20); border-top: 0; border-radius: var(--radius-lg); background: rgba(127, 152, 189, 0.16); }
 .topic-check + .topic { border-top: 0; }
 .page.review .prose > :is(p, ul, ol, blockquote, dl, h1, h2, h3, h4, h5, h6), .page.review .prose.plain { max-width: 68ch; }
+/* A plan or a piece of writing (Review.tsx, .reading) is set as a page of text: the serif for the words, as base.css
+   gives it to the work, and the sans for the headings, which are labels over it. One measure, --read-w, for the words,
+   the agent's note and a comment under a passage. */
+.page.review.reading { --read-w: 640px; }
+.page.review.reading .prose { font-family: var(--serif); font-size: var(--work-md); line-height: 1.58; font-weight: 400; }
+.page.review.reading .prose > :is(p, ul, ol, blockquote, dl, h1, h2, h3, h4, h5, h6) { max-width: var(--read-w); }
+.page.review.reading .prose :is(h1, h2, h3, h4) { font-family: var(--sans); font-size: var(--text-title); font-weight: 600; line-height: 1.6; margin-top: 2em; }
+.page.review.reading .prose h1 { font-size: var(--work-sm); }
+.page.review.reading .prose :is(h3, h4) { font-weight: 500; }
+.page.review.reading .prose strong { font-weight: 600; }
+.page.review.reading .prose li + li { margin-top: 0.3em; }
+/* Code keeps the size it has beside sans text: the serif around it is set three pixels larger. */
+.page.review.reading .prose code { font-size: 0.8em; }
+.page.review.reading .prose pre { font-size: var(--work-xs); }
+.page.review.reading .prose pre code { font-size: 0.8125em; }
+/* A quote is set in from the words around it, as far as a list is, and greyer. No line beside it. */
+.page.review.reading .prose blockquote { padding-left: 1.3em; border-left: 0; color: var(--muted); }
+/* The plan's own first heading, when it only repeats the title above (Markdown.tsx): what follows starts the page. */
+.prose > h1[hidden] + * { margin-top: 0; }
+/* What the agent said about the piece, marked as its words and ruled off from the piece itself. */
+.note.from-agent { max-width: var(--read-w, 62ch); padding-bottom: var(--space-20); border-bottom: 1px solid var(--border); }
+.note.from-agent b { font-weight: 600; color: var(--ink); }
+.note.from-agent + .body { margin-top: var(--space-24); }
 
 /* ---- An interview round */
 .questions { list-style: none; margin: var(--space-40) 0 0; padding: 0; display: flex; flex-direction: column; }
@@ -569,6 +592,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
    the notes are set in), so it reads as part of the text and not a band across the page. On code it keeps the
    full width, as the code does. */
 .page.review.on-prose .notes > [data-slot] { right: auto; width: min(100%, calc(68ch * 16 / 14)); }
+.page.review.reading .notes > [data-slot] { width: min(100%, var(--read-w)); }
 .note-card.mine { cursor: text; }
 /* Beside the bullet or paragraph you point at: comment on the whole of it. */
 .point-mark {
@@ -843,6 +867,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   .work { padding: var(--space-24) var(--space-16) 200px; }
   .bar { padding: 0 var(--space-16); }
   .work-title { font-size: var(--text-heading); }
+  .page.review.reading .prose { font-size: var(--work-sm); }
   .topic { display: block; padding: var(--space-20) 0; }
   .prose .topic-lines { margin-top: var(--space-8); }
   .prose > .topic-check { margin-inline: calc(-1 * var(--space-10)); padding-inline: var(--space-10); }

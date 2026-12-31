@@ -568,15 +568,18 @@ export function Review({ item, onDecide, onLater }: { item: Item; onDecide: (i: 
   // An interview's last version, what was decided: its topics stand in the margin.
   const summary = v.bodyType === 'markdown' && item.history.some((h) => h.bodyType === 'questions');
   const after = fromFindings ? 'findings' : fromRound ? 'round' : 'work';
+  // A plan or a piece of writing is read, not scanned: it is set as a page of text (app.css, .reading). A summary keeps
+  // its own layout, topics in the margin, and plain text stays as it was sent, which may be a log as soon as a letter.
+  const reading = v.bodyType === 'markdown' && !summary;
 
   return (
-    <article className={`page review arrive ${onCode ? 'on-code' : 'on-prose'}${rail ? ' with-margin' : ''}`}>
+    <article className={`page review arrive ${onCode ? 'on-code' : 'on-prose'}${reading ? ' reading' : ''}${rail ? ' with-margin' : ''}`}>
       <div className="review-main">
         <h1 ref={titleRef} className="work-title commentable" onClick={() => startComment(whole)} title="Comment on the whole piece">{item.title}</h1>
-        {v.note && <p className="note">{v.note}</p>}
+        {v.note && <p className="note from-agent"><b>From the agent.</b> {v.note}</p>}
 
         <div ref={bodyRef} data-comments className={`body body-${v.bodyType}`} onMouseMove={onBodyMove} onClick={onBodyClick} onMouseLeave={() => setHot(null)}>
-          {v.bodyType === 'markdown' && <Markdown className="prose" text={v.body as string} files={filesBase} topics={summary} />}
+          {v.bodyType === 'markdown' && <Markdown className="prose" text={v.body as string} files={filesBase} topics={summary} title={item.title} />}
           {v.bodyType === 'text' && <div className="prose plain">{v.body as string}</div>}
           {v.bodyType === 'diff' && <Diff text={v.body as string} fresh={freshLines} />}
         </div>

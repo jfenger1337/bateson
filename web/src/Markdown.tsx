@@ -115,7 +115,25 @@ function inTopics(html: string) {
   return box.innerHTML;
 }
 
-export function Markdown({ text, className, files, topics }: { text: string; className?: string; files?: string; topics?: boolean }) {
-  const html = useMemo(() => { const h = markdownHtml(text, files); return topics ? inTopics(h) : h; }, [text, files, topics]);
+/**
+ * A plan that opens with its own title as a heading says it twice, right under the item's. The heading is hidden,
+ * not removed: the words stay where they were, so a comment's offsets mean the same with or without it.
+ */
+function untitled(html: string, title: string) {
+  const box = document.createElement('template');
+  box.innerHTML = html;
+  const first = box.content.firstElementChild;
+  const same = (a: string) => a.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (first?.nodeName !== 'H1' || same(first.textContent ?? '') !== same(title)) return html;
+  first.setAttribute('hidden', '');
+  return box.innerHTML;
+}
+
+export function Markdown({ text, className, files, topics, title }: { text: string; className?: string; files?: string; topics?: boolean; title?: string }) {
+  const html = useMemo(() => {
+    const h = markdownHtml(text, files);
+    const body = title ? untitled(h, title) : h;
+    return topics ? inTopics(body) : body;
+  }, [text, files, topics, title]);
   return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />;
 }
