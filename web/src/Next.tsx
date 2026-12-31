@@ -21,9 +21,10 @@ function standing(r: QueueRow, now: number) {
 
 /** What the bar says of them. Told apart, as one kind is answered here and the other is not. */
 function count(rows: number, stuck: number) {
-  const more = `${rows} more after this`;
+  // On a phone the bar has room for the number and little else: "after this" and the terminals are left to the list.
+  const more = <>{rows} more<span className="count-long"> after this</span></>;
   if (!stuck) return more;
-  return rows ? `${more}, ${stuck} in a terminal` : `${stuck} waiting in a terminal`;
+  return rows ? <>{more}<span className="count-long">, {stuck} in a terminal</span></> : <>{stuck} waiting<span className="count-long"> in a terminal</span></>;
 }
 
 export function Next({ rows, stuck, arrival, open, onOpen, onPick }: { rows: QueueRow[]; stuck: Stuck[]; arrival: { k: number; hue?: Hue }; open: boolean; onOpen: (v: boolean) => void; onPick: (id: string) => void }) {

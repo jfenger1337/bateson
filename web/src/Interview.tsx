@@ -714,9 +714,14 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
             <Reach item={item} />
             {adding ? 'Adding your screenshot…' : q && !answered(q.id) ? 'Pick one, or write your own, to go on.' : noteCount > 0 ? `${noteCount === 1 ? 'Your comment goes' : `Your ${noteCount} comments go`} with the answers.` : ''}
           </p>
+          {/* Two groups, the ways out and the way on, which a phone sets on two rows (app.css); on a wide window
+              they are one row, as before. */}
           <div className="decide-actions">
+            <div className="decide-out">
             <button className="btn-quiet" onClick={() => onDecide(item, { decision: 'drop' })} title="Stop this interview and send nothing">End interview</button>
             <button className="btn-ghost" onClick={() => { clearTimeout(advanceTimer.current); onLater(item); }}>Later <span className="key">L</span></button>
+            </div>
+            <div className="decide-go">
             {early && (
               <button className="btn-pill lg" onClick={sendNow} title="Send the answers you gave so far. The interview goes on: the agent asks again what is still open, in light of them.">
                 Send {givenCount} now <span className="key">⇧⏎</span>
@@ -736,6 +741,7 @@ export function Interview({ item, panel, onDecide, onLater }: { item: Item; pane
                 Next <span className="key">⏎</span>
               </button>
             )}
+            </div>
           </div>
         </div>
       </footer>
