@@ -47,7 +47,9 @@ export function UpdateButton({ className = 'btn-primary sm', label = 'Update' }:
   );
 }
 
-export function UpdatePanel({ update }: { update: UpdateView }) {
+/** With `line`, the panel is one line over Settings: what happened and the button, the rest behind "See what is new". */
+export function UpdatePanel({ update, line }: { update: UpdateView; line?: boolean }) {
+  const [more, setMore] = useState(false);
   const [asking, setAsking] = useState<'check' | 'install' | null>(null);
   const [lost, setLost] = useState(false);
 
@@ -107,6 +109,25 @@ export function UpdatePanel({ update }: { update: UpdateView }) {
       action = <button type="button" className="btn-pill" disabled={!!asking} onClick={check}>{asking === 'check' ? 'Checking…' : 'Check now'}</button>;
   }
   if (lost) hint = `${hint} bateson’s server did not answer. Try again in a moment.`.trim();
+
+  if (line) {
+    // A new version waits behind its link. Anything that went wrong, or is going on, says why without being asked.
+    const folded = u.state === 'available';
+    const open = !folded || more;
+    return (
+      <div className={`set-line${u.state === 'failed' || u.state === 'blocked' ? ' warn' : ''}`}>
+        <div className="set-head-row">
+          <p className="set-line-text">
+            <span className="set-title">{title}.</span>
+            {folded && <button type="button" className="btn-link inline" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Hide' : 'See what is new'}</button>}
+          </p>
+          <div className="set-control">{action}</div>
+        </div>
+        {open && hint && <p className="set-hint">{hint}</p>}
+        {open && u.state !== 'restart' && changes}
+      </div>
+    );
+  }
 
   return (
     <div className={`set-row set-update${u.state === 'failed' || u.state === 'blocked' ? ' warn' : ''}`}>

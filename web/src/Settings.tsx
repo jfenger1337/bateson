@@ -146,15 +146,13 @@ export function Settings({ onClose, onChange, update, theme, away }: { away: boo
         </div>
       )}
 
-      {/* Updates come first, whatever their state: which version this is, a new one, or one that needs you to finish it.
-          The rest of Settings can wait below. */}
-      <h2 className="set-group">Updates</h2>
-      {update && <UpdatePanel update={update} />}
-      <Row title="Check for new versions" hint="Asks GitHub once a day. Nothing of yours is sent, and nothing installs until you press Update.">
-        <Switch on={c.updates} onChange={(v) => save({ updates: v })} />
-      </Row>
+      {/* A new version, or one that needs you to finish it, is said first and in one line, so what you came to
+          change is still on the first screen. With nothing to do about it, the version is with Updates, below. */}
+      {update && update.state !== 'current' && <UpdatePanel update={update} line />}
 
+      <section className="set-section">
       <h2 className="set-group">You</h2>
+      <div className="set-rows">
       <Row title="Your name" hint="What agents call you. Empty: “the user”.">
         <NameField value={c.name} onSave={(name) => save({ name })} />
       </Row>
@@ -175,7 +173,12 @@ export function Settings({ onClose, onChange, update, theme, away }: { away: boo
         <Seg value={String(c.undoSeconds)} onChange={(v) => save({ undoSeconds: Number(v) })} options={undoOptions(c.undoSeconds)} />
       </Row>
 
+      </div>
+      </section>
+
+      <section className="set-section">
       <h2 className="set-group">Agents</h2>
+      <div className="set-rows">
       {MAC && <Row title="When a session is waiting on you">
         <Seg value={c.blocked} onChange={(v) => save({ blocked: v })} options={[['notify', 'Notify me'], ['notify-forward', 'Notify and open bateson'], ['none', 'Nothing']]} />
       </Row>}
@@ -209,6 +212,18 @@ export function Settings({ onClose, onChange, update, theme, away }: { away: boo
       <Row title="Remind agents to ask you" hint="On turns you did not start, an agent that edits files is quietly reminded to send you your calls.">
         <Switch on={c.stopCheck} onChange={(v) => save({ stopCheck: v })} />
       </Row>
+      </div>
+      </section>
+
+      <section className="set-section">
+      <h2 className="set-group">Updates</h2>
+      <div className="set-rows">
+      {update && update.state === 'current' && <UpdatePanel update={update} />}
+      <Row title="Check for new versions" hint="Asks GitHub once a day. Nothing of yours is sent, and nothing installs until you press Update.">
+        <Switch on={c.updates} onChange={(v) => save({ updates: v })} />
+      </Row>
+      </div>
+      </section>
 
       <button type="button" className="set-file rec" title={REVEAL} onClick={reveal}>~/.bateson/config.json</button>
     </article>

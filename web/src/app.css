@@ -556,6 +556,7 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .decide-sentence { min-width: 0; max-width: var(--main-w); font-size: var(--text-meta); line-height: 1.4; color: var(--muted); text-wrap: balance; }
 .decide-actions { display: flex; align-items: center; gap: var(--space-8); flex: none; }
 .decide-actions .btn-quiet { margin-right: var(--space-8); }
+.decide-out, .decide-go { display: contents; }
 /* Not yet: an outline in ink you can read, not a pale fill. */
 .btn-primary:is([aria-disabled='true'], :disabled), .btn-primary:is([aria-disabled='true'], :disabled):hover { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border-strong); }
 
@@ -881,6 +882,21 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
   .decide { padding: var(--space-10) var(--space-16); }
   .decide-in { flex-direction: column; align-items: stretch; gap: var(--space-8); }
   .decide-actions { justify-content: flex-end; flex-wrap: wrap; }
+  /* A question's bar is two rows: the way on across the whole width, where a thumb finds it, and under it what
+     the bar says, with the two ways out beside it. */
+  .decide-in:has(.decide-go) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-4) var(--space-12); }
+  .decide-in:has(.decide-go) .decide-actions { display: contents; }
+  .decide-go { grid-row: 1; grid-column: 1 / -1; display: flex; gap: var(--space-8); }
+  .decide-go > :last-child { flex: 1; }
+  .decide-in:has(.decide-go) .decide-sentence { grid-row: 2; grid-column: 1; }
+  .decide-out { grid-row: 2; grid-column: 2; display: flex; align-items: center; gap: var(--space-16); min-height: 44px; }
+  .decide-out .btn-quiet { margin-right: 0; }
+  /* The bar keeps the wordmark and the count: the project's name was cut to a letter there, and a new version is
+     in Settings and on the empty page. */
+  .bar-project, .bar-update, .count-long { display: none; }
+  /* "recommended" follows the option's name on its line, and goes to the next only with the name's last words. */
+  .opt-name { display: block; }
+  .opt-rec { margin-left: var(--space-8); white-space: nowrap; }
   /* A finding's marks have a row of their own, and the buttons the one under it. */
   .fd-bar { flex-wrap: nowrap; }
   .fd-bar > .decide-sentence, .fd-bar > .fd-say { flex: none; }
@@ -958,16 +974,33 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 /* The arrow hangs into the margin, so the title stays on the column's edge; below 800px there is no margin to hang in. */
 .set-back { margin-left: calc(-1 * (var(--control) + var(--space-8))); }
 @media (max-width: 800px) { .set-back { margin-left: calc(-1 * var(--space-8)); } }
-.set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-24); padding: var(--space-16) 0; border-top: 1px solid var(--border-soft); }
+/* Each group's name stands in a column of its own, left of its rows, so the groups are told apart by where they
+     start and need no rule or space between them. The title and what is said over the groups start where the rows do. */
+.settings { --set-side: 160px; }
+.set-section { display: grid; grid-template-columns: calc(var(--set-side) - var(--space-32)) minmax(0, 1fr); column-gap: var(--space-32); }
+.set-section + .set-section { margin-top: var(--space-16); }
+.set-rows { min-width: 0; }
+.settings > :is(.set-head, .set-warn, .set-line, .set-file) { margin-left: var(--set-side); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-24); padding: var(--space-16) 0; }
+.set-row + .set-row { border-top: 1px solid var(--border-soft); }
+/* Over the groups, in one line: a new version, or an update that needs you. What is in it opens under the line. */
+.set-line { margin-bottom: var(--space-16); padding: var(--space-12) var(--space-16); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.set-line-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-10); min-width: 0; font-size: var(--text-body); }
+.set-line .set-title { font-size: inherit; }
+.set-line .btn-link { color: var(--muted); }
+.set-line .set-hint { margin-top: var(--space-8); max-width: 62ch; }
+.set-line .set-changes { margin-top: var(--space-8); }
+.set-line.warn .set-title { color: var(--late); }
 .set-text { min-width: 0; }
 .set-title { font-size: var(--text-title); font-weight: 500; color: var(--ink); }
 .set-hint { margin-top: var(--space-2); font-size: var(--text-meta); line-height: 1.45; color: var(--muted); max-width: 44ch; }
 .set-control { flex: none; }
 .set-file { display: block; margin-top: var(--space-32); padding: 0; border: 0; background: none; font-size: var(--text-label); color: var(--muted); cursor: pointer; }
 .set-file:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
-.set-input { width: 200px; height: 32px; padding: 0 var(--space-10); border: 0; border-radius: var(--radius); background: var(--hover); color: var(--ink); font: inherit; font-size: var(--text-meta); outline: none; }
+/* A field you write in is white with a line round it, here as where you write your own answer. */
+.set-input { width: 200px; height: 32px; padding: 0 var(--space-10); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-meta); outline: none; }
 .set-input::placeholder { color: var(--placeholder); }
-.set-input:focus { box-shadow: 0 0 0 2px var(--border-soft); background: var(--surface); }
+.set-input:focus { box-shadow: 0 0 0 2px var(--border-soft); }
 .seg { display: inline-flex; padding: 2px; border-radius: var(--radius); background: var(--hover); }
 .seg-item { height: 28px; padding: 0 var(--space-10); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-2); font-size: var(--text-meta); cursor: pointer; white-space: nowrap; }
 .seg-item:hover { color: var(--ink); }
@@ -979,8 +1012,8 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .switch:disabled { opacity: 0.4; cursor: default; }
 .switch.on span { transform: translateX(14px); }
 /* Quiet headings over each group of rows: a label, not a title. */
-.set-group { margin: var(--space-40) 0 var(--space-8); font-size: var(--text-meta); font-weight: 500; letter-spacing: 0.02em; color: var(--text-2); }
-.set-head + .set-group, .set-warn + .set-group { margin-top: 0; }
+/* On the first row's line: the row's padding, and the difference between its title's line and this one's. */
+.set-group { margin: 0; padding-top: calc(var(--space-16) + 2px); font-size: var(--text-meta); font-weight: 400; line-height: 1.5; color: var(--muted); }
 /* One row, two controls: the title and hint above, then each control on its own line with its label. */
 .set-row.set-send { flex-direction: column; align-items: stretch; gap: var(--space-12); }
 .set-sub { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8) var(--space-16); font-size: var(--text-meta); color: var(--text-2); }
@@ -1000,6 +1033,13 @@ button.btn-primary > .key, button.btn-pill > .key, button.btn-ghost > .key, butt
 .set-changes li + li { margin-top: var(--space-4); }
 .set-changes .more { list-style: none; margin-left: calc(-1 * var(--space-16)); color: var(--muted); }
 @media (max-width: 760px) { .set-row { flex-direction: column; align-items: flex-start; gap: var(--space-10); } .set-head-row { flex-direction: column; align-items: flex-start; gap: var(--space-10); } }
+/* Without room for the column, a group's name goes back over its rows. */
+@media (max-width: 800px) {
+  .settings { --set-side: 0px; }
+  .set-section { display: block; }
+  .set-section + .set-section { margin-top: var(--space-24); }
+  .set-group { padding-top: 0; font-weight: 500; color: var(--text-2); }
+}
 /* Back on this page after the first time (Empty.tsx): nothing arrives again, it is simply there. */
 .calm.again :is(.calm-mark, .agents li) { animation: none; }
 
