@@ -1,6 +1,6 @@
 # Reference
 
-The keys, the settings and the parts of bateson. The [README](../README.md) covers what it is and how to install it.
+The keys, the settings, the skills and the parts of bateson. The [README](../README.md) covers what it is and how to install it.
 
 ## Keys
 
@@ -29,6 +29,30 @@ Open them with `⌘,` (`Ctrl+,` on Windows). They live in `~/.bateson/config.jso
 | Say when an agent waits in its terminal | A permission prompt, a single question or a plan to approve, open in an agent's own terminal for 10 seconds, or a question its turn ended on a minute ago: the empty screen lists who and for what, beside an item the bar counts them and its list says the same, and it notifies you as **When a session is waiting on you** says. You answer in the terminal. On by default. |
 | Check for new versions | Once a day, ask GitHub whether there is a newer bateson. On by default. Nothing is installed until you press **Update** under Updates. |
 | Remind agents to ask you | A quiet reminder on turns you did not start. |
+
+## What can come to you
+
+`/setup-bateson` or the settings page chooses which of these agents bring you.
+
+| Kind | What you see | On by default |
+|---|---|---|
+| Decisions | Two to four options per question, with the agent's recommendation. | yes |
+| Taste calls | The same, for copy, naming, anything where right means you like it. | yes |
+| Plans | The plan before big work. Approve it or send it back with a note. | no |
+| Findings | Review findings one at a time. Keep, dismiss or comment. | no |
+| Code | The diff. Comment on lines, then approve or send back. | no |
+
+## Skills
+
+- [`/ama`](../skill/ama/SKILL.md): the agent interviews you, a round at a time, before work starts. If you use Matt Pocock's grill skills, the installer points your `grilling` skill at `/ama`, and restores yours on uninstall.
+- [`/setup-bateson`](../skill/setup-bateson/SKILL.md): change what agents bring you.
+- [`bateson`](../skill/bateson/SKILL.md): loaded by agents, not you. It tells them when and how to ask. Edit it to change how they write to you.
+
+## Updating
+
+When there is a new version, bateson says so on its empty screen, and **Update** in settings installs it and restarts. It keeps commits you have made in the folder and moves them onto the new version. It leaves alone a folder where you have changed files, or where your commits and the new version change the same lines. There, do the same by hand: `git pull --rebase`, `npm run build`, then `node scripts/install.mjs --login`.
+
+bateson runs on the Node you installed it with. If you remove that Node or switch to another, run `node scripts/install.mjs --login` again with the new one. Until you do, bateson says which Node it needs and which it found.
 
 ## The parts
 
